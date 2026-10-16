@@ -67,3 +67,70 @@ These credentials are for local development only. Do not use them in production.
 ## Database Backup (Before Shutting Down)
 
 - To prevent data loss in case of a MySQL crash or database corruption, export a database backup at the end of each development session before shutting down your laptop.
+
+## 🛠️ Git Team Workflow (Strictly Follow)
+
+⚠️ **CRITICAL RULE:** Never write code directly in the `main` or `develop` branches. All work MUST be done in a `feature/*` branch.
+
+### 1. First-Time Clone (Only do this once)
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/SIAXINWAN/SkillForce-AI.git
+
+# 2. Go into the project folder
+cd SkillForce-AI
+
+# 3. Switch to the develop branch (our main working base)
+git checkout develop
+```
+
+_(After this, follow the "First-Time Setup" section to install Composer/npm dependencies and configure `.env`.)_
+
+### 2. Daily Start (Do this EVERY time before you code)
+
+Always make sure you have the latest code from the team before starting new work.
+
+```bash
+# 1. Switch back to the base branch
+git checkout develop
+
+# 2. Pull the latest updates from GitHub
+git pull origin develop
+```
+
+### 3. Start a New Task (Create a Feature Branch)
+
+Create a new branch for your specific task (e.g., `login-ui`, `user-profile`).
+
+```bash
+# Create and switch to your new feature branch
+git checkout -b feature/your-task-name
+```
+
+Now you can open VS Code and start writing your code safely.
+
+### 4. Finish & Push (Save Your Work)
+
+Once your code is working and tested locally:
+
+```bash
+# 1. Stage all changes
+git add .
+
+# 2. Commit with a clear message
+git commit -m "feat: complete login user interface"
+
+# 3. Push YOUR branch to GitHub
+git push -u origin feature/your-task-name
+```
+
+### 5. Create a Pull Request (PR)
+
+1. Go to our [GitHub Repository](https://github.com/SIAXINWAN/SkillForce-AI).
+2. You should see a **Compare & pull request** button. Click it.
+3. Make sure the base and compare branches are correct:
+   - **Base:** `develop` (NOT `main`)
+   - **Compare:** `feature/your-task-name`
+4. Leave a comment describing what you did.
+5. Click **Create pull request**.
