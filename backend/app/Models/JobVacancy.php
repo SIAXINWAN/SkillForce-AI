@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class JobVacancy extends Model
+{
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return ['closing_date' => 'date'];
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(User::class, 'company_id');
+    }
+
+    public function assessmentModules()
+    {
+        return $this->belongsToMany(AssessmentModule::class, 'job_assessment_modules')
+            ->withPivot('weight', 'is_required')->withTimestamps();
+    }
+
+    public function applications()
+    {
+        return $this->hasMany(Application::class);
+    }
+}

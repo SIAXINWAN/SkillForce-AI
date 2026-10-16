@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasApiTokens, Notifiable;
+
+    protected $fillable = ['name', 'email', 'password', 'role', 'status'];
+
+    protected $hidden = ['password', 'remember_token'];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+
+    public function isSuperadmin(): bool
+    {
+        return $this->role === 'superadmin';
+    }
+    public function isCompany(): bool
+    {
+        return $this->role === 'company';
+    }
+    public function isStudent(): bool
+    {
+        return $this->role === 'student';
+    }
+
+    public function studentProfile()
+    {
+        return $this->hasOne(StudentProfile::class);
+    }
+    public function companyProfile()
+    {
+        return $this->hasOne(CompanyProfile::class);
+    }
+    public function jobVacancies()
+    {
+        return $this->hasMany(JobVacancy::class, 'company_id');
+    }
+    public function applications()
+    {
+        return $this->hasMany(Application::class, 'student_id');
+    }
+    public function portfolioEntries()
+    {
+        return $this->hasMany(PortfolioEntry::class, 'student_id');
+    }
+}

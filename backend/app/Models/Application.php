@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Application extends Model
+{
+    protected $guarded = [];
+
+    public function jobVacancy()
+    {
+        return $this->belongsTo(JobVacancy::class);
+    }
+    public function student()
+    {
+        return $this->belongsTo(User::class, 'student_id');
+    }
+    public function assessmentResults()
+    {
+        return $this->hasMany(ApplicationAssessmentResult::class);
+    }
+    public function worker()
+    {
+        return $this->hasOne(Worker::class);
+    }
+}

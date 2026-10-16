@@ -1,0 +1,10 @@
+/backend/vendor/
+/frontend/node_modules/
+
+**/.env
+**/.env.backup
+**/.env.production
+
+
+.DS_Store
+Thumbs.db
