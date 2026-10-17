@@ -32,7 +32,8 @@ npm run dev
 
 ## Verification
 
-Open http://localhost:5173 in your browser. If you see `API status: pong`, the setup is successful.
+Open http://localhost:5173 in your browser.
+If the setup is successful, you will see the **SkillForce-AI Login Page**.
 
 ## Daily Startup
 
