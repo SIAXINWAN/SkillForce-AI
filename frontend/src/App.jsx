@@ -9,6 +9,7 @@ import ComingSoon from './pages/common/ComingSoon';
 import adminRoutes from './routes/adminRoutes';
 import companyRoutes from './routes/companyRoutes';
 import studentRoutes from './routes/studentRoutes';
+import SkillCamSpike from './pages/spike/SkillCamSpike';
 
 function RootRedirect() {
   const { user, loading } = useAuth();
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/spike/skillcam" element={<SkillCamSpike />} />
 
           <Route path="/admin" element={guarded('superadmin')}>
             {adminRoutes}
