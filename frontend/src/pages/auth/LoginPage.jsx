@@ -1,0 +1,52 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { parseApiError } from '../../utils/apiError';
+import { HOME } from '../../utils/roles';
+import { Alert, Button, Card, Input } from '../../components/ui';
+
+export default function LoginPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [error, setError] = useState({ message: '', errors: {} });
+  const [saving, setSaving] = useState(false);
+
+  const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError({ message: '', errors: {} });
+    try {
+      const user = await login(form.email, form.password);
+      navigate(HOME[user.role], { replace: true });
+    } catch (err) {
+      setError(parseApiError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <Card title="Sign in to SkillForce AI">
+          <Alert>{error.message}</Alert>
+          <form onSubmit={onSubmit}>
+            <Input label="Email" name="email" type="email" required value={form.email}
+              onChange={onChange} error={error.errors.email?.[0]} />
+            <Input label="Password" name="password" type="password" required value={form.password}
+              onChange={onChange} error={error.errors.password?.[0]} />
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? 'Signing in...' : 'Sign In'}
+            </Button>
+          </form>
+          <p className="text-muted">
+            No account? <Link to="/register">Register</Link>
+          </p>
+        </Card>
+      </div>
+    </div>
+  );
+}
