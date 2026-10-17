@@ -1,14 +1,54 @@
-import { useEffect, useState } from 'react';
-import client from './api/client';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { HOME } from './utils/roles';
+import AppLayout from './components/layout/AppLayout';
+import ProtectedRoute from './components/layout/ProtectedRoute';
+import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
+import ComingSoon from './pages/common/ComingSoon';
+import adminRoutes from './routes/adminRoutes';
+import companyRoutes from './routes/companyRoutes';
+import studentRoutes from './routes/studentRoutes';
+
+function RootRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  return <Navigate to={user ? HOME[user.role] : '/login'} replace />;
+}
+
+const guarded = (role) => (
+  <ProtectedRoute roles={[role]}>
+    <AppLayout />
+  </ProtectedRoute>
+);
 
 export default function App() {
-  const [status, setStatus] = useState('loading...');
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<RootRedirect />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
 
-  useEffect(() => {
-    client.get('/ping')
-      .then((res) => setStatus(res.data.message))
-      .catch((err) => setStatus('ERROR: ' + err.message));
-  }, []);
+          <Route path="/admin" element={guarded('superadmin')}>
+            {adminRoutes}
+            <Route path="*" element={<ComingSoon />} />
+          </Route>
 
-  return <h1>API status: {status}</h1>;
+          <Route path="/company" element={guarded('company')}>
+            {companyRoutes}
+            <Route path="*" element={<ComingSoon />} />
+          </Route>
+
+          <Route path="/student" element={guarded('student')}>
+            {studentRoutes}
+            <Route path="*" element={<ComingSoon />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
 }
