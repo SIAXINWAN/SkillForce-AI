@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class JobVacancyResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'title' => $this->title,
+            'description' => $this->description,
+            'requirements' => $this->requirements,
+            'location' => $this->location,
+            'employment_type' => $this->employment_type,
+            'status' => $this->status,
+            'closing_date' => $this->closing_date?->format('Y-m-d'),
+            'company' => $this->whenLoaded('company', fn() => [
+                'id' => $this->company->id,
+                'name' => $this->company->companyProfile?->company_name ?? $this->company->name,
+            ]),
+            'assessment_modules' => $this->whenLoaded(
+                'assessmentModules',
+                fn() =>
+                $this->assessmentModules->map(fn($m) => [
+                    'id' => $m->id,
+                    'name' => $m->name,
+                    'weight' => (int) $m->pivot->weight,
+                    'is_required' => (bool) $m->pivot->is_required,
+                ])->values()
+            ),
+            'applications_count' => $this->whenCounted('applications'),
+            'created_at' => $this->created_at?->toISOString(),
+        ];
+    }
+}
