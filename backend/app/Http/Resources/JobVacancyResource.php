@@ -33,6 +33,7 @@ class JobVacancyResource extends JsonResource
                 ])->values()
             ),
             'applications_count' => $this->whenCounted('applications'),
+            'has_applied' => $this->when(isset($this->has_applied), fn() => (bool) $this->has_applied),
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

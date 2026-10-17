@@ -12,3 +12,12 @@ export const JOB_STATUSES = [
 
 export const labelOf = (options, value) =>
   options.find((o) => o.value === value)?.label ?? value;
+
+export const APPLICATION_STATUSES = [
+  { value: 'pending', label: 'Pending' },
+  { value: 'shortlisted', label: 'Shortlisted' },
+  { value: 'interviewing', label: 'Interviewing' },
+  { value: 'hold_kiv', label: 'Hold/KIV' },
+  { value: 'hired', label: 'Hired' },
+  { value: 'rejected', label: 'Rejected' },
+];

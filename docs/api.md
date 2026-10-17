@@ -178,41 +178,72 @@ Assessment module (catalogue) object:
 | GET    | /student/jobs      | `?search=&employment_type=&page=` | Only open jobs not past closing date. Search matches title or location |
 | GET    | /student/jobs/{id} | -                                 | 404 if not open                                                        |
 
-## 5. Applications (M2) — Planned
+Student endpoints also return `has_applied` (boolean) on each job.
 
-| Method | URL                               | Body / Query                 | Notes                                                                                                                     |
-| ------ | --------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| POST   | /student/jobs/{id}/apply          | `{ cover_note? }`            | 201, creates application (status pending). 422 if already applied                                                         |
-| GET    | /student/applications             | `?page=`                     | My applications with job title, company, status, job_match_percent                                                        |
-| GET    | /student/applications/{id}        | -                            | Detail including assessment results and which modules are still to do                                                     |
-| GET    | /company/jobs/{id}/applications   | `?status=&page=`             | Candidates list: student name, status, job_match_percent, assessment summary                                              |
-| GET    | /company/applications/{id}        | -                            | Candidate detail: profile, per-module results                                                                             |
-| PATCH  | /company/applications/{id}/status | `{ status, company_notes? }` | status: pending, shortlisted, interviewing, hold_kiv, hired, rejected. Changing to `hired` creates a worker automatically |
+## 5. Applications (M2) — Done
 
-Application object (planned):
+Application object:
 
 ```json
 {
   "id": 1,
   "status": "pending",
-  "cover_note": "...",
-  "job_match_percent": 85.5,
+  "cover_note": "I am interested in this role.",
+  "job_match_percent": null,
   "company_notes": null,
   "job": {
     "id": 1,
     "title": "Junior Electrician",
+    "employment_type": "contract",
     "company_name": "Demo Electrical Sdn Bhd"
   },
   "student": {
     "id": 3,
     "name": "Demo Student 1",
+    "email": "student@skillforce.test",
+    "phone": "0129999999",
     "institution": "Demo TVET College",
     "programme": "Electrical Wiring",
-    "skills": ["wiring"]
+    "graduation_year": 2027,
+    "skills": ["wiring", "safety"]
   },
-  "created_at": "..."
+  "assessment_results": [
+    {
+      "assessment_module_id": 1,
+      "module_name": "Safety Gloves Detection",
+      "prediction_confidence": 92.5,
+      "skillcam_score": 85.0,
+      "passed": true,
+      "completed_at": "2026-10-20T08:00:00.000000Z"
+    }
+  ],
+  "created_at": "2026-10-17T03:20:00.000000Z"
 }
 ```
+
+Rules:
+
+- `company_notes` is only returned to company users (never to students).
+- `job` is included in student endpoints and company detail; `student` and `assessment_results` are included in company endpoints. List endpoints may omit some objects.
+- `job_match_percent` is `null` until the student has completed the assessments (M3).
+- Status values: pending, shortlisted, interviewing, hold_kiv, hired, rejected. `hired` is final.
+- Changing to `hired` automatically creates a worker (one worker per company and student).
+
+### Student
+
+| Method | URL                        | Body / Query                             | Notes                                                               |
+| ------ | -------------------------- | ---------------------------------------- | ------------------------------------------------------------------- |
+| POST   | /student/jobs/{id}/apply   | `{ "cover_note": "optional, max 2000" }` | 201. 404 if job is not open. 422 if already applied                 |
+| GET    | /student/applications      | `?status=&page=`                         | Own applications, paginated, includes `job`                         |
+| GET    | /student/applications/{id} | -                                        | Own application with `job` and `assessment_results`. 404 if not own |
+
+### Company
+
+| Method | URL                               | Body / Query                                               | Notes                                                                                                                              |
+| ------ | --------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /company/jobs/{id}/applications   | `?status=&search=&page=`                                   | Candidates of an own job. Sorted by `job_match_percent` desc (no score last). `search` matches student name. 404 if job is not own |
+| GET    | /company/applications/{id}        | -                                                          | Candidate detail with `student`, `job`, `assessment_results`, `company_notes`                                                      |
+| PATCH  | /company/applications/{id}/status | `{ "status": "shortlisted", "company_notes": "optional" }` | `status` required. Omit `company_notes` to keep the old notes. 422 if the application is already `hired`                           |
 
 ## 6. Profiles and user management (M1) — Planned
 
