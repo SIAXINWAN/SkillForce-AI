@@ -1,7 +1,11 @@
 import { Route } from 'react-router-dom';
 import DashboardPage from '../pages/common/DashboardPage';
+import JobListPage from '../pages/company/JobListPage';
+import JobFormPage from '../pages/company/JobFormPage';
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
-  // Future teammates will add routes here: <Route key="jobs" path="jobs" element={<JobsPage />} />,
+  <Route key="jobs" path="jobs" element={<JobListPage />} />,
+  <Route key="jobs-new" path="jobs/new" element={<JobFormPage />} />,
+  <Route key="jobs-edit" path="jobs/:id/edit" element={<JobFormPage />} />,
 ];

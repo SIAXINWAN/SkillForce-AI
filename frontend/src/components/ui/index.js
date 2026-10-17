@@ -7,3 +7,6 @@ export { default as PageHeader } from './PageHeader';
 export { default as Alert } from './Alert';
 export { default as EmptyState } from './EmptyState';
 export { default as Table } from './Table';
+export { default as Textarea } from './Textarea';
+export { default as Modal } from './Modal';
+export { default as Pagination } from './Pagination';

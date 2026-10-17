@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers\Api\Company;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\JobVacancyRequest;
+use App\Http\Resources\JobVacancyResource;
+use App\Models\JobVacancy;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class JobVacancyController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        // Always query through the logged-in company so it can only see its own jobs
+        $query = $request->user()->jobVacancies()
+            ->with(['company.companyProfile', 'assessmentModules'])
+            ->withCount('applications');
+
+        if ($search = $request->query('search')) {
+            $query->where('title', 'like', "%{$search}%");
+        }
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+
+        return $this->paginated($query->latest('id')->paginate(10), JobVacancyResource::class);
+    }
+
+    public function store(JobVacancyRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $modules = $data['assessment_modules'] ?? [];
+        unset($data['assessment_modules']);
+
+        $job = DB::transaction(function () use ($request, $data, $modules) {
+            $job = $request->user()->jobVacancies()->create($data);
+            $job->assessmentModules()->sync($this->syncPayload($modules));
+
+            return $job;
+        });
+
+        return $this->success($this->transform($job), 'Job vacancy created', 201);
+    }
+
+    public function show(Request $request, string $id): JsonResponse
+    {
+        return $this->success($this->transform($this->findOwned($request, $id)));
+    }
+
+    public function update(JobVacancyRequest $request, string $id): JsonResponse
+    {
+        $job = $this->findOwned($request, $id);
+        $data = $request->validated();
+        $modules = $data['assessment_modules'] ?? null;
+        unset($data['assessment_modules']);
+
+        DB::transaction(function () use ($job, $data, $modules) {
+            $job->update($data);
+
+            // null = field not sent, keep existing modules; [] = clear all modules
+            if ($modules !== null) {
+                $job->assessmentModules()->sync($this->syncPayload($modules));
+            }
+        });
+
+        return $this->success($this->transform($job), 'Job vacancy updated');
+    }
+
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $job = $this->findOwned($request, $id);
+
+        if ($job->applications()->exists()) {
+            return $this->error('Cannot delete a job that already has applications. Close it instead.', 422);
+        }
+
+        $job->delete();
+
+        return $this->success(null, 'Job vacancy deleted');
+    }
+
+    private function findOwned(Request $request, string $id): JobVacancy
+    {
+        return $request->user()->jobVacancies()->withCount('applications')->findOrFail($id);
+    }
+
+    private function transform(JobVacancy $job): array
+    {
+        return (new JobVacancyResource(
+            $job->load(['company.companyProfile', 'assessmentModules'])
+        ))->resolve();
+    }
+
+    // Convert the request modules into the format expected by sync()
+    private function syncPayload(array $modules): array
+    {
+        return collect($modules)->mapWithKeys(fn($m) => [
+            $m['assessment_module_id'] => [
+                'weight' => $m['weight'] ?? 1,
+                'is_required' => $m['is_required'] ?? true,
+            ],
+        ])->all();
+    }
+}
