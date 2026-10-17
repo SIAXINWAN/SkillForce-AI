@@ -12,7 +12,7 @@ class JobVacancyController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = $this->openJobs();
+        $query = $this->openJobs($request);
 
         if ($search = $request->query('search')) {
             $query->where(fn($q) => $q
@@ -26,19 +26,19 @@ class JobVacancyController extends Controller
         return $this->paginated($query->latest('id')->paginate(10), JobVacancyResource::class);
     }
 
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
-        $job = $this->openJobs()->findOrFail($id);
+        $job = $this->openJobs($request)->findOrFail($id);
 
         return $this->success((new JobVacancyResource($job))->resolve());
     }
 
-    // Only open jobs that have not passed the closing date
-    private function openJobs()
+    private function openJobs(Request $request)
     {
-        return JobVacancy::query()
-            ->where('status', 'open')
-            ->where(fn($q) => $q->whereNull('closing_date')->orWhereDate('closing_date', '>=', today()))
-            ->with(['company.companyProfile', 'assessmentModules']);
+        $studentId = $request->user()->id;
+
+        return JobVacancy::open()
+            ->with(['company.companyProfile', 'assessmentModules'])
+            ->withExists(['applications as has_applied' => fn($q) => $q->where('student_id', $studentId)]);
     }
 }
