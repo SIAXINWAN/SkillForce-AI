@@ -254,16 +254,91 @@ Rules:
 | GET       | /admin/users             | `?role=&status=&search=&page=`                                | All users               |
 | PATCH     | /admin/users/{id}/status | `{ status: "active" \| "suspended" }`                         | Cannot suspend yourself |
 
-## 7. AI assessment (M3) — Planned (Tech Lead builds this)
+## 7. AI assessment (M3) — Done
 
-| Method              | URL                                           | Notes                                                                                                        |
-| ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| GET/POST/PUT/DELETE | /admin/ai-models                              | Upload Teachable Machine model files (multipart: name, target_label, model.json, metadata.json, weights.bin) |
-| GET/POST/PUT/DELETE | /admin/assessment-modules                     | Link a module to an AI model, set instruction, duration, pass_threshold                                      |
-| GET                 | /student/applications/{id}/assessment         | Modules the student must complete, with model file URLs                                                      |
-| POST                | /student/applications/{id}/assessment-results | `{ assessment_module_id, prediction_confidence, skillcam_score, passed, raw_result? }`                       |
+### Scoring rules (calculated by the backend, never by the browser)
+The browser samples the webcam every ~200 ms and sends the **target-label confidence (0-100) of every frame**. The backend calculates:
 
-Three separate metrics, never interchangeable: `prediction_confidence` (model output), `skillcam_score` (whole-assessment score), `job_match_percent` (weighted over the job's modules).
+| Metric | Rule |
+|---|---|
+| `prediction_confidence` | Average confidence of all frames |
+| `skillcam_score` | % of frames with confidence >= `frame_pass_confidence` (80) |
+| `passed` | `skillcam_score` >= module `pass_threshold` |
+| `job_match_percent` | Weighted average (by `weight`) of `skillcam_score` over all job modules. `null` until every `is_required` module has a result. Missing optional modules count as 0 |
+
+These three metrics are different measurements and must never be treated as interchangeable. A retake overwrites the previous result and recalculates `job_match_percent`.
+
+### Model files (public, no token) — Done
+`GET /ai-models/{id}/files/{model.json | metadata.json | weights.bin}` — only active models. Use the `model_url` returned by the student assessment endpoint with `tf.loadLayersModel(model_url)`; `weights.bin` is resolved relative to it automatically.
+
+### Admin
+AI model object:
+```json
+{
+  "id": 1, "name": "Safety Gloves Detection", "description": "...", "target_label": "Gloves On", "status": "active",
+  "files": { "model_url": "http://127.0.0.1:8000/api/ai-models/1/files/model.json", "metadata_url": "...", "weights_url": "..." },
+  "files_uploaded": true, "assessment_modules_count": 1, "created_at": "..."
+}
+```
+| Method | URL | Body / Query | Notes |
+|---|---|---|---|
+| GET | /admin/ai-models | `?search=&status=&page=` | Paginated |
+| POST | /admin/ai-models | **multipart/form-data**: name, description?, target_label, status? (active/inactive), model_json (file), metadata_json (file), weights_bin (file) | 201. 422 if model.json is not a Teachable Machine export or `target_label` is not in metadata labels (message lists valid labels) |
+| GET | /admin/ai-models/{id} | - | |
+| POST | /admin/ai-models/{id} | multipart, same fields; files optional | **Update uses POST** (multipart cannot use PUT). Upload a file only to replace it. Placeholder (seed) models: upload all three files the first time |
+| DELETE | /admin/ai-models/{id} | - | 422 if used by assessment modules (set inactive instead) |
+
+Assessment module object:
+```json
+{
+  "id": 1, "name": "Safety Gloves Detection", "description": "...", "instruction": "Wear protective gloves...",
+  "duration_seconds": 10, "pass_threshold": 70, "status": "active",
+  "ai_model": { "id": 1, "name": "Safety Gloves Detection", "target_label": "Gloves On" },
+  "jobs_count": 1, "created_at": "..."
+}
+```
+| Method | URL | Body / Query | Notes |
+|---|---|---|---|
+| GET | /admin/assessment-modules | `?search=&status=&page=` | Paginated |
+| POST | /admin/assessment-modules | JSON: name, description?, instruction, ai_model_id, duration_seconds (5-60), pass_threshold (0-100), status (active/inactive) | 201 |
+| GET / PUT | /admin/assessment-modules/{id} | PUT same body as POST | |
+| DELETE | /admin/assessment-modules/{id} | - | 422 if used by jobs or has results (set inactive instead) |
+
+### Student
+| Method | URL | Body | Notes |
+|---|---|---|---|
+| GET | /student/applications/{id}/assessment | - | Modules to complete, with model URLs and any existing result. 404 if not own application |
+| POST | /student/applications/{id}/assessment-results | `{ "assessment_module_id": 1, "frame_confidences": [90, 95.5, ...] }` | 201. 5 to 600 numbers, each 0-100. 422 if module not in the job or application is hired/rejected |
+
+GET response:
+```json
+{
+  "success": true, "message": "OK",
+  "data": {
+    "application_id": 1, "application_status": "pending", "frame_pass_confidence": 80,
+    "job_match_percent": null, "assessment_complete": false,
+    "modules": [
+      {
+        "id": 1, "name": "Safety Gloves Detection", "instruction": "Wear protective gloves...",
+        "duration_seconds": 10, "pass_threshold": 70, "weight": 1, "is_required": true,
+        "ai_model": { "id": 1, "name": "...", "target_label": "Gloves On", "model_url": "http://127.0.0.1:8000/api/ai-models/1/files/model.json", "metadata_url": "..." },
+        "result": null
+      }
+    ]
+  }
+}
+```
+POST response:
+```json
+{
+  "success": true, "message": "Assessment result saved",
+  "data": {
+    "result": { "assessment_module_id": 1, "prediction_confidence": 85, "skillcam_score": 75, "passed": true, "completed_at": "..." },
+    "job_match_percent": null, "assessment_complete": false
+  }
+}
+```
+Company users see the results inside the application endpoints (section 5): `job_match_percent` and `assessment_results`.
 
 ## 8. Workforce and client orders (M4) — Planned
 
