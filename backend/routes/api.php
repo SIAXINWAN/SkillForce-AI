@@ -14,6 +14,7 @@ Route::get('/ping', function () {
 require __DIR__ . '/api/auth.php';
 require __DIR__ . '/api/jobs.php';
 require __DIR__ . '/api/applications.php';
+require __DIR__ . '/api/assessment.php';
 // Dev-only routes (never registered outside the local environment)
 if (app()->environment('local')) {
     require __DIR__ . '/api/dev.php';

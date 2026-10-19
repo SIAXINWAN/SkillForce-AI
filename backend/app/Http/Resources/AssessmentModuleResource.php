@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class AssessmentModuleResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'description' => $this->description,
+            'instruction' => $this->instruction,
+            'duration_seconds' => $this->duration_seconds,
+            'pass_threshold' => (float) $this->pass_threshold,
+            'status' => $this->status,
+            'ai_model' => $this->whenLoaded('aiModel', fn() => [
+                'id' => $this->aiModel->id,
+                'name' => $this->aiModel->name,
+                'target_label' => $this->aiModel->target_label,
+            ]),
+            'jobs_count' => $this->whenCounted('jobVacancies'),
+            'created_at' => $this->created_at?->toISOString(),
+        ];
+    }
+}

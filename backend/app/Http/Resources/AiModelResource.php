@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
+
+class AiModelResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        $disk = Storage::disk('local');
+
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'description' => $this->description,
+            'target_label' => $this->target_label,
+            'status' => $this->status,
+            'files' => [
+                'model_url' => url("/api/ai-models/{$this->id}/files/model.json"),
+                'metadata_url' => url("/api/ai-models/{$this->id}/files/metadata.json"),
+                'weights_url' => url("/api/ai-models/{$this->id}/files/weights.bin"),
+            ],
+            // false for seeded placeholder models that have no real files yet
+            'files_uploaded' => $disk->exists($this->model_path)
+                && $disk->exists($this->metadata_path)
+                && $disk->exists($this->weights_path),
+            'assessment_modules_count' => $this->whenCounted('assessmentModules'),
+            'created_at' => $this->created_at?->toISOString(),
+        ];
+    }
+}
