@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\Company\ProfileController as CompanyProfileController;
+use App\Http\Controllers\Api\Student\ProfileController as StudentProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -11,6 +13,16 @@ Route::prefix('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
     });
+});
+
+Route::middleware(['auth:sanctum', 'role:student'])->group(function () {
+    Route::get('student/profile', [StudentProfileController::class, 'show']);
+    Route::put('student/profile', [StudentProfileController::class, 'update']);
+});
+
+Route::middleware(['auth:sanctum', 'role:company'])->group(function () {
+    Route::get('company/profile', [CompanyProfileController::class, 'show']);
+    Route::put('company/profile', [CompanyProfileController::class, 'update']);
 });
 
 // RBAC Test Route (later can remove)

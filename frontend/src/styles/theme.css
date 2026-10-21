@@ -166,3 +166,22 @@ h2 { font-size: 16px; margin: 0; }
 .module-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); }
 .module-row .grow { flex: 1; }
 .module-row input[type='number'] { width: 70px; }
+
+
+.skillcam { display: flex; gap: var(--space-4); flex-wrap: wrap; }
+.skillcam-video {
+  position: relative; width: 480px; max-width: 100%;
+  background: #111827; border-radius: var(--radius); overflow: hidden;
+}
+/* Mirror the preview only; the model receives the original frame */
+.skillcam-video video { display: block; width: 100%; transform: scaleX(-1); }
+.skillcam-overlay {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 72px; font-weight: 700; color: #fff; background: rgba(0, 0, 0, 0.35);
+}
+.skillcam-overlay.small { font-size: 16px; font-weight: 400; text-align: center; padding: var(--space-4); }
+.skillcam-panel { flex: 1; min-width: 260px; }
+
+.meter { height: 10px; background: var(--color-border); border-radius: 5px; overflow: hidden; margin: 6px 0 12px; }
+.meter-bar { height: 100%; background: var(--color-primary); transition: width 0.15s; }
+.meter-bar.ok { background: var(--color-success); }
