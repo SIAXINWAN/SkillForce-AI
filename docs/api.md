@@ -247,12 +247,98 @@ Rules:
 
 ## 6. Profiles and user management (M1) — Done
 
-| Method    | URL                      | Body                                                          | Notes                   |
-| --------- | ------------------------ | ------------------------------------------------------------- | ----------------------- |
-| GET / PUT | /student/profile         | phone, institution, programme, graduation_year, bio, skills[] | Own profile; `graduation_year` is 1900-2200 |
-| GET / PUT | /company/profile         | company_name, industry, address, phone, website, description  | Own profile; website must be a valid URL |
-| GET       | /admin/users             | `?role=&status=&search=&page=`                                | All users, paginated; includes the matching profile |
-| PATCH     | /admin/users/{id}/status | `{ status: "active" \| "suspended" }`                         | Cannot suspend yourself; 422 business-rule error |
+### Student profile
+
+| Method | URL              | Auth    | Body / Query   | Notes       |
+| ------ | ---------------- | ------- | -------------- | ----------- |
+| GET    | /student/profile | student | -              | Own profile |
+| PUT    | /student/profile | student | See below      | Updates the own profile |
+
+PUT body:
+
+```json
+{
+  "phone": "0129999999",
+  "institution": "Demo TVET College",
+  "programme": "Electrical Wiring",
+  "graduation_year": 2027,
+  "bio": "Electrical wiring student.",
+  "skills": ["wiring", "safety"]
+}
+```
+
+Validation:
+
+- All fields are optional.
+- `graduation_year` must be between 1900 and 2200.
+- `skills` must be an array of strings; each skill can be up to 100 characters.
+
+### Company profile
+
+| Method | URL              | Auth    | Body / Query | Notes       |
+| ------ | ---------------- | ------- | ------------ | ----------- |
+| GET    | /company/profile | company | -            | Own profile |
+| PUT    | /company/profile | company | See below    | Updates the own profile |
+
+PUT body:
+
+```json
+{
+  "company_name": "Demo Electrical Sdn Bhd",
+  "industry": "Electrical Services",
+  "address": "Demo Street 1",
+  "phone": "0123456789",
+  "website": "https://example.com",
+  "description": "Electrical services company."
+}
+```
+
+Validation:
+
+- `company_name` is required and can be up to 255 characters.
+- `industry`, `address`, `phone`, and `description` are optional.
+- `website` is optional but must be a valid URL when supplied.
+
+Both profile endpoints return the profile record in the standard success response:
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "id": 1,
+    "user_id": 3,
+    "phone": "0129999999",
+    "institution": "Demo TVET College",
+    "programme": "Electrical Wiring",
+    "graduation_year": 2027,
+    "bio": "Electrical wiring student.",
+    "skills": ["wiring", "safety"],
+    "created_at": "2026-10-17T03:20:00.000000Z",
+    "updated_at": "2026-10-21T15:42:00.000000Z"
+  }
+}
+```
+
+The company response contains the company profile fields instead (`company_name`, `industry`, `address`, `phone`, `website`, and `description`).
+
+### Admin user management
+
+| Method | URL                      | Auth       | Body / Query                            | Notes                                    |
+| ------ | ------------------------ | ---------- | --------------------------------------- | ---------------------------------------- |
+| GET    | /admin/users             | superadmin | `?role=&status=&search=&page=`          | Paginated users with profile data        |
+| PATCH  | /admin/users/{id}/status | superadmin | `{ "status": "active" \| "suspended" }` | Cannot suspend the current administrator |
+
+Supported filters:
+
+- `role`: `superadmin`, `company`, or `student`
+- `status`: `active` or `suspended`
+- `search`: matches the user's name or email
+- `page`: pagination page number; responses contain 10 users per page
+
+User list items include `id`, `name`, `email`, `role`, `status`, and `created_at`. Student users include `profile`; company users include `company_profile`.
+
+The status endpoint returns the updated user in the same shape as a user list item. Suspending a user prevents future authenticated requests through the role middleware. Existing Sanctum tokens are not deleted.
 
 ## 7. AI assessment (M3) — Done
 

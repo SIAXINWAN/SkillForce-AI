@@ -17,11 +17,11 @@ class UserResource extends JsonResource
             'status' => $this->status,
             'profile' => $this->when(
                 $this->role === 'student',
-                fn() => $this->studentProfile
+                fn () => $this->studentProfile
             ),
             'company_profile' => $this->when(
                 $this->role === 'company',
-                fn() => $this->companyProfile
+                fn () => $this->companyProfile
             ),
             'created_at' => $this->created_at?->toISOString(),
         ];

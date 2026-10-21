@@ -26,7 +26,7 @@ Route::middleware(['auth:sanctum', 'role:company'])->group(function () {
 });
 
 // RBAC Test Route (later can remove)
-$rolePing = fn(string $role) => fn() => response()->json([
+$rolePing = fn (string $role) => fn () => response()->json([
     'success' => true,
     'message' => "$role ok",
     'data' => null,
