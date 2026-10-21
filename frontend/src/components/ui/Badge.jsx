@@ -5,6 +5,8 @@ const COLORS = {
   hold_kiv: 'orange', needs_correction: 'orange', correction_requested: 'orange',
   hired: 'green', approved: 'green', completed: 'green', active: 'green',
   rejected: 'red', cancelled: 'red', suspended: 'red', closed: 'red',
+  passed: 'green', failed: 'red', not_done: 'gray',
+  inactive: 'gray', uploaded: 'green', missing: 'red',
 };
 
 const LABELS = { hold_kiv: 'Hold/KIV' };

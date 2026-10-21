@@ -1,0 +1,106 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import client from '../../api/client';
+import usePagedList from '../../hooks/usePagedList';
+import { parseApiError } from '../../utils/apiError';
+import { ACTIVE_STATUSES } from '../../utils/options';
+import {
+  Alert, Badge, Button, Card, Input, Modal, PageHeader, Pagination, Select, Table,
+} from '../../components/ui';
+
+const STATUS_FILTER = [{ value: '', label: 'All statuses' }, ...ACTIVE_STATUSES];
+
+export default function AssessmentModuleListPage() {
+  const navigate = useNavigate();
+  const list = usePagedList('/admin/assessment-modules', { search: '', status: '' });
+  const [searchText, setSearchText] = useState('');
+  const [notice, setNotice] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [toDelete, setToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const applySearch = (e) => {
+    e.preventDefault();
+    list.updateFilters({ search: searchText });
+  };
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    try {
+      await client.delete(`/admin/assessment-modules/${toDelete.id}`);
+      setNotice('Assessment module deleted.');
+      setActionError('');
+      list.reload();
+    } catch (err) {
+      setNotice('');
+      setActionError(parseApiError(err).message);
+    } finally {
+      setToDelete(null);
+      setDeleting(false);
+    }
+  };
+
+  const columns = [
+    { key: 'name', header: 'Module' },
+    { key: 'ai_model', header: 'AI Model', render: (r) => r.ai_model?.name ?? '-' },
+    { key: 'duration_seconds', header: 'Duration', render: (r) => `${r.duration_seconds}s` },
+    { key: 'pass_threshold', header: 'Pass Score', render: (r) => `${r.pass_threshold}%` },
+    { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
+    { key: 'jobs_count', header: 'Used by Jobs' },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (r) => (
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button size="sm" onClick={() => navigate(`/admin/assessment-modules/${r.id}/edit`)}>Edit</Button>
+          <Button size="sm" variant="danger" onClick={() => setToDelete(r)}>Delete</Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title="Assessment Modules"
+        action={
+          <Button variant="primary" onClick={() => navigate('/admin/assessment-modules/new')}>
+            + New Module
+          </Button>
+        }
+      />
+      <Alert type="success">{notice}</Alert>
+      <Alert>{actionError || list.error}</Alert>
+
+      <Card>
+        <form className="filter-bar" onSubmit={applySearch}>
+          <Input name="search" placeholder="Search by name" value={searchText}
+            onChange={(e) => setSearchText(e.target.value)} />
+          <Select name="status" value={list.filters.status} options={STATUS_FILTER}
+            onChange={(e) => list.updateFilters({ status: e.target.value })} />
+          <Button type="submit">Search</Button>
+        </form>
+
+        {list.loading ? (
+          <div className="empty-state">Loading...</div>
+        ) : (
+          <Table columns={columns} rows={list.items} emptyText="No assessment modules found" />
+        )}
+        <Pagination pagination={list.pagination} onPageChange={list.changePage} />
+      </Card>
+
+      {toDelete && (
+        <Modal
+          title="Delete assessment module"
+          confirmText="Delete"
+          confirmVariant="danger"
+          busy={deleting}
+          onClose={() => setToDelete(null)}
+          onConfirm={confirmDelete}
+        >
+          Are you sure you want to delete "{toDelete.name}"? This cannot be undone.
+        </Modal>
+      )}
+    </>
+  );
+}

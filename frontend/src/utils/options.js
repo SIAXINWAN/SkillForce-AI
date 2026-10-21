@@ -21,3 +21,8 @@ export const APPLICATION_STATUSES = [
   { value: 'hired', label: 'Hired' },
   { value: 'rejected', label: 'Rejected' },
 ];
+
+export const ACTIVE_STATUSES = [
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+];

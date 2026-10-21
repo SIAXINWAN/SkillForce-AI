@@ -245,14 +245,14 @@ Rules:
 | GET    | /company/applications/{id}        | -                                                          | Candidate detail with `student`, `job`, `assessment_results`, `company_notes`                                                      |
 | PATCH  | /company/applications/{id}/status | `{ "status": "shortlisted", "company_notes": "optional" }` | `status` required. Omit `company_notes` to keep the old notes. 422 if the application is already `hired`                           |
 
-## 6. Profiles and user management (M1) — Planned
+## 6. Profiles and user management (M1) — Done
 
 | Method    | URL                      | Body                                                          | Notes                   |
 | --------- | ------------------------ | ------------------------------------------------------------- | ----------------------- |
-| GET / PUT | /student/profile         | phone, institution, programme, graduation_year, bio, skills[] | Own profile             |
-| GET / PUT | /company/profile         | company_name, industry, address, phone, website, description  | Own profile             |
-| GET       | /admin/users             | `?role=&status=&search=&page=`                                | All users               |
-| PATCH     | /admin/users/{id}/status | `{ status: "active" \| "suspended" }`                         | Cannot suspend yourself |
+| GET / PUT | /student/profile         | phone, institution, programme, graduation_year, bio, skills[] | Own profile; `graduation_year` is 1900-2200 |
+| GET / PUT | /company/profile         | company_name, industry, address, phone, website, description  | Own profile; website must be a valid URL |
+| GET       | /admin/users             | `?role=&status=&search=&page=`                                | All users, paginated; includes the matching profile |
+| PATCH     | /admin/users/{id}/status | `{ status: "active" \| "suspended" }`                         | Cannot suspend yourself; 422 business-rule error |
 
 ## 7. AI assessment (M3) — Done
 

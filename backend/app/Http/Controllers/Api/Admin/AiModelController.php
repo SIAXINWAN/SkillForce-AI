@@ -82,6 +82,23 @@ class AiModelController extends Controller
 
             // Only replaces the files that were uploaded
             $this->storeFiles($request, $model);
+
+            // Seeded placeholder models have empty paths. Record the canonical
+            // paths as soon as each corresponding file is uploaded.
+            $dir = "ai_models/{$model->id}";
+            $paths = [];
+            if ($request->hasFile('model_json')) {
+                $paths['model_path'] = "$dir/model.json";
+            }
+            if ($request->hasFile('metadata_json')) {
+                $paths['metadata_path'] = "$dir/metadata.json";
+            }
+            if ($request->hasFile('weights_bin')) {
+                $paths['weights_path'] = "$dir/weights.bin";
+            }
+            if ($paths) {
+                $model->update($paths);
+            }
         });
 
         return $this->success($this->transform($model), 'AI model updated');
