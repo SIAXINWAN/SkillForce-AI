@@ -2,18 +2,18 @@
 
 ## 1. Required Tool Versions
 
-| Tool        | Version                         |
-| ----------- | ------------------------------- |
-| Laragon     | Full 6.0 (220916)               |
-| PHP         | 8.2.34 (Thread Safe, x64, VS16) |
-| MySQL       | 8.0.30                          |
-| Apache      | 2.4.54                          |
-| Composer    | 2.8.8                           |
-| Node.js     | 24.22.0                         |
-| npm         | 11.3.0                          |
-| Git         | 2.44.0                          |
-| Laravel     | 12.40.0                         |
-| Code Editor | Visual Studio Code              |
+| Tool        | Version                                    |
+| ----------- | ------------------------------------------ |
+| Laragon     | Full 6.0 (220916)                          |
+| PHP         | 8.2.35 (Thread Safe, x64, VS16) Changed!!! |
+| MySQL       | 8.0.30                                     |
+| Apache      | 2.4.54                                     |
+| Composer    | 2.8.8                                      |
+| Node.js     | 24.22.0                                    |
+| npm         | 11.3.0                                     |
+| Git         | 2.44.0                                     |
+| Laravel     | 12.40.0                                    |
+| Code Editor | Visual Studio Code                         |
 
 ## 2. Important Environment Configuration Notes
 
