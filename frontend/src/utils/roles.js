@@ -18,6 +18,7 @@ export const MENUS = {
     { to: '/company/workers', label: 'Workers' },
     { to: '/company/orders', label: 'Client Orders' },
     { to: '/company/reviews', label: 'Task Reviews' },
+    { to: '/company/profile', label: 'My Profile' },
   ],
   student: [
     { to: '/student', label: 'Dashboard', end: true },

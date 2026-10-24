@@ -141,6 +141,8 @@ h2 { font-size: 16px; margin: 0; }
 .content { padding: var(--space-4); min-width: 0; }
 .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
 .empty-state { padding: var(--space-6); text-align: center; color: var(--color-text-muted); }
+.dashboard-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
+.dashboard-stat-value { font-size: 24px; font-weight: 700; }
 
 .auth-page, .center-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
 .auth-card { width: 380px; }
