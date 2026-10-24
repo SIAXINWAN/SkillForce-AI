@@ -1,10 +1,11 @@
 import { Route } from 'react-router-dom';
 import DashboardPage from '../pages/common/DashboardPage';
 import AssessmentPage from '../pages/student/AssessmentPage';
+import ProfilePage from '../pages/student/ProfilePage';
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
   <Route key="assessment" path="applications/:id/assessment" element={<AssessmentPage />} />,
-  
+  <Route key="profile" path="profile" element={<ProfilePage />} />,
   // Future teammates will add routes here: <Route key="applications" path="applications" element={<ApplicationsPage />} />,
 ];

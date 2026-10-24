@@ -247,6 +247,14 @@ Rules:
 
 ## 6. Profiles and user management (M1) — Done
 
+### Dashboard
+
+| Method | URL         | Auth             | Notes                                                   |
+| ------ | ----------- | ---------------- | ------------------------------------------------------- |
+| GET    | /dashboard  | Any logged-in user | Returns three role-specific summary statistics          |
+
+The response contains `data.stats`, with each item providing `key`, `label`, and `value`.
+
 | Method    | URL                      | Body                                                          | Notes                                               |
 | --------- | ------------------------ | ------------------------------------------------------------- | --------------------------------------------------- |
 | GET / PUT | /student/profile         | phone, institution, programme, graduation_year, bio, skills[] | Own profile; `graduation_year` is 1900-2200         |

@@ -3,6 +3,15 @@ import client from '../api/client';
 
 const AuthContext = createContext(null);
 
+async function preloadDashboard(userId) {
+  try {
+    const response = await client.get('/dashboard');
+    sessionStorage.setItem(`dashboard-stats-${userId}`, JSON.stringify(response.data.data.stats));
+  } catch (error) {
+    console.error('Dashboard data could not be preloaded.', error);
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(!!localStorage.getItem('token'));
@@ -14,14 +23,18 @@ export function AuthProvider({ children }) {
     
     client
       .get('/auth/me')
-      .then((res) => setUser(res.data.data))
+      .then(async (res) => {
+        setUser(res.data.data);
+        await preloadDashboard(res.data.data.id);
+      })
       .catch(() => localStorage.removeItem('token'))
       .finally(() => setLoading(false));
   }, []);
 
-  const saveSession = (data) => {
+  const saveSession = async (data) => {
     localStorage.setItem('token', data.token);
     setUser(data.user);
+    await preloadDashboard(data.user.id);
     return data.user;
   };
 
