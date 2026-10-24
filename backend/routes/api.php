@@ -19,3 +19,8 @@ require __DIR__ . '/api/assessment.php';
 if (app()->environment('local')) {
     require __DIR__ . '/api/dev.php';
 }
+
+// Experimental: only registered when the feature flag is on
+if (config('skillforce.features.model_trainer')) {
+    require __DIR__ . '/api/trainer.php';
+}

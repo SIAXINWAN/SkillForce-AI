@@ -5,6 +5,13 @@
 **/.env.backup
 **/.env.production
 
+# Private Claude trainer brief
+/docs/module3-trainer-brief.md
+
+# Private workshop attachments
+**/SkillForce_AI_Frontend_Task_Tracker_T1-T9.md
+**/SkillForce_AI_Handover_Instructions.md
+
 
 .DS_Store
 Thumbs.db

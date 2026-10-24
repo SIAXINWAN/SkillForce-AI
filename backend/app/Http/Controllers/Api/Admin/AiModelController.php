@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AiModelRequest;
 use App\Http\Resources\AiModelResource;
 use App\Models\AiModel;
+use App\Models\ApplicationAssessmentResult;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,14 +70,22 @@ class AiModelController extends Controller
     {
         $model = AiModel::findOrFail($id);
         $data = $request->safe()->only(['name', 'description', 'target_label', 'status']);
+        $targetLabel = $data['target_label'] ?? $model->target_label;
 
-        $this->assertValidFiles($request, $model, $data['target_label']);
+        $this->assertValidFiles($request, $model, $targetLabel);
 
-        DB::transaction(function () use ($request, $model, $data) {
+        if ($this->hasNewFiles($request) && $this->hasAssessmentResults($model)) {
+            return $this->error(
+                'This AI model already has assessment results, so its files cannot be replaced. Create a new AI model (a new version) instead.',
+                422
+            );
+        }
+
+        DB::transaction(function () use ($request, $model, $data, $targetLabel) {
             $model->update([
                 'name' => $data['name'],
-                'description' => $data['description'] ?? null,
-                'target_label' => $data['target_label'],
+                'description' => $data['description'] ?? $model->description,
+                'target_label' => $targetLabel,
                 'status' => $data['status'] ?? $model->status,
             ]);
 
@@ -142,6 +151,14 @@ class AiModelController extends Controller
     // Reject files that are not a Teachable Machine export, and labels that do not exist in the model
     private function assertValidFiles(Request $request, ?AiModel $existing, string $targetLabel): void
     {
+        $hasNewFiles = $this->hasNewFiles($request);
+
+        // Metadata and target-label validation is only needed when creating a model,
+        // changing its label, or replacing one of its files.
+        if ($existing && ! $hasNewFiles && ! $request->has('target_label')) {
+            return;
+        }
+
         if ($file = $request->file('model_json')) {
             $json = json_decode($file->get(), true);
             $paths = $json['weightsManifest'][0]['paths'] ?? [];
@@ -153,8 +170,13 @@ class AiModelController extends Controller
             }
         }
 
-        $metaRaw = $request->file('metadata_json')?->get()
-            ?? ($existing ? Storage::disk('local')->get($existing->metadata_path) : null);
+        $metaRaw = $request->file('metadata_json')?->get();
+        if (
+            $metaRaw === null && $existing && $existing->metadata_path
+            && Storage::disk('local')->exists($existing->metadata_path)
+        ) {
+            $metaRaw = Storage::disk('local')->get($existing->metadata_path);
+        }
         $meta = json_decode((string) $metaRaw, true);
         $labels = is_array($meta) ? ($meta['labels'] ?? []) : [];
 
@@ -169,5 +191,20 @@ class AiModelController extends Controller
                 'target_label' => ['target_label must be one of: ' . implode(', ', $labels)],
             ]);
         }
+    }
+
+    private function hasNewFiles(Request $request): bool
+    {
+        return $request->hasFile('model_json')
+            || $request->hasFile('metadata_json')
+            || $request->hasFile('weights_bin');
+    }
+
+    private function hasAssessmentResults(AiModel $model): bool
+    {
+        return ApplicationAssessmentResult::whereIn(
+            'assessment_module_id',
+            $model->assessmentModules()->pluck('id')
+        )->exists();
     }
 }
