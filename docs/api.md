@@ -403,17 +403,72 @@ POST response:
 
 Company users see the results inside the application endpoints (section 5): `job_match_percent` and `assessment_results`.
 
-## 8. Workforce and client orders (M4) — Planned
+## 8. Workforce and client orders (M4) — Done
 
-| Method         | URL                              | Body / Query                                                      | Notes                                                                               |
-| -------------- | -------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| GET            | /company/workers                 | `?status=&availability=&page=`                                    | Hired students of this company                                                      |
-| GET            | /company/workers/{id}            | -                                                                 | Worker detail with assignment history                                               |
-| PATCH          | /company/workers/{id}            | `{ availability?, status? }`                                      | available / busy / unavailable; active / inactive                                   |
-| GET/POST       | /company/orders                  | order fields                                                      | client_name, client_contact, title, description, location, scheduled_date, deadline |
-| GET/PUT/DELETE | /company/orders/{id}             | -                                                                 | status: new, assigned, in_progress, completed, cancelled                            |
-| POST           | /company/orders/{id}/assignments | `{ worker_id, title, details?, dispatch_date?, dispatch_notes? }` | Assign a worker                                                                     |
-| GET            | /company/assignments             | `?status=&page=`                                                  | All assignments                                                                     |
+All endpoints are for role `company`. Business rules: see `docs/workflow-rules.md` (it wins over this file).
+
+### Objects
+
+Worker:
+```json
+{
+  "id": 2, "status": "active", "availability": "busy", "employment_type": "part_time", "start_date": "2026-09-15",
+  "student": { "id": 4, "name": "Demo Student 2", "email": "student2@skillforce.test", "phone": "0129999999", "institution": "Demo TVET College", "programme": "Electrical Wiring", "skills": ["wiring", "safety"] },
+  "active_assignments_count": 4,
+  "assignments": [ ],
+  "created_at": "..."
+}
+```
+`active_assignments_count` appears on list and detail. `assignments` (newest first, each with `order`) appears on the detail only.
+
+Client order:
+```json
+{
+  "id": 1, "client_name": "Mr. Tan", "client_contact": "012-3456789", "title": "Rewire kitchen of a terrace house",
+  "description": "...", "location": "Ayer Keroh, Melaka", "scheduled_date": "2026-10-25", "deadline": "2026-11-05",
+  "status": "in_progress", "assignments_count": 4, "assignments": [ ], "created_at": "..."
+}
+```
+`assignments` (each with `worker`) appears on detail and after create/update/cancel only. `status`: new, assigned, in_progress, completed, cancelled. It is **derived automatically** from the assignments; the client never sends it.
+
+Assignment:
+```json
+{
+  "id": 3, "title": "Install ceiling lights (bedrooms)", "details": "...", "status": "in_progress", "progress_percent": 40,
+  "dispatch_date": "2026-10-29", "dispatch_notes": null, "student_notes": "First bedroom is done.", "submitted_at": null,
+  "order": { "id": 2, "title": "Install ceiling fans and lights", "client_name": "Ms. Lim", "status": "in_progress" },
+  "worker": { "id": 2, "student_name": "Demo Student 2", "status": "active", "availability": "busy" },
+  "created_at": "..."
+}
+```
+`status`: assigned, in_progress, submitted, needs_correction, approved, cancelled.
+
+### Workers
+| Method | URL | Body / Query | Notes |
+|---|---|---|---|
+| GET | /company/workers | `?status=&availability=&search=&page=` | Own workers. `search` matches the student name |
+| GET | /company/workers/{id} | - | Own worker with assignment history. 404 if not own |
+| PATCH | /company/workers/{id} | `{ "availability": "available\|busy\|unavailable", "status": "active\|inactive" }` | At least one field. Set manually, never changed automatically |
+
+### Client orders
+| Method | URL | Body / Query | Notes |
+|---|---|---|---|
+| GET | /company/orders | `?status=&search=&page=` | `search` matches title or client name |
+| POST | /company/orders | `client_name` (required), `title` (required), `client_contact`, `description`, `location`, `scheduled_date`, `deadline` (>= `scheduled_date` when both are sent) | 201, status `new` |
+| GET | /company/orders/{id} | - | With assignments |
+| PUT | /company/orders/{id} | same as POST | 422 if the order is cancelled. `status` in the body is ignored |
+| POST | /company/orders/{id}/cancel | - | 422 if already cancelled, completed, or any assignment is `submitted`. Cancellable assignments become `cancelled` in the same transaction |
+| DELETE | /company/orders/{id} | - | 422 if any assignment was ever submitted (cancel instead) |
+
+### Assignments
+| Method | URL | Body / Query | Notes |
+|---|---|---|---|
+| POST | /company/orders/{id}/assignments | `worker_id` (required), `title` (required), `details`, `dispatch_date`, `dispatch_notes` | 201, status `assigned`. 422 if the order is completed or cancelled, the worker is `inactive` or `unavailable`, or the worker is not of this company (`busy` workers are allowed) |
+| GET | /company/assignments | `?status=&order_id=&worker_id=&search=&page=` | Own assignments (through the order's company). `search` matches the title |
+| GET | /company/assignments/{id} | - | With `order` and `worker` |
+| PUT | /company/assignments/{id} | any of `worker_id`, `title`, `details`, `dispatch_date`, `dispatch_notes` | Only when status is assigned, in_progress or needs_correction. `worker_id` can only change while status is `assigned` |
+| POST | /company/assignments/{id}/cancel | - | Only from assigned, in_progress, needs_correction |
+| DELETE | /company/assignments/{id} | - | 422 if it was ever submitted or has reviews (cancel instead) |
 
 ## 9. Tasks, review and portfolio (M5) — Planned
 
