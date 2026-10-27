@@ -4,11 +4,14 @@ export const HOME = {
   student: '/student',
 };
 
+const adminTrainerMenu = { to: '/admin/ai-models/train', label: 'Experimental Trainer' };
+
 export const MENUS = {
   superadmin: [
     { to: '/admin', label: 'Dashboard', end: true },
     { to: '/admin/users', label: 'Users' },
     { to: '/admin/ai-models', label: 'AI Models' },
+    ...(import.meta.env.VITE_FEATURE_MODEL_TRAINER === 'true' ? [adminTrainerMenu] : []),
     { to: '/admin/assessment-modules', label: 'Assessment Modules' },
   ],
   company: [
@@ -23,7 +26,6 @@ export const MENUS = {
     { to: '/student', label: 'Dashboard', end: true },
     { to: '/student/jobs', label: 'Job Board' },
     { to: '/student/applications', label: 'My Applications' },
-    { to: '/student/tasks', label: 'My Tasks' },
     { to: '/student/portfolio', label: 'Digital Portfolio' },
     { to: '/student/profile', label: 'My Profile' },
   ],

@@ -88,6 +88,7 @@ export default function JobListPage() {
       render: (r) => (
         <div style={{ display: 'flex', gap: 8 }}>
           <Button size="sm" onClick={() => navigate(`/company/jobs/${r.id}/edit`)}>Edit</Button>
+          <Button size="sm" onClick={() => navigate(`/company/jobs/${r.id}/applications`)}>Applicants</Button>
           <Button size="sm" variant="danger" onClick={() => setToDelete(r)}>Delete</Button>
         </div>
       ),

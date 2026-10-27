@@ -31,19 +31,21 @@ export async function loadSkillCamModel(modelUrl, metadataUrl) {
 // Returns the probability of every label for the current video frame
 export async function predictFrame({ model, imageSize }, video) {
   const output = tf.tidy(() => {
-    // Center-crop to a square, resize, then normalize to [-1, 1] (Teachable Machine format)
-    const img = tf.browser.fromPixels(video);
-    const [h, w] = img.shape;
-    const size = Math.min(h, w);
-    const top = Math.floor((h - size) / 2);
-    const left = Math.floor((w - size) / 2);
-    const cropped = img.slice([top, left, 0], [size, size, 3]);
-    const resized = tf.image.resizeBilinear(cropped, [imageSize, imageSize]);
-    const input = resized.div(127.5).sub(1).expandDims(0);
-    return model.predict(input);
+    return model.predict(preprocessFrame(video, imageSize));
   });
 
   const data = await output.data();
   output.dispose();
   return Array.from(data);
+}
+
+// This is shared by training, exported-model tests, and the SkillCam runner.
+export function preprocessFrame(source, imageSize = 224) {
+  const img = tf.browser.fromPixels(source);
+  const [h, w] = img.shape;
+  const size = Math.min(h, w);
+  const top = Math.floor((h - size) / 2);
+  const left = Math.floor((w - size) / 2);
+  const cropped = img.slice([top, left, 0], [size, size, 3]);
+  return tf.image.resizeBilinear(cropped, [imageSize, imageSize]).div(127.5).sub(1).expandDims(0);
 }

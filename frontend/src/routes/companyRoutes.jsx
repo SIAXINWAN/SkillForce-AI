@@ -2,10 +2,16 @@ import { Route } from 'react-router-dom';
 import DashboardPage from '../pages/common/DashboardPage';
 import JobListPage from '../pages/company/JobListPage';
 import JobFormPage from '../pages/company/JobFormPage';
+import ApplicantListPage from '../pages/company/ApplicantListPage';
+import ApplicantDetailsPage from '../pages/company/ApplicantDetailsPage';
+import CandidateJobsPage from '../pages/company/CandidateJobsPage';
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
   <Route key="jobs" path="jobs" element={<JobListPage />} />,
   <Route key="jobs-new" path="jobs/new" element={<JobFormPage />} />,
   <Route key="jobs-edit" path="jobs/:id/edit" element={<JobFormPage />} />,
+  <Route key="applicants" path="jobs/:id/applications" element={<ApplicantListPage />} />,
+  <Route key="applicant-details" path="applications/:id" element={<ApplicantDetailsPage />} />,
+  <Route key="candidates" path="applications" element={<CandidateJobsPage />} />,
 ];

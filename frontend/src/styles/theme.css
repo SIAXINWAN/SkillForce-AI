@@ -152,6 +152,22 @@ h2 { font-size: 16px; margin: 0; }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); }
 .form-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+.trainer-video {
+  position: relative; width: min(480px, 100%); background: #111; border-radius: var(--radius);
+  overflow: hidden; margin-bottom: var(--space-4);
+}
+.trainer-video video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.trainer-countdown {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #fff; background: rgba(0, 0, 0, 0.35); font-size: clamp(56px, 12vw, 104px); font-weight: 700;
+}
+.trainer-class-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-4); }
+.trainer-class { min-width: 0; }
+.trainer-actions, .trainer-settings { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.trainer-actions .btn { flex: 1 1 130px; min-width: 0; }
+.trainer-settings { justify-content: flex-start; }
+.trainer-settings label { flex: 0 1 180px; }
+.trainer-settings input { box-sizing: border-box; max-width: 100%; width: 100%; }
 
 .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: var(--space-3); }
 
@@ -185,3 +201,12 @@ h2 { font-size: 16px; margin: 0; }
 .meter { height: 10px; background: var(--color-border); border-radius: 5px; overflow: hidden; margin: 6px 0 12px; }
 .meter-bar { height: 100%; background: var(--color-primary); transition: width 0.15s; }
 .meter-bar.ok { background: var(--color-success); }
+
+@media (max-width: 700px) {
+  .content { padding: var(--space-3); }
+  .page-header { align-items: flex-start; gap: var(--space-2); }
+  .page-header h1 { font-size: 24px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .form-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .trainer-actions .btn { flex-basis: 110px; }
+}
