@@ -4,16 +4,22 @@ namespace App\Http\Controllers\Api\Student;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApplicationApplyRequest;
+use App\Http\Requests\ResumeUploadRequest;
 use App\Http\Resources\ApplicationResource;
 use App\Models\Application;
 use App\Models\JobVacancy;
+use App\Services\ResumeFile;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApplicationController extends Controller
 {
-    // Apply for a job (POST /student/jobs/{id}/apply)
+    // POST /student/jobs/{id}/apply (JSON, or multipart when a resume is attached)
     public function store(ApplicationApplyRequest $request, string $id): JsonResponse
     {
         $job = JobVacancy::open()->findOrFail($id);
@@ -26,8 +32,11 @@ class ApplicationController extends Controller
                 'cover_note' => $request->validated('cover_note'),
             ]);
         } catch (UniqueConstraintViolationException) {
-            // unique(job_vacancy_id, student_id) in the database also protects against double clicks
             return $this->error('You have already applied for this job.', 422);
+        }
+
+        if ($file = $request->file('resume')) {
+            $this->saveResume($application, $file);
         }
 
         return $this->success($this->transform($application), 'Application submitted', 201);
@@ -38,7 +47,13 @@ class ApplicationController extends Controller
         $query = $request->user()->applications()->with(['jobVacancy.company.companyProfile']);
 
         if ($status = $request->query('status')) {
-            $query->where('status', $status);
+            // "hold_kiv" is internal: students see it as pending and cannot filter by it
+            $statuses = match ($status) {
+                'pending' => ['pending', 'hold_kiv'],
+                'hold_kiv' => [],
+                default => [$status],
+            };
+            $query->whereIn('status', $statuses);
         }
 
         return $this->paginated($query->latest('id')->paginate(10), ApplicationResource::class);
@@ -52,10 +67,50 @@ class ApplicationController extends Controller
         return $this->success($this->transform($application));
     }
 
+    // POST /student/applications/{id}/resume (add or replace, only while the application is under review)
+    public function uploadResume(ResumeUploadRequest $request, string $id): JsonResponse
+    {
+        $application = $request->user()->applications()->findOrFail($id);
+
+        if (! in_array($application->status, ['pending', 'hold_kiv'], true)) {
+            return $this->error('The resume can only be changed while your application is under review.', 422);
+        }
+
+        $oldPath = $application->resume_path;
+        $this->saveResume($application, $request->file('resume'));
+
+        if ($oldPath) {
+            Storage::disk('local')->delete($oldPath);
+        }
+
+        return $this->success($this->transform($application), 'Resume saved');
+    }
+
+    // GET /student/applications/{id}/resume
+    public function resume(Request $request, string $id): StreamedResponse
+    {
+        return ResumeFile::download($request->user()->applications()->findOrFail($id));
+    }
+
+    // Private disk, random file name; the original name is only kept for display
+    private function saveResume(Application $application, UploadedFile $file): void
+    {
+        $path = $file->store("resumes/{$application->id}", 'local');
+
+        $application->update([
+            'resume_path' => $path,
+            'resume_original_name' => Str::limit(basename($file->getClientOriginalName()), 150, ''),
+        ]);
+    }
+
     private function transform(Application $application): array
     {
         return (new ApplicationResource(
-            $application->load(['jobVacancy.company.companyProfile', 'assessmentResults.assessmentModule'])
+            $application->load([
+                'jobVacancy.company.companyProfile',
+                'assessmentResults.assessmentModule',
+                'events' => fn($q) => $q->latest('id'),
+            ])
         ))->resolve();
     }
 }

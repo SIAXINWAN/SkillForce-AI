@@ -7,9 +7,13 @@ use App\Http\Requests\UpdateApplicationStatusRequest;
 use App\Http\Resources\ApplicationResource;
 use App\Models\Application;
 use App\Models\Worker;
+use App\Services\ApplicationEventBuilder;
+use App\Services\ResumeFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApplicationController extends Controller
 {
@@ -43,29 +47,88 @@ class ApplicationController extends Controller
         return $this->success($this->transform($this->findOwned($request, $id)));
     }
 
+    // GET /company/applications/{id}/resume
+    public function resume(Request $request, string $id): StreamedResponse
+    {
+        return ResumeFile::download($this->findOwned($request, $id));
+    }
+
     public function updateStatus(UpdateApplicationStatusRequest $request, string $id): JsonResponse
     {
-        $application = $this->findOwned($request, $id);
+        $application = $this->findOwned($request, $id)->loadMissing('jobVacancy.company.companyProfile');
 
         if ($application->status === 'hired') {
             return $this->error('A hired application can no longer be changed.', 422);
         }
 
         $data = $request->validated();
+        $oldStatus = $application->status;
+        $newStatus = $data['status'];
+        $interviewing = $newStatus === 'interviewing';
+        $interviewAt = isset($data['interview_at']) ? Carbon::parse($data['interview_at']) : null;
 
-        DB::transaction(function () use ($application, $data) {
+        $timeChanged = $interviewing && $interviewAt
+            && (! $application->interview_at || ! $interviewAt->equalTo($application->interview_at));
+        $detailsChanged = $interviewing
+            && array_key_exists('interview_details', $data)
+            && ($data['interview_details'] ?? null) !== $application->interview_details;
+
+        // A new or rescheduled interview must be in the future
+        if ($interviewing && ($oldStatus !== 'interviewing' || $timeChanged) && $interviewAt->isPast()) {
+            return $this->error('The interview time must be in the future.', 422);
+        }
+
+        $job = $application->jobVacancy;
+        $companyName = $job->company?->companyProfile?->company_name ?? $job->company?->name ?? 'the company';
+
+        DB::transaction(function () use (
+            $request,
+            $application,
+            $data,
+            $oldStatus,
+            $newStatus,
+            $interviewing,
+            $interviewAt,
+            $timeChanged,
+            $detailsChanged,
+            $job,
+            $companyName
+        ) {
             $application->update([
-                'status' => $data['status'],
+                'status' => $newStatus,
                 // Keep the old notes when the field is not sent
                 'company_notes' => array_key_exists('company_notes', $data)
                     ? $data['company_notes']
                     : $application->company_notes,
+                'interview_at' => $interviewing ? $interviewAt : $application->interview_at,
+                'interview_details' => $interviewing && array_key_exists('interview_details', $data)
+                    ? $data['interview_details']
+                    : $application->interview_details,
             ]);
 
-            // Hired students automatically become workers of the company
-            if ($data['status'] === 'hired') {
-                $job = $application->jobVacancy;
+            // Status history and student notification
+            $event = ApplicationEventBuilder::forStatusChange($oldStatus, $newStatus, $job->title, $companyName);
 
+            if ($event) {
+                $application->events()->create([
+                    ...$event,
+                    'type' => 'status_changed',
+                    'from_status' => $oldStatus,
+                    'to_status' => $newStatus,
+                    'changed_by' => $request->user()->id,
+                ]);
+            } elseif ($interviewing && ($timeChanged || $detailsChanged)) {
+                $application->events()->create([
+                    ...ApplicationEventBuilder::forInterviewUpdate($job->title, $companyName),
+                    'type' => 'interview_updated',
+                    'from_status' => $oldStatus,
+                    'to_status' => $newStatus,
+                    'changed_by' => $request->user()->id,
+                ]);
+            }
+
+            // Hired students automatically become workers of the company
+            if ($newStatus === 'hired') {
                 Worker::firstOrCreate(
                     ['company_id' => $job->company_id, 'student_id' => $application->student_id],
                     [
@@ -97,6 +160,7 @@ class ApplicationController extends Controller
                 'jobVacancy.company.companyProfile',
                 'student.studentProfile',
                 'assessmentResults.assessmentModule',
+                'events' => fn($q) => $q->latest('id'),
             ])
         ))->resolve();
     }
