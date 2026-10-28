@@ -15,6 +15,7 @@ class ApplicationApplyRequest extends FormRequest
     {
         return [
             'cover_note' => ['nullable', 'string', 'max:2000'],
+            'resume' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:2048'],
         ];
     }
 }

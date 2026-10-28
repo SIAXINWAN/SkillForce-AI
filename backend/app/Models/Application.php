@@ -24,4 +24,13 @@ class Application extends Model
     {
         return $this->hasOne(Worker::class);
     }
+    protected function casts(): array
+    {
+        return ['interview_at' => 'datetime'];
+    }
+
+    public function events()
+    {
+        return $this->hasMany(ApplicationEvent::class);
+    }
 }
