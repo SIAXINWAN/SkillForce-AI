@@ -65,7 +65,8 @@ class TaskController extends Controller
             ->whereHas('worker', fn($q) => $q->where('student_id', $request->user()->id))
             ->findOrFail($id);
 
-        if (!in_array($assignment->status, AssignmentRules::ACTIVE, true)) {
+        $submittable = ['assigned', 'in_progress', 'needs_correction'];
+        if (!in_array($assignment->status, $submittable, true)) {
             return $this->error('This task cannot be submitted.', 422);
         }
 
