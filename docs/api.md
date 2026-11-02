@@ -470,14 +470,23 @@ Assignment:
 | POST | /company/assignments/{id}/cancel | - | Only from assigned, in_progress, needs_correction |
 | DELETE | /company/assignments/{id} | - | 422 if it was ever submitted or has reviews (cancel instead) |
 
-## 9. Tasks, review and portfolio (M5) — Planned
+## 9. Tasks, review and portfolio (M5) — In Progress
+
+All endpoints require `role:student` unless noted.
+
+### Student9
 
 | Method | URL                              | Body                                   | Notes                                                                                                            |
 | ------ | -------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| GET    | /student/tasks                   | `?status=`                             | My assignments                                                                                                   |
-| GET    | /student/tasks/{id}              | -                                      | Task detail with review history                                                                                  |
-| PATCH  | /student/tasks/{id}/progress     | `{ progress_percent, student_notes? }` | 0-100                                                                                                            |
-| POST   | /student/tasks/{id}/submit       | `{ student_notes? }`                   | status becomes `submitted`. Students can never approve                                                           |
-| GET    | /company/reviews                 | `?page=`                               | Assignments in `submitted` status                                                                                |
-| POST   | /company/assignments/{id}/review | `{ decision, feedback, rating? }`      | decision: approved / correction_requested. Rating 1-5 required when approved. Approved creates a portfolio entry |
-| GET    | /student/portfolio               | `?page=`                               | My verified portfolio entries                                                                                    |
+| GET    | /student/tasks                   | `?status=`                             | My assignments, paginated                                                                                        |
+| GET    | /student/tasks/{id}              | -                                      | Task detail with review history. 404 if not own task                                                             |
+| PATCH  | /student/tasks/{id}/progress     | `{ "progress_percent": 0-100, "student_notes?": "..." }` | 0-100. Task must be in `assigned`, `in_progress`, or `needs_correction` status                                   |
+| POST   | /student/tasks/{id}/submit       | `{ "student_notes?": "..." }`          | status becomes `submitted`. Students can never approve                                                           |
+| GET    | /student/portfolio               | `?page=`                               | My verified portfolio entries, paginated                                                                         |
+
+### Company
+
+| Method | URL                              | Body                                   | Notes                                                                                                            |
+|--------| -------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| GET    | /company/reviews                 | `?page=`                               | Assignments in `submitted` status, paginated                                                                     |
+| POST   | /company/assignments/{id}/review | `{ "decision": "approved\|correction_requested", "feedback": "...", "rating?": 1-5 }` | decision: approved / correction_requested. Rating 1-5 required when approved. Approved creates a portfolio entry |
