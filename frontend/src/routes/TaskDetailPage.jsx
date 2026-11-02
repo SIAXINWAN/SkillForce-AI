@@ -1,13 +1,13 @@
-import {useEffect, useState} from 'react';
-import {useNavigate, useParams} from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
-import {parseApiError} from '../../utils/apiError';
+import { parseApiError } from '../../utils/apiError';
 import {
     Alert, Badge, Button, Card, Input, PageHeader, Table,
 } from '../../components/ui';
 
 export default function TaskDetailPage() {
-    const {id} = useParams();
+    const { id } = useParams();
     const navigate = useNavigate();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -29,9 +29,7 @@ export default function TaskDetailPage() {
         }
     };
 
-    useEffect(() => {
-        load();
-    }, [id]);
+    useEffect(() => { load(); }, [id]);
 
     const updateProgress = async (e) => {
         e.preventDefault();
@@ -56,21 +54,21 @@ export default function TaskDetailPage() {
 
     return (
         <>
-            <PageHeader title="Task Detail" action={<Button onClick={() => navigate(-1)}>Back</Button>}/>
+            <PageHeader title="Task Detail" action={<Button onClick={() => navigate(-1)}>Back</Button>} />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
 
             <Card title="Task Information">
                 <p><strong>Title:</strong> {data.title}</p>
                 <p><strong>Order:</strong> {data.order?.title ?? '-'} ({data.order?.client_name ?? '-'})</p>
-                <p><strong>Status:</strong> <Badge status={data.status}/></p>
+                <p><strong>Status:</strong> <Badge status={data.status} /></p>
                 <p><strong>Progress:</strong> {data.progress_percent}%</p>
                 <p><strong>Dispatch Date:</strong> {data.dispatch_date ?? '-'}</p>
                 <p><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
                 <p><strong>Student Notes:</strong> {data.student_notes ?? '-'}</p>
             </Card>
 
-            <div style={{height: 16}}/>
+            <div style={{ height: 16 }} />
 
             <Card title="Update Progress">
                 <form onSubmit={updateProgress}>
@@ -92,16 +90,16 @@ export default function TaskDetailPage() {
                 </form>
             </Card>
 
-            <div style={{height: 16}}/>
+            <div style={{ height: 16 }} />
 
             <Card title="Review History">
                 {data.reviews && data.reviews.length > 0 ? (
                     <Table
                         columns={[
-                            {key: 'decision', header: 'Decision', render: (r) => <Badge status={r.decision}/>},
-                            {key: 'feedback', header: 'Feedback'},
-                            {key: 'rating', header: 'Rating', render: (r) => (r.rating ?? '-')},
-                            {key: 'reviewed_at', header: 'Reviewed At'},
+                            { key: 'decision', header: 'Decision', render: (r) => <Badge status={r.decision} /> },
+                            { key: 'feedback', header: 'Feedback' },
+                            { key: 'rating', header: 'Rating', render: (r) => (r.rating ?? '-') },
+                            { key: 'reviewed_at', header: 'Reviewed At' },
                         ]}
                         rows={data.reviews}
                         emptyText="No reviews yet."
