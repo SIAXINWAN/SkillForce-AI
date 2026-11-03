@@ -6,6 +6,7 @@ import {formatDate} from '../../utils/format';
 import {
     Alert, Button, Card, PageHeader, Pagination, Table,
 } from '../../components/ui';
+import StarRating from "../../components/ui/StarRating.jsx";
 
 export default function PortfolioPage() {
     const navigate = useNavigate();
@@ -41,7 +42,7 @@ export default function PortfolioPage() {
     const columns = [
         {key: 'title', header: 'Title'},
         {key: 'description', header: 'Description'},
-        {key: 'rating', header: 'Rating', render: (r) => (r.rating ?? '-')},
+        {key: 'rating', header: 'Rating', render: (r) => (<StarRating rating={r.rating} size={16} />)},
         {key: 'feedback', header: 'Feedback'},
         {key: 'completed_at', header: 'Completed At', render: (r) => formatDate(r.completed_at)},
         {key: 'company', header: 'Company', render: (r) => r.company?.name ?? '-'},
@@ -49,8 +50,7 @@ export default function PortfolioPage() {
             key: 'actions',
             header: 'Actions',
             render: (r) => (
-                <Button size="sm" variant="primary" onClick={() => navigate(`/student/tasks/${r.order_assignment_id}`)}>View
-                    Task</Button>
+                <Button size="sm" variant="primary" onClick={() => navigate(`/student/portfolio/${r.id}`)}>View Details</Button>
             ),
         },
     ];
