@@ -6,8 +6,6 @@ import {
     Alert, Badge, Button, Card, Input, PageHeader, Table,
 } from '../../components/ui';
 
-const SUBMITTED_STATUS = 'submitted';
-
 export default function TaskDetailPage() {
     const {id} = useParams();
     const navigate = useNavigate();

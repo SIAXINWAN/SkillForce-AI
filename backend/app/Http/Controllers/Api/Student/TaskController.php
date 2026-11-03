@@ -42,7 +42,8 @@ class TaskController extends Controller
             ->whereHas('worker', fn($q) => $q->where('student_id', $request->user()->id))
             ->findOrFail($id);
 
-        if (!in_array($assignment->status, AssignmentRules::ACTIVE, true)) {
+        $editable = ['assigned', 'in_progress', 'needs_correction'];
+        if (!in_array($assignment->status, $editable, true)) {
             return $this->error('This task cannot be updated.', 422);
         }
 
