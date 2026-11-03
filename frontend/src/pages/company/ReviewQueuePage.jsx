@@ -1,18 +1,16 @@
-import {useCallback, useEffect, useState} from 'react';
-import {useNavigate} from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
 import client from '../../api/client';
-import {parseApiError} from '../../utils/apiError';
+import { parseApiError } from '../../utils/apiError';
 import {
     Alert, Badge, Button, Card, Input, Modal, PageHeader, Pagination, Select, Table, Textarea,
 } from '../../components/ui';
 
 const DECISIONS = [
-    {value: 'approved', label: 'Approved'},
-    {value: 'correction_requested', label: 'Correction Requested'},
+    { value: 'approved', label: 'Approved' },
+    { value: 'correction_requested', label: 'Correction Requested' },
 ];
 
 export default function ReviewQueuePage() {
-    const navigate = useNavigate();
     const [rows, setRows] = useState([]);
     const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
@@ -22,11 +20,11 @@ export default function ReviewQueuePage() {
 
     const [reviewing, setReviewing] = useState(null);
     const [saving, setSaving] = useState(false);
-    const [form, setForm] = useState({decision: '', feedback: '', rating: ''});
+    const [form, setForm] = useState({ decision: '', feedback: '', rating: '' });
 
     const load = useCallback(async () => {
         try {
-            const res = await client.get('/company/reviews', {params: {page}});
+            const res = await client.get('/company/reviews', { params: { page } });
             setRows(res.data.data.items);
             setPagination(res.data.data.pagination);
             setError('');
@@ -38,6 +36,7 @@ export default function ReviewQueuePage() {
     }, [page]);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         load();
     }, [load]);
 
@@ -48,7 +47,7 @@ export default function ReviewQueuePage() {
 
     const openReview = (assignment) => {
         setReviewing(assignment);
-        setForm({decision: '', feedback: '', rating: ''});
+        setForm({ decision: 'approved', feedback: '', rating: '' });
         setError('');
     };
 
@@ -57,19 +56,40 @@ export default function ReviewQueuePage() {
     };
 
     const handleFormChange = (e) => {
-        const {name, value} = e.target;
-        setForm((f) => ({...f, [name]: value}));
+        const { name, value } = e.target;
+        if (name === 'decision' && value === 'correction_requested') {
+            setForm((f) => ({ ...f, decision: value, rating: '' }));
+        } else {
+            setForm((f) => ({ ...f, [name]: value }));
+        }
     };
 
     const submitReview = async () => {
+        if (!form.decision) {
+            setError('Decision is required.');
+            return;
+        }
+        if (form.decision === 'approved' && (!form.rating || Number(form.rating) < 1 || Number(form.rating) > 5)) {
+            setError('Rating 1-5 is required for approval.');
+            return;
+        }
+        if (!form.feedback) {
+            setError('Feedback is required.');
+            return;
+        }
+
         setSaving(true);
         setError('');
         try {
-            const res = await client.post(`/company/assignments/${reviewing.id}/review`, {
+            const payload = {
                 decision: form.decision,
                 feedback: form.feedback,
-                rating: form.rating ? Number(form.rating) : null,
-            });
+            };
+            if (form.decision === 'approved') {
+                payload.rating = Number(form.rating);
+            }
+
+            const res = await client.post(`/company/assignments/${reviewing.id}/review`, payload);
             const decision = res.data.data?.review?.decision;
             if (decision === 'approved') {
                 setNotice('Task approved. Portfolio creation needed.');
@@ -86,12 +106,12 @@ export default function ReviewQueuePage() {
     };
 
     const columns = [
-        {key: 'id', header: 'Task ID'},
-        {key: 'title', header: 'Task'},
-        {key: 'order', header: 'Client Order', render: (r) => r.order?.client_name ?? '-'},
-        {key: 'worker', header: 'Student', render: (r) => r.worker?.student_name ?? '-'},
-        {key: 'status', header: 'Status', render: (r) => <Badge status={r.status}/>},
-        {key: 'progress_percent', header: 'Progress', render: (r) => `${r.progress_percent}%`},
+        { key: 'id', header: 'Task ID' },
+        { key: 'title', header: 'Task' },
+        { key: 'order', header: 'Client Order', render: (r) => r.order?.client_name ?? '-' },
+        { key: 'worker', header: 'Student', render: (r) => r.worker?.student_name ?? '-' },
+        { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
+        { key: 'progress_percent', header: 'Progress', render: (r) => `${r.progress_percent}%` },
         {
             key: 'actions',
             header: 'Actions',
@@ -125,12 +145,17 @@ export default function ReviewQueuePage() {
                     onClose={closeReview}
                     onConfirm={submitReview}
                 >
-                    <form onSubmit={(e) => {
-                        e.preventDefault();
-                        submitReview();
-                    }}>
-                        <div style={{marginBottom: 12}}>
-                            <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
+                    <form onSubmit={(e) => { e.preventDefault(); submitReview(); }}>
+                        <div style={{ marginBottom: 12 }}>
+                            <label style={{ display: 'block', marginBottom: 6, fontWeight: 600 }}>
+                                Student Notes
+                            </label>
+                            <p style={{ margin: 0, padding: 8, background: '#f5f5f5', borderRadius: 4, fontSize: '0.9em', color: '#333' }}>
+                                {reviewing.student_notes ?? '-'}
+                            </p>
+                        </div>
+                        <div style={{ marginBottom: 12 }}>
+                            <label style={{ display: 'block', marginBottom: 6, fontWeight: 600 }}>
                                 Decision
                             </label>
                             <Select
@@ -140,8 +165,8 @@ export default function ReviewQueuePage() {
                                 options={DECISIONS}
                             />
                         </div>
-                        <div style={{marginBottom: 12}}>
-                            <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
+                        <div style={{ marginBottom: 12 }}>
+                            <label style={{ display: 'block', marginBottom: 6, fontWeight: 600 }}>
                                 Feedback
                             </label>
                             <Textarea
@@ -151,21 +176,21 @@ export default function ReviewQueuePage() {
                                 placeholder="Write your feedback..."
                             />
                         </div>
-                        <div style={{marginBottom: 12}}>
-                            <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
-                                Rating (1-5) <span
-                                style={{fontWeight: 400, fontSize: '0.9em'}}>Required if approved</span>
+                        <div style={{ marginBottom: 12 }}>
+                            <label style={{ display: 'block', marginBottom: 6, fontWeight: 600 }}>
+                                Rating (1-5) <span style={{ fontWeight: 400, fontSize: '0.9em' }}>Required if approved</span>
                             </label>
                             <Input
                                 name="rating"
                                 type="number"
                                 min="1"
                                 max="5"
-                                value={form.rating}
+                                value={form.decision === 'approved' ? form.rating : ''}
                                 onChange={handleFormChange}
+                                disabled={form.decision !== 'approved'}
                             />
                         </div>
-                        <p style={{margin: 0, fontSize: '0.85em', color: '#666'}}>
+                        <p style={{ margin: 0, fontSize: '0.85em', color: '#666' }}>
                             Approving creates a portfolio entry for the student.
                         </p>
                     </form>
