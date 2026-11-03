@@ -38,6 +38,7 @@ class ReviewController extends Controller
 
         $assignment->update([
             'status' => $data['decision'] === 'approved' ? 'approved' : 'needs_correction',
+            'progress_percent' => $data['decision'] === 'correction_requested' ? 0 : $assignment->progress_percent,
         ]);
 
         $review = TaskReview::create([

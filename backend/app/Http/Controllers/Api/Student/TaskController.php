@@ -59,6 +59,21 @@ class TaskController extends Controller
         );
     }
 
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $assignment = OrderAssignment::query()
+            ->whereHas('worker', fn($q) => $q->where('student_id', $request->user()->id))
+            ->findOrFail($id);
+
+        if ($assignment->status !== 'cancelled') {
+            return $this->error('Only cancelled tasks can be removed.', 422);
+        }
+
+        $assignment->delete();
+
+        return $this->success(null, 'Task removed');
+    }
+
     public function submit(TaskSubmitRequest $request, string $id): JsonResponse
     {
         $assignment = OrderAssignment::query()
@@ -75,6 +90,7 @@ class TaskController extends Controller
         $assignment->update([
             'status' => 'submitted',
             'submitted_at' => now(),
+            'progress_percent' => 100,
             'student_notes' => $data['student_notes'] ?? $assignment->student_notes,
         ]);
 

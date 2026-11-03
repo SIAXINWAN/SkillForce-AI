@@ -61,7 +61,7 @@ export default function TaskDetailPage() {
         }
     };
 
-    const isLocked = data?.status === SUBMITTED_STATUS;
+    const isLocked = data?.status === 'submitted' || data?.status === 'approved';
 
     if (loading) return <div className="empty-state">Loading...</div>;
     if (!data) return <div className="empty-state">Task not found.</div>;
