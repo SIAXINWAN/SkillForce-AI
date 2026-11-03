@@ -83,6 +83,16 @@ export default function TaskDetailPage() {
 
             <div style={{height: 16}}/>
 
+            {data.status !== 'submitted' && data.status !== 'approved' ? (
+                <div style={{textAlign: 'right'}}>
+                    <Button variant="primary" onClick={() => navigate(`/student/tasks/${id}/submit`)}>
+                        Submit Work
+                    </Button>
+                </div>
+            ) : null}
+
+            <div style={{height: 16}}/>
+
             <Card title="Update Progress">
                 {isLocked ? (
                     <div className="empty-state">
