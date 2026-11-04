@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Student;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\TaskProgressRequest;
+use App\Http\Requests\TaskSubmitRequest;
 use App\Http\Resources\TaskResource;
 use App\Models\OrderAssignment;
 use App\Services\AssignmentRules;
@@ -41,7 +42,7 @@ class TaskController extends Controller
             ->whereHas('worker', fn($q) => $q->where('student_id', $request->user()->id))
             ->findOrFail($id);
 
-        if (! in_array($assignment->status, AssignmentRules::ACTIVE, true)) {
+        if (!in_array($assignment->status, AssignmentRules::ACTIVE, true)) {
             return $this->error('This task cannot be updated.', 422);
         }
 
@@ -55,6 +56,31 @@ class TaskController extends Controller
         return $this->success(
             new TaskResource($assignment->load(['clientOrder', 'worker.student'])),
             'Task progress updated'
+        );
+    }
+
+    public function submit(TaskSubmitRequest $request, string $id): JsonResponse
+    {
+        $assignment = OrderAssignment::query()
+            ->whereHas('worker', fn($q) => $q->where('student_id', $request->user()->id))
+            ->findOrFail($id);
+
+        $submittable = ['assigned', 'in_progress', 'needs_correction'];
+        if (!in_array($assignment->status, $submittable, true)) {
+            return $this->error('This task cannot be submitted.', 422);
+        }
+
+        $data = $request->validated();
+
+        $assignment->update([
+            'status' => 'submitted',
+            'submitted_at' => now(),
+            'student_notes' => $data['student_notes'] ?? $assignment->student_notes,
+        ]);
+
+        return $this->success(
+            new TaskResource($assignment->load(['clientOrder', 'worker.student'])),
+            'Task submitted'
         );
     }
 }
