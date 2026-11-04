@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
-import { Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table } from '../../components/ui';
+import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
 
 export default function JobBoardPage() {
   const navigate = useNavigate();
@@ -44,29 +44,6 @@ export default function JobBoardPage() {
     setFilters((current) => ({ ...current, employment_type: event.target.value }));
   };
 
-  const columns = [
-    {
-      key: 'title',
-      header: 'Job',
-      render: (row) => (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            navigate(`/student/jobs/${row.id}`);
-          }}
-          style={{ border: 0, padding: 0, background: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontWeight: 600 }}
-        >
-          {row.title}
-        </button>
-      ),
-    },
-    { key: 'company', header: 'Company', render: (row) => row.company?.name || '-' },
-    { key: 'location', header: 'Location' },
-    { key: 'employment_type', header: 'Type', render: (row) => row.employment_type.replace('_', ' ') },
-    { key: 'has_applied', header: 'Application', render: (row) => row.has_applied ? <Badge status="approved" /> : <span className="text-muted">Not applied</span> },
-  ];
-
   return (
     <>
       <PageHeader title="Job Board" />
@@ -78,14 +55,46 @@ export default function JobBoardPage() {
             options={[{ value: '', label: 'All employment types' }, ...EMPLOYMENT_TYPES]} />
           <Button type="submit">Search</Button>
         </form>
-        {loading ? <div className="empty-state">Loading...</div> : (
-          <Table
-            columns={columns}
-            rows={rows}
-            emptyText="No open jobs found"
-            onRowClick={(row) => navigate(`/student/jobs/${row.id}`)}
-          />
+
+        {loading ? (
+          <div className="empty-state">Loading...</div>
+        ) : rows.length === 0 ? (
+          <div className="empty-state">No open jobs found</div>
+        ) : (
+          <div className="job-board-grid">
+            {rows.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                className="job-card"
+                onClick={() => navigate(`/student/jobs/${row.id}`)}
+              >
+                <div className="job-card-header">
+                  <span className="job-card-type">{row.employment_type.replace('_', ' ')}</span>
+                  {row.has_applied ? <span className="job-card-status applied">Applied</span> : <span className="job-card-status open">Open</span>}
+                </div>
+
+                <h3>{row.title}</h3>
+
+                <div className="job-card-meta">
+                  <span className="job-card-label">Company</span>
+                  <strong>{row.company?.name || '-'}</strong>
+                </div>
+
+                <div className="job-card-meta">
+                  <span className="job-card-label">Location</span>
+                  <strong>{row.location || '-'}</strong>
+                </div>
+
+                <div className="job-card-footer">
+                  <span>{row.has_applied ? 'View details' : 'Apply now'}</span>
+                  <span aria-hidden="true">→</span>
+                </div>
+              </button>
+            ))}
+          </div>
         )}
+
         <Pagination pagination={pagination} onPageChange={(nextPage) => { setLoading(true); setPage(nextPage); }} />
       </Card>
     </>

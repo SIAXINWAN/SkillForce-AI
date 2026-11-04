@@ -21,7 +21,8 @@ class JobVacancy extends Model
     public function assessmentModules()
     {
         return $this->belongsToMany(AssessmentModule::class, 'job_assessment_modules')
-            ->withPivot('weight', 'is_required')->withTimestamps();
+            ->withPivot('weight', 'is_required', 'attempt_limit', 'result_policy', 'notify_student_before_retake')
+            ->withTimestamps();
     }
 
     public function applications()

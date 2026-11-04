@@ -101,6 +101,9 @@ class JobVacancyController extends Controller
             $m['assessment_module_id'] => [
                 'weight' => $m['weight'] ?? 1,
                 'is_required' => $m['is_required'] ?? true,
+                'attempt_limit' => $m['attempt_limit'] ?? 'one',
+                'result_policy' => $m['attempt_limit'] === 'many' ? ($m['result_policy'] ?? 'last') : null,
+                'notify_student_before_retake' => (bool) ($m['notify_student_before_retake'] ?? false),
             ],
         ])->all();
     }

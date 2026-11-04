@@ -33,6 +33,7 @@ class AiModelController extends Controller
     {
         $data = $request->safe()->only(['name', 'description', 'target_label', 'status']);
         $this->assertValidFiles($request, null, $data['target_label']);
+        $this->assertCanBeActivated($request, null, $data['status'] ?? 'inactive', $data['target_label']);
 
         $model = DB::transaction(function () use ($request, $data) {
             $model = AiModel::create([
@@ -71,8 +72,10 @@ class AiModelController extends Controller
         $model = AiModel::findOrFail($id);
         $data = $request->safe()->only(['name', 'description', 'target_label', 'status']);
         $targetLabel = $data['target_label'] ?? $model->target_label;
+        $nextStatus = $data['status'] ?? $model->status;
 
         $this->assertValidFiles($request, $model, $targetLabel);
+        $this->assertCanBeActivated($request, $model, $nextStatus, $targetLabel);
 
         if ($this->hasNewFiles($request) && $this->hasAssessmentResults($model)) {
             return $this->error(
@@ -189,6 +192,50 @@ class AiModelController extends Controller
         if (! in_array($targetLabel, $labels, true)) {
             throw ValidationException::withMessages([
                 'target_label' => ['target_label must be one of: ' . implode(', ', $labels)],
+            ]);
+        }
+    }
+
+    private function assertCanBeActivated(Request $request, ?AiModel $existing, string $nextStatus, string $targetLabel): void
+    {
+        if ($nextStatus !== 'active') {
+            return;
+        }
+
+        $hasNewFiles = $this->hasNewFiles($request);
+        $hasExistingModelFiles = $existing && $existing->model_path && $existing->metadata_path && $existing->weights_path
+            && Storage::disk('local')->exists($existing->model_path)
+            && Storage::disk('local')->exists($existing->metadata_path)
+            && Storage::disk('local')->exists($existing->weights_path);
+
+        $metaRaw = $request->file('metadata_json')?->get();
+        if ($metaRaw === null && $existing && $existing->metadata_path && Storage::disk('local')->exists($existing->metadata_path)) {
+            $metaRaw = Storage::disk('local')->get($existing->metadata_path);
+        }
+
+        if (! $hasNewFiles && ! $hasExistingModelFiles && $metaRaw === null) {
+            throw ValidationException::withMessages([
+                'status' => ['AI model cannot be set to active until all model files and metadata are present.'],
+            ]);
+        }
+
+        if (trim((string) $targetLabel) === '') {
+            throw ValidationException::withMessages([
+                'status' => ['AI model cannot be set to active without a valid target_label.'],
+            ]);
+        }
+
+        $meta = json_decode((string) $metaRaw, true);
+        $labels = is_array($meta) ? ($meta['labels'] ?? []) : [];
+        if ($metaRaw !== null && empty($labels)) {
+            throw ValidationException::withMessages([
+                'status' => ['AI model cannot be set to active when metadata.json is missing labels.'],
+            ]);
+        }
+
+        if (! empty($labels) && ! in_array($targetLabel, $labels, true)) {
+            throw ValidationException::withMessages([
+                'status' => ['AI model cannot be set to active because target_label is not present in metadata labels.'],
             ]);
         }
     }

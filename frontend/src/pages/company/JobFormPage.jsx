@@ -24,7 +24,7 @@ export default function JobFormPage() {
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [catalogue, setCatalogue] = useState([]);
-  // selected modules: { [moduleId]: { weight, is_required } }
+  // selected modules: { [moduleId]: { weight, is_required, attempt_limit, result_policy, notify_student_before_retake } }
   const [selected, setSelected] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -50,7 +50,13 @@ export default function JobFormPage() {
           });
           const map = {};
           job.assessment_modules.forEach((m) => {
-            map[m.id] = { weight: m.weight, is_required: m.is_required };
+            map[m.id] = {
+              weight: m.weight,
+              is_required: m.is_required,
+              attempt_limit: m.attempt_limit || 'one',
+              result_policy: m.result_policy || 'last',
+              notify_student_before_retake: Boolean(m.notify_student_before_retake),
+            };
           });
           setSelected(map);
         }
@@ -65,7 +71,13 @@ export default function JobFormPage() {
     setSelected((s) => {
       const copy = { ...s };
       if (copy[moduleId]) delete copy[moduleId];
-      else copy[moduleId] = { weight: 1, is_required: true };
+      else copy[moduleId] = {
+        weight: 1,
+        is_required: true,
+        attempt_limit: 'one',
+        result_policy: 'last',
+        notify_student_before_retake: false,
+      };
       return copy;
     });
   };
@@ -86,6 +98,9 @@ export default function JobFormPage() {
         assessment_module_id: Number(moduleId),
         weight: Number(v.weight),
         is_required: v.is_required,
+        attempt_limit: v.attempt_limit || 'one',
+        result_policy: v.attempt_limit === 'many' ? (v.result_policy || 'last') : null,
+        notify_student_before_retake: Boolean(v.notify_student_before_retake),
       })),
     };
 
@@ -151,6 +166,37 @@ export default function JobFormPage() {
                         onChange={(e) => updateModule(m.id, { is_required: e.target.checked })} />{' '}
                       Required
                     </label>
+                    <label>
+                      Attempt limit{' '}
+                      <select className="input" value={sel.attempt_limit || 'one'}
+                        onChange={(e) => updateModule(m.id, {
+                          attempt_limit: e.target.value,
+                          result_policy: e.target.value === 'many' ? (sel.result_policy || 'last') : null,
+                        })}>
+                        <option value="one">One attempt only</option>
+                        <option value="many">Multiple attempts</option>
+                      </select>
+                    </label>
+                    {sel.attempt_limit === 'many' && (
+                      <label>
+                        Result policy{' '}
+                        <select className="input" value={sel.result_policy || 'last'}
+                          onChange={(e) => updateModule(m.id, { result_policy: e.target.value })}>
+                          <option value="last">Use last result</option>
+                          <option value="best">Use best result</option>
+                        </select>
+                      </label>
+                    )}
+                    {sel.attempt_limit === 'many' && (
+                      <label>
+                        Notify before retake{' '}
+                        <select className="input" value={String(Boolean(sel.notify_student_before_retake))}
+                          onChange={(e) => updateModule(m.id, { notify_student_before_retake: e.target.value === 'true' })}>
+                          <option value="false">No</option>
+                          <option value="true">Yes</option>
+                        </select>
+                      </label>
+                    )}
                   </>
                 )}
               </div>

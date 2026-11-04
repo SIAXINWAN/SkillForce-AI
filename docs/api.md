@@ -266,7 +266,7 @@ The browser samples the webcam every ~200 ms and sends the **target-label confid
 | `passed` | `skillcam_score` >= module `pass_threshold` |
 | `job_match_percent` | Weighted average (by `weight`) of `skillcam_score` over all job modules. `null` until every `is_required` module has a result. Missing optional modules count as 0 |
 
-These three metrics are different measurements and must never be treated as interchangeable. A retake overwrites the previous result and recalculates `job_match_percent`.
+These three metrics are different measurements and must never be treated as interchangeable. The retake policy is configurable per assessment or job: the company may allow only one attempt, or allow multiple attempts with either the last result or the best result winning. When the policy is `one_attempt_only`, the student is notified before the assessment starts. There is no public share-to-catalog workflow for company-owned models; the company keeps private models private unless a separate Superadmin-curated global model is published. A retake recalculates `job_match_percent` according to the chosen policy.
 
 ### Model files (public, no token) — Done
 `GET /ai-models/{id}/files/{model.json | metadata.json | weights.bin}` — only active models. Use the `model_url` returned by the student assessment endpoint with `tf.loadLayersModel(model_url)`; `weights.bin` is resolved relative to it automatically.

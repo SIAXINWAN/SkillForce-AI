@@ -30,6 +30,9 @@ class JobVacancyResource extends JsonResource
                     'name' => $m->name,
                     'weight' => (int) $m->pivot->weight,
                     'is_required' => (bool) $m->pivot->is_required,
+                    'attempt_limit' => $m->pivot->attempt_limit ?? 'one',
+                    'result_policy' => $m->pivot->attempt_limit === 'many' ? ($m->pivot->result_policy ?? 'last') : null,
+                    'notify_student_before_retake' => (bool) ($m->pivot->notify_student_before_retake ?? false),
                 ])->values()
             ),
             'applications_count' => $this->whenCounted('applications'),

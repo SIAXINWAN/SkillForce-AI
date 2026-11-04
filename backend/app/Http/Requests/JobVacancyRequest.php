@@ -31,6 +31,9 @@ class JobVacancyRequest extends FormRequest
             ],
             'assessment_modules.*.weight' => ['nullable', 'integer', 'between:1,10'],
             'assessment_modules.*.is_required' => ['nullable', 'boolean'],
+            'assessment_modules.*.attempt_limit' => ['required', 'in:one,many'],
+            'assessment_modules.*.result_policy' => ['nullable', 'in:last,best', 'required_if:assessment_modules.*.attempt_limit,many'],
+            'assessment_modules.*.notify_student_before_retake' => ['nullable', 'boolean'],
         ];
     }
 }

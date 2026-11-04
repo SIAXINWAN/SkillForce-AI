@@ -71,6 +71,11 @@ export default function AssessmentPage() {
     );
   }
 
+  const hasMultipleAttempts = data.modules.some((m) => (m.attempt_limit ?? 'one') === 'many');
+  const shouldNotifyRetake = data.modules.some(
+    (m) => (m.attempt_limit ?? 'one') === 'many' && Boolean(m.notify_student_before_retake)
+  );
+
   const columns = [
     {
       key: 'name',
@@ -100,13 +105,28 @@ export default function AssessmentPage() {
     {
       key: 'actions',
       header: 'Actions',
-      render: (r) => (
-        <Button size="sm" variant="primary" disabled={closed} onClick={() => setActive(r)}>
-          {r.result ? 'Retake' : 'Start'}
-        </Button>
-      ),
+      render: (r) => {
+        const singleAttempt = (r.attempt_limit ?? 'one') === 'one';
+        const disabled = closed || (singleAttempt && Boolean(r.result));
+
+        return (
+          <Button size="sm" variant="primary" disabled={disabled} onClick={() => setActive(r)}>
+            {singleAttempt && r.result ? 'Completed' : r.result ? 'Retake' : 'Start'}
+          </Button>
+        );
+      },
     },
   ];
+
+  const retakeNote = hasMultipleAttempts
+    ? shouldNotifyRetake
+      ? 'You may retake a module. The company configured this assessment to use the ' +
+        (data.modules.some((m) => (m.attempt_limit ?? 'one') === 'many' && (m.result_policy ?? 'last') === 'best')
+          ? 'best result'
+          : 'last result') +
+        ' when multiple attempts are submitted.'
+      : 'This assessment allows multiple attempts. The company decided the final result using the configured policy.'
+    : 'This assessment allows one attempt only. Once you submit a result, it cannot be retaken.';
 
   return (
     <>
@@ -120,7 +140,7 @@ export default function AssessmentPage() {
           <li>Allow camera access when your browser asks.</li>
           <li>Use a well-lit place and keep the camera steady.</li>
           <li>Stay inside the frame and perform the task for the whole recording time.</li>
-          <li>You can retake a module; the latest result replaces the previous one.</li>
+          <li>{retakeNote}</li>
         </ul>
         <p style={{ marginBottom: 0 }}>
           Assessment status:{' '}

@@ -17,6 +17,9 @@ class AssessmentModuleResource extends JsonResource
             'duration_seconds' => $this->duration_seconds,
             'pass_threshold' => (float) $this->pass_threshold,
             'status' => $this->status,
+            'attempt_limit' => $this->attempt_limit ?? 'one',
+            'result_policy' => $this->attempt_limit === 'many' ? ($this->result_policy ?? 'last') : null,
+            'notify_student_before_retake' => (bool) ($this->notify_student_before_retake ?? false),
             'ai_model' => $this->whenLoaded('aiModel', fn() => [
                 'id' => $this->aiModel->id,
                 'name' => $this->aiModel->name,

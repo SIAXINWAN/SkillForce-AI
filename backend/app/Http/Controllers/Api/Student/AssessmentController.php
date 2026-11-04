@@ -34,6 +34,9 @@ class AssessmentController extends Controller
                 'pass_threshold' => (float) $m->pass_threshold,
                 'weight' => (int) $m->pivot->weight,
                 'is_required' => (bool) $m->pivot->is_required,
+                'attempt_limit' => $m->pivot->attempt_limit ?? 'one',
+                'result_policy' => $m->pivot->attempt_limit === 'many' ? ($m->pivot->result_policy ?? 'last') : null,
+                'notify_student_before_retake' => (bool) ($m->pivot->notify_student_before_retake ?? false),
                 'ai_model' => [
                     'id' => $m->aiModel->id,
                     'name' => $m->aiModel->name,
@@ -83,34 +86,72 @@ class AssessmentController extends Controller
         $scored = SkillCamScorer::score($data['frame_confidences'], $threshold);
         $passed = $scored['skillcam_score'] >= (float) $module->pass_threshold;
 
-        $result = DB::transaction(function () use ($application, $module, $data, $scored, $passed, $threshold) {
-            // A retake overwrites the previous result
-            $result = ApplicationAssessmentResult::updateOrCreate(
-                [
-                    'application_id' => $application->id,
-                    'assessment_module_id' => $module->id,
-                ],
-                [
-                    'prediction_confidence' => $scored['prediction_confidence'],
-                    'skillcam_score' => $scored['skillcam_score'],
-                    'passed' => $passed,
-                    'raw_result' => [
-                        'frame_count' => $scored['frame_count'],
-                        'frame_threshold' => $threshold,
-                        'frame_confidences' => $data['frame_confidences'],
-                    ],
-                    'completed_at' => now(),
-                ]
-            );
+        try {
+            $result = DB::transaction(function () use ($application, $module, $data, $scored, $passed, $threshold) {
+                $existingResult = ApplicationAssessmentResult::where('application_id', $application->id)
+                    ->where('assessment_module_id', $module->id)
+                    ->first();
 
-            $match = JobMatchCalculator::calculate(
-                $this->moduleArrays($application),
-                $this->scoreMap($application)
-            );
-            $application->update(['job_match_percent' => $match]);
+                if ($module->attempt_limit === 'one' && $existingResult) {
+                    throw new \RuntimeException('This assessment allows only one attempt.');
+                }
 
-            return $result;
-        });
+                if (! $existingResult) {
+                    $result = ApplicationAssessmentResult::create([
+                        'application_id' => $application->id,
+                        'assessment_module_id' => $module->id,
+                        'prediction_confidence' => $scored['prediction_confidence'],
+                        'skillcam_score' => $scored['skillcam_score'],
+                        'passed' => $passed,
+                        'raw_result' => [
+                            'frame_count' => $scored['frame_count'],
+                            'frame_threshold' => $threshold,
+                            'frame_confidences' => $data['frame_confidences'],
+                        ],
+                        'completed_at' => now(),
+                    ]);
+                } elseif ($module->result_policy === 'last') {
+                    $existingResult->update([
+                        'prediction_confidence' => $scored['prediction_confidence'],
+                        'skillcam_score' => $scored['skillcam_score'],
+                        'passed' => $passed,
+                        'raw_result' => [
+                            'frame_count' => $scored['frame_count'],
+                            'frame_threshold' => $threshold,
+                            'frame_confidences' => $data['frame_confidences'],
+                        ],
+                        'completed_at' => now(),
+                    ]);
+                    $result = $existingResult->fresh();
+                } else {
+                    $result = $existingResult;
+                    if ((float) $scored['skillcam_score'] > (float) $existingResult->skillcam_score) {
+                        $existingResult->update([
+                            'prediction_confidence' => $scored['prediction_confidence'],
+                            'skillcam_score' => $scored['skillcam_score'],
+                            'passed' => $passed,
+                            'raw_result' => [
+                                'frame_count' => $scored['frame_count'],
+                                'frame_threshold' => $threshold,
+                                'frame_confidences' => $data['frame_confidences'],
+                            ],
+                            'completed_at' => now(),
+                        ]);
+                        $result = $existingResult->fresh();
+                    }
+                }
+
+                $match = JobMatchCalculator::calculate(
+                    $this->moduleArrays($application),
+                    $this->scoreMap($application)
+                );
+                $application->update(['job_match_percent' => $match]);
+
+                return $result;
+            });
+        } catch (\RuntimeException $e) {
+            return $this->error($e->getMessage(), 422);
+        }
 
         return $this->success([
             'result' => $this->formatResult($result),
