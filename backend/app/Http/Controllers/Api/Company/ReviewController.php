@@ -17,9 +17,16 @@ class ReviewController extends Controller
     {
         $query = OrderAssignment::query()
             ->whereHas('clientOrder', fn($q) => $q->where('company_id', $request->user()->id))
-            ->where('status', 'submitted')
             ->with(['clientOrder', 'worker.student'])
             ->latest('id');
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+
+        if ($search = $request->query('search')) {
+            $query->where('title', 'like', "%{$search}%");
+        }
 
         return $this->paginated($query->paginate(10), AssignmentResource::class);
     }

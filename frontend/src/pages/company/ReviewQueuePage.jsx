@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import client from '../../api/client';
-import { parseApiError } from '../../utils/apiError';
+import {parseApiError} from '../../utils/apiError';
 import {
     Alert, Badge, Button, Card, Input, Modal, PageHeader, Pagination, Select, Table, Textarea,
 } from '../../components/ui';
 
 const DECISIONS = [
-    { value: 'approved', label: 'Approved' },
-    { value: 'correction_requested', label: 'Correction Requested' },
+    {value: 'approved', label: 'Approved'},
+    {value: 'correction_requested', label: 'Correction Requested'},
 ];
 
 export default function ReviewQueuePage() {
@@ -17,14 +17,18 @@ export default function ReviewQueuePage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
-
+    const [searchText, setSearchText] = useState('');
+    const [statusFilter, setStatusFilter] = useState('');
     const [reviewing, setReviewing] = useState(null);
     const [saving, setSaving] = useState(false);
-    const [form, setForm] = useState({ decision: '', feedback: '', rating: '' });
+    const [form, setForm] = useState({decision: '', feedback: '', rating: ''});
+
 
     const load = useCallback(async () => {
         try {
-            const res = await client.get('/company/reviews', { params: { page } });
+            const res = await client.get('/company/reviews', {
+                params: {page, search: searchText, status: statusFilter},
+            });
             setRows(res.data.data.items);
             setPagination(res.data.data.pagination);
             setError('');
@@ -33,12 +37,18 @@ export default function ReviewQueuePage() {
         } finally {
             setLoading(false);
         }
-    }, [page]);
+    }, [page, searchText, statusFilter]);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         load();
     }, [load]);
+
+    const applyFilters = () => {
+        setPage(1);
+        setLoading(true);
+        load();
+    };
 
     const changePage = (p) => {
         setLoading(true);
@@ -47,7 +57,7 @@ export default function ReviewQueuePage() {
 
     const openReview = (assignment) => {
         setReviewing(assignment);
-        setForm({ decision: 'approved', feedback: '', rating: '' });
+        setForm({decision: 'approved', feedback: '', rating: ''});
         setError('');
     };
 
@@ -56,11 +66,11 @@ export default function ReviewQueuePage() {
     };
 
     const handleFormChange = (e) => {
-        const { name, value } = e.target;
+        const {name, value} = e.target;
         if (name === 'decision' && value === 'correction_requested') {
-            setForm((f) => ({ ...f, decision: value, rating: '' }));
+            setForm((f) => ({...f, decision: value, rating: ''}));
         } else {
-            setForm((f) => ({ ...f, [name]: value }));
+            setForm((f) => ({...f, [name]: value}));
         }
     };
 
@@ -106,19 +116,23 @@ export default function ReviewQueuePage() {
     };
 
     const columns = [
-        { key: 'id', header: 'Task ID' },
-        { key: 'title', header: 'Task' },
-        { key: 'order', header: 'Client Order', render: (r) => r.order?.client_name ?? '-' },
-        { key: 'worker', header: 'Student', render: (r) => r.worker?.student_name ?? '-' },
-        { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
-        { key: 'progress_percent', header: 'Progress', render: (r) => `${r.progress_percent}%` },
-        {
+        {key: 'id', header: 'Task ID'},
+        {key: 'title', header: 'Task'},
+        {key: 'order', header: 'Client Order', render: (r) => r.order?.client_name ?? '-'},
+        {key: 'worker', header: 'Student', render: (r) => r.worker?.student_name ?? '-'},
+        {key: 'status', header: 'Status', render: (r) => <Badge status={r.status}/>},
+        {key: 'progress_percent', header: 'Progress', render: (r) => `${r.progress_percent}%`},
+            {
             key: 'actions',
             header: 'Actions',
             render: (r) => (
-                <Button size="sm" variant="primary" onClick={() => openReview(r)}>Review</Button>
+                r.status === 'submitted' ? (
+                    <Button size="sm" variant="primary" onClick={() => openReview(r)}>Review</Button>
+                ) : null
             ),
         },
+        {key: 'dispatch_date', header: 'Dispatched', render: (r) => r.dispatch_date ?? '-'},
+        {key: 'submitted_at', header: 'Submitted', render: (r) => r.submitted_at ?? '-'},
     ];
 
     return (
@@ -128,10 +142,28 @@ export default function ReviewQueuePage() {
             <Alert>{error}</Alert>
 
             <Card>
+                <form className="filter-bar" onSubmit={(e) => {
+                    e.preventDefault();
+                    applyFilters();
+                }}>
+                    <Input name="search" placeholder="Search by task title" value={searchText}
+                           onChange={(e) => setSearchText(e.target.value)}/>
+                    <Select name="status" value={statusFilter}
+                            options={[
+                                {value: '', label: 'All statuses'},
+                                {value: 'submitted', label: 'Submitted'},
+                                {value: 'needs_correction', label: 'Needs Correction'},
+                                {value: 'approved', label: 'Approved'},
+                            ]}
+                            onChange={(e) => setStatusFilter(e.target.value)}/>
+                    <Button type="submit">Filter</Button>
+                </form>
+
                 {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (
-                    <Table columns={columns} rows={rows} emptyText="No submitted tasks for review"/>
+                    <Table columns={columns} rows={rows}
+                           emptyText="No submitted tasks for review. Check Client Orders page for assignments."/>
                 )}
                 <Pagination pagination={pagination} onPageChange={changePage}/>
             </Card>
@@ -145,17 +177,27 @@ export default function ReviewQueuePage() {
                     onClose={closeReview}
                     onConfirm={submitReview}
                 >
-                    <form onSubmit={(e) => { e.preventDefault(); submitReview(); }}>
-                        <div style={{ marginBottom: 12 }}>
-                            <label style={{ display: 'block', marginBottom: 6, fontWeight: 600 }}>
+                    <form onSubmit={(e) => {
+                        e.preventDefault();
+                        submitReview();
+                    }}>
+                        <div style={{marginBottom: 12}}>
+                            <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
                                 Student Notes
                             </label>
-                            <p style={{ margin: 0, padding: 8, background: '#f5f5f5', borderRadius: 4, fontSize: '0.9em', color: '#333' }}>
+                            <p style={{
+                                margin: 0,
+                                padding: 8,
+                                background: '#f5f5f5',
+                                borderRadius: 4,
+                                fontSize: '0.9em',
+                                color: '#333'
+                            }}>
                                 {reviewing.student_notes ?? '-'}
                             </p>
                         </div>
-                        <div style={{ marginBottom: 12 }}>
-                            <label style={{ display: 'block', marginBottom: 6, fontWeight: 600 }}>
+                        <div style={{marginBottom: 12}}>
+                            <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
                                 Decision
                             </label>
                             <Select
@@ -165,8 +207,8 @@ export default function ReviewQueuePage() {
                                 options={DECISIONS}
                             />
                         </div>
-                        <div style={{ marginBottom: 12 }}>
-                            <label style={{ display: 'block', marginBottom: 6, fontWeight: 600 }}>
+                        <div style={{marginBottom: 12}}>
+                            <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
                                 Feedback
                             </label>
                             <Textarea
@@ -176,9 +218,10 @@ export default function ReviewQueuePage() {
                                 placeholder="Write your feedback..."
                             />
                         </div>
-                        <div style={{ marginBottom: 12 }}>
-                            <label style={{ display: 'block', marginBottom: 6, fontWeight: 600 }}>
-                                Rating (1-5) <span style={{ fontWeight: 400, fontSize: '0.9em' }}>Required if approved</span>
+                        <div style={{marginBottom: 12}}>
+                            <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
+                                Rating (1-5) <span
+                                style={{fontWeight: 400, fontSize: '0.9em'}}>Required if approved</span>
                             </label>
                             <Input
                                 name="rating"
@@ -190,7 +233,7 @@ export default function ReviewQueuePage() {
                                 disabled={form.decision !== 'approved'}
                             />
                         </div>
-                        <p style={{ margin: 0, fontSize: '0.85em', color: '#666' }}>
+                        <p style={{margin: 0, fontSize: '0.85em', color: '#666'}}>
                             Approving creates a portfolio entry for the student.
                         </p>
                     </form>

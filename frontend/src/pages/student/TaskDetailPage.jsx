@@ -78,6 +78,9 @@ export default function TaskDetailPage() {
                 <p><strong>Status:</strong> <Badge status={data.status}/></p>
                 <p><strong>Progress:</strong> {data.progress_percent}%</p>
                 <p><strong>Dispatch Date:</strong> {data.dispatch_date ?? '-'}</p>
+                {data.submitted_at ? (
+                    <p><strong>Submitted At:</strong> {formatDateTime(data.submitted_at)}</p>
+                ) : null}
                 <p><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
                 <p><strong>Submitted At:</strong> {formatDateTime(data.submitted_at)}</p>
                 <p><strong>Student Notes:</strong> {data.student_notes ?? '-'}</p>
