@@ -42,7 +42,8 @@ class TaskController extends Controller
             ->whereHas('worker', fn($q) => $q->where('student_id', $request->user()->id))
             ->findOrFail($id);
 
-        if (!in_array($assignment->status, AssignmentRules::ACTIVE, true)) {
+        $editable = ['assigned', 'in_progress', 'needs_correction'];
+        if (!in_array($assignment->status, $editable, true)) {
             return $this->error('This task cannot be updated.', 422);
         }
 
@@ -57,6 +58,21 @@ class TaskController extends Controller
             new TaskResource($assignment->load(['clientOrder', 'worker.student'])),
             'Task progress updated'
         );
+    }
+
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $assignment = OrderAssignment::query()
+            ->whereHas('worker', fn($q) => $q->where('student_id', $request->user()->id))
+            ->findOrFail($id);
+
+        if ($assignment->status !== 'cancelled') {
+            return $this->error('Only cancelled tasks can be removed.', 422);
+        }
+
+        $assignment->delete();
+
+        return $this->success(null, 'Task removed');
     }
 
     public function submit(TaskSubmitRequest $request, string $id): JsonResponse
@@ -75,6 +91,7 @@ class TaskController extends Controller
         $assignment->update([
             'status' => 'submitted',
             'submitted_at' => now(),
+            'progress_percent' => 100,
             'student_notes' => $data['student_notes'] ?? $assignment->student_notes,
         ]);
 
