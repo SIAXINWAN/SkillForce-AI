@@ -19,4 +19,15 @@ class PortfolioController extends Controller
 
         return $this->paginated($query->paginate(10), PortfolioResource::class);
     }
+
+    public function show(Request $request, string $id): JsonResponse
+    {
+        $entry = PortfolioEntry::query()
+            ->where('student_id', $request->user()->id)
+            ->where('id', $id)
+            ->with(['company', 'orderAssignment'])
+            ->firstOrFail();
+
+        return $this->success(new PortfolioResource($entry), 'Portfolio entry retrieved');
+    }
 }
