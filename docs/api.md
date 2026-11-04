@@ -552,15 +552,16 @@ Assignment:
 
 All endpoints require `role:student` unless noted.
 
-### Student9
+### Student
 
-| Method | URL                          | Body                                                     | Notes                                                                          |
-|--------|------------------------------|----------------------------------------------------------|--------------------------------------------------------------------------------|
-| GET    | /student/tasks               | `?status=`                                               | My assignments, paginated                                                      |
-| GET    | /student/tasks/{id}          | -                                                        | Task detail with review history. 404 if not own task                           |
-| PATCH  | /student/tasks/{id}/progress | `{ "progress_percent": 0-100, "student_notes?": "..." }` | 0-100. Task must be in `assigned`, `in_progress`, or `needs_correction` status |
-| POST   | /student/tasks/{id}/submit   | `{ "student_notes?": "..." }`                            | status becomes `submitted`. Students can never approve                         |
-| GET    | /student/portfolio           | `?page=`                                                 | My verified portfolio entries, paginated                                       |
+| Method | URL                          | Body                                                     | Notes                                                                                      |
+|--------|------------------------------|----------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| GET    | /student/tasks               | `?status=`                                               | My assignments, paginated                                                                  |
+| GET    | /student/tasks/{id}          | -                                                        | Task detail with review history. 404 if not own task                                       |
+| PATCH  | /student/tasks/{id}/progress | `{ "progress_percent": 0-100, "student_notes?": "..." }` | 0-100. Task must be in `assigned`, `in_progress`, or `needs_correction` status             |
+| POST   | /student/tasks/{id}/submit   | `{ "student_notes?": "..." }`                            | status becomes `submitted`. `progress_percent` locked to `100`. Students can never approve |
+| GET    | /student/portfolio           | `?page=`                                                 | My verified portfolio entries, paginated                                                   |
+| DELETE | /student/tasks/{id}          | -                                                        | Removes own cancelled task. 422 if not cancelled. 404 if not own                           |
 
 ### Company
 
@@ -568,3 +569,6 @@ All endpoints require `role:student` unless noted.
 |--------|----------------------------------|---------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
 | GET    | /company/reviews                 | `?page=`                                                                              | Assignments in `submitted` status, paginated                                                                     |
 | POST   | /company/assignments/{id}/review | `{ "decision": "approved\|correction_requested", "feedback": "...", "rating?": 1-5 }` | decision: approved / correction_requested. Rating 1-5 required when approved. Approved creates a portfolio entry |
+
+correction_requested: resets progress_percent to 0
+submit (student): locks progress_percent to 100

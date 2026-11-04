@@ -1,18 +1,20 @@
-import { Route } from 'react-router-dom';
+import {Route} from 'react-router-dom';
 import DashboardPage from '../pages/common/DashboardPage';
 import AssessmentPage from '../pages/student/AssessmentPage';
 import ProfilePage from '../pages/student/ProfilePage';
 import NotificationsPage from '../pages/student/NotificationsPage';
 import TaskBoardPage from '../pages/student/TaskBoardPage';
 import TaskDetailPage from '../pages/student/TaskDetailPage';
+import TaskSubmitPage from '../pages/student/TaskSubmitPage.jsx'
 
 export default [
-  <Route key="dashboard" index element={<DashboardPage />} />,
-  <Route key="assessment" path="applications/:id/assessment" element={<AssessmentPage />} />,
-  <Route key="profile" path="profile" element={<ProfilePage />} />,
-  <Route key="notifications" path="notifications" element={<NotificationsPage />} />,
-  <Route key="tasks" path="tasks" element={<TaskBoardPage />} />,
-  <Route key="task-detail" path="tasks/:id" element={<TaskDetailPage />} />,
-  // Future teammates will add routes here: <Route key="applications" path="applications" element={<ApplicationsPage />} />,
-  // Future teammates will add routes here: <Route key="portfolio" path="portfolio" element={<PortfolioPage />} />,
+    <Route key="dashboard" index element={<DashboardPage/>}/>,
+    <Route key="assessment" path="applications/:id/assessment" element={<AssessmentPage/>}/>,
+    <Route key="profile" path="profile" element={<ProfilePage/>}/>,
+    <Route key="notifications" path="notifications" element={<NotificationsPage/>}/>,
+    <Route key="tasks" path="tasks" element={<TaskBoardPage/>}/>,
+    <Route key="task-detail" path="tasks/:id" element={<TaskDetailPage/>}/>,
+    <Route key="task-submit" path="tasks/:id/submit" element={<TaskSubmitPage/>}/>,
+    // Future teammates will add routes here: <Route key="applications" path="applications" element={<ApplicationsPage />} />,
+    // Future teammates will add routes here: <Route key="portfolio" path="portfolio" element={<PortfolioPage />} />,
 ];
