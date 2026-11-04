@@ -4,8 +4,6 @@ import AiModelListPage from '../pages/admin/AiModelListPage';
 import AiModelFormPage from '../pages/admin/AiModelFormPage';
 import AssessmentModuleListPage from '../pages/admin/AssessmentModuleListPage';
 import AssessmentModuleFormPage from '../pages/admin/AssessmentModuleFormPage';
-import { FEATURES } from '../utils/features';
-import TrainerPage from '../pages/trainer/TrainerPage';
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
@@ -13,9 +11,6 @@ export default [
   <Route key="ai-models" path="ai-models" element={<AiModelListPage />} />,
   <Route key="ai-models-new" path="ai-models/new" element={<AiModelFormPage />} />,
   <Route key="ai-models-edit" path="ai-models/:id/edit" element={<AiModelFormPage />} />,
-  ...(FEATURES.modelTrainer
-    ? [<Route key="ai-models-train" path="ai-models/train" element={<TrainerPage />} />]
-    : []),
 
   <Route key="modules" path="assessment-modules" element={<AssessmentModuleListPage />} />,
   <Route key="modules-new" path="assessment-modules/new" element={<AssessmentModuleFormPage />} />,

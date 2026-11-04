@@ -18,8 +18,6 @@ class AiModelResource extends JsonResource
             'description' => $this->description,
             'target_label' => $this->target_label,
             'status' => $this->status,
-            'owner_company_id' => $this->owner_company_id,
-            'source' => $this->source ?? 'uploaded',
             'files' => [
                 'model_url' => url("/api/ai-models/{$this->id}/files/model.json"),
                 'metadata_url' => url("/api/ai-models/{$this->id}/files/metadata.json"),

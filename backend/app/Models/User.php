@@ -47,16 +47,6 @@ class User extends Authenticatable
     {
         return $this->hasMany(JobVacancy::class, 'company_id');
     }
-
-    public function ownedAiModels()
-    {
-        return $this->hasMany(AiModel::class, 'owner_company_id');
-    }
-
-    public function ownedAssessmentModules()
-    {
-        return $this->hasMany(AssessmentModule::class, 'owner_company_id');
-    }
     public function applications()
     {
         return $this->hasMany(Application::class, 'student_id');
