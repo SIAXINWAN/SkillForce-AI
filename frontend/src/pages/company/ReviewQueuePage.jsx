@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useState} from 'react';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
+import { formatDateTime } from '../../utils/format';
 import {
     Alert, Badge, Button, Card, Input, Modal, PageHeader, Pagination, Select, Table, Textarea,
 } from '../../components/ui';
@@ -132,7 +133,7 @@ export default function ReviewQueuePage() {
             ),
         },
         {key: 'dispatch_date', header: 'Dispatched', render: (r) => r.dispatch_date ?? '-'},
-        {key: 'submitted_at', header: 'Submitted', render: (r) => r.submitted_at ?? '-'},
+        {key: 'submitted_at', header: 'Submitted', render: (r) => r.submitted_at ? formatDateTime(r.submitted_at) : '-'},
     ];
 
     return (
