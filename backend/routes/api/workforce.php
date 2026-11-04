@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Company\AssignmentController;
 use App\Http\Controllers\Api\Company\ClientOrderController;
+use App\Http\Controllers\Api\Company\ReviewController;
 use App\Http\Controllers\Api\Company\WorkerController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,4 +20,7 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
     Route::put('assignments/{id}', [AssignmentController::class, 'update']);
     Route::delete('assignments/{id}', [AssignmentController::class, 'destroy']);
     Route::post('assignments/{id}/cancel', [AssignmentController::class, 'cancel']);
+
+    Route::get('reviews', [ReviewController::class, 'index']);
+    Route::post('assignments/{id}/review', [ReviewController::class, 'storeReview']);
 });
