@@ -17,6 +17,7 @@ final class AssignmentRules
     {
         return $assignment->submitted_at !== null
             || in_array($assignment->status, ['submitted', 'approved', 'needs_correction'], true)
-            || $assignment->reviews()->exists();
+            || $assignment->reviews()->exists()
+            || $assignment->progressLogs()->exists();
     }
 }
