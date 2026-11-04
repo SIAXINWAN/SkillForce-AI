@@ -1,16 +1,35 @@
-import EmptyState from './EmptyState';
+import EmptyState from "./EmptyState";
 
-export default function Table({ columns, rows, emptyText }) {
+export default function Table({ columns, rows, emptyText, onRowClick }) {
   if (!rows || rows.length === 0) return <EmptyState message={emptyText} />;
+
+  const handleRowKeyDown = (event, row) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onRowClick(row);
+    }
+  };
 
   return (
     <table className="table">
       <thead>
-        <tr>{columns.map((c) => <th key={c.key}>{c.header}</th>)}</tr>
+        <tr>
+          {columns.map((c) => (
+            <th key={c.key}>{c.header}</th>
+          ))}
+        </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.id}>
+          <tr
+            key={row.id}
+            onClick={onRowClick ? () => onRowClick(row) : undefined}
+            onKeyDown={
+              onRowClick ? (event) => handleRowKeyDown(event, row) : undefined
+            }
+            tabIndex={onRowClick ? 0 : undefined}
+            style={onRowClick ? { cursor: "pointer" } : undefined}
+          >
             {columns.map((c) => (
               <td key={c.key}>{c.render ? c.render(row) : row[c.key]}</td>
             ))}
