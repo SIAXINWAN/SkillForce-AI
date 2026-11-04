@@ -5,6 +5,7 @@ import {parseApiError} from '../../utils/apiError';
 import {
     Alert, Badge, Button, Card, Input, PageHeader, Table,
 } from '../../components/ui';
+import { formatDateTime } from '../../utils/format';
 
 export default function TaskDetailPage() {
     const {id} = useParams();
@@ -78,6 +79,7 @@ export default function TaskDetailPage() {
                 <p><strong>Progress:</strong> {data.progress_percent}%</p>
                 <p><strong>Dispatch Date:</strong> {data.dispatch_date ?? '-'}</p>
                 <p><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
+                <p><strong>Submitted At:</strong> {formatDateTime(data.submitted_at)}</p>
                 <p><strong>Student Notes:</strong> {data.student_notes ?? '-'}</p>
             </Card>
 
