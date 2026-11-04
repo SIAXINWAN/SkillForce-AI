@@ -5,6 +5,7 @@ import {parseApiError} from '../../utils/apiError';
 import {
     Alert, Badge, Button, Card, PageHeader, Textarea,
 } from '../../components/ui';
+import { formatDateTime } from '../../utils/format';
 
 export default function TaskSubmitPage() {
     const {id} = useParams();
@@ -81,6 +82,9 @@ export default function TaskSubmitPage() {
                 <p><strong>Status:</strong> <Badge status={data.status}/></p>
                 <p><strong>Progress:</strong> {data.progress_percent}%</p>
                 <p><strong>Dispatch Date:</strong> {data.dispatch_date ?? '-'}</p>
+                {data.submitted_at && (
+                    <p><strong>Submitted At:</strong> {formatDateTime(data.submitted_at)}</p>
+                )}
             </Card>
 
             <div style={{height: 16}}/>
@@ -89,6 +93,11 @@ export default function TaskSubmitPage() {
                 <Card title="Already Submitted">
                     <div className="empty-state">
                         This task has already been submitted. You cannot submit again.
+                    </div>
+                    <div style={{textAlign: 'right', marginTop: 12}}>
+                        <Button variant="primary" onClick={() => navigate(`/student/tasks/${id}`)}>
+                            View Task
+                        </Button>
                     </div>
                 </Card>
             ) : (
