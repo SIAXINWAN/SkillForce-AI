@@ -7,7 +7,8 @@ use App\Http\Controllers\Api\AiModelFileController;
 use App\Http\Controllers\Api\Student\AssessmentController as StudentAssessmentController;
 use Illuminate\Support\Facades\Route;
 
-// Public: model files used by the browser (only these three file names are allowed)
+// Global model files remain public for baseline compatibility. Private model files
+// are authorized by AiModelFileController and require a Sanctum token.
 Route::get('ai-models/{id}/files/{file}', [AiModelFileController::class, 'show'])
     ->where('file', 'model\.json|metadata\.json|weights\.bin');
 

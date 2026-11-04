@@ -8,6 +8,11 @@ class AssessmentModule extends Model
 {
     protected $guarded = [];
 
+    public function ownerCompany()
+    {
+        return $this->belongsTo(User::class, 'owner_company_id');
+    }
+
     public function aiModel()
     {
         return $this->belongsTo(AiModel::class);

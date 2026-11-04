@@ -27,7 +27,12 @@ class JobVacancyRequest extends FormRequest
             'assessment_modules.*.assessment_module_id' => [
                 'required',
                 'distinct',
-                Rule::exists('assessment_modules', 'id')->where('status', 'active'),
+                Rule::exists('assessment_modules', 'id')
+                    ->where('status', 'active')
+                    ->where(function ($query) {
+                        $query->whereNull('owner_company_id')
+                            ->orWhere('owner_company_id', $this->user()?->id);
+                    }),
             ],
             'assessment_modules.*.weight' => ['nullable', 'integer', 'between:1,10'],
             'assessment_modules.*.is_required' => ['nullable', 'boolean'],

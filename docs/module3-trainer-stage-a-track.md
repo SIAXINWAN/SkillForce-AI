@@ -19,9 +19,12 @@ contract or the default feature flags. The first implementation batch covers:
 - inactive draft version labels when saving trainer output;
 - capture-loop cleanup and tensor lifecycle checks.
 
-The T1–T9 pages remain downstream verification UI on this branch. They are
-kept separate from the trainer in the eventual commit history and will not be
-pushed or merged to `develop` before Stage C is complete.
+The T1–T9 pages are a separate frontend delivery stream, not part of the
+Trainer Stage A/B/C implementation. They are currently present on this branch
+only as downstream verification UI. Keep them in a separate commit or branch
+when preparing the trainer pull request; do not merge them with the Trainer
+policy changes unless the frontend lead explicitly wants the end-to-end demo
+flow together.
 
 ## Objective
 
@@ -50,7 +53,7 @@ stored, or logged.
 | Export and reload the three files | Done | Export uses one `weights.bin`; browser reload test passed with `Pen (92.8%)` |
 | Run continuous live test | Implemented | Test loop uses shared `predictFrame` every 200ms and can be stopped |
 | Run real SkillCam integration check | Pending | Upload exported files through the existing admin form and test a real assessment |
-| Confirm downstream UI availability | Done | T1-T9 frontend pages and routes are now present for end-to-end verification |
+| Confirm downstream UI availability | Done | T1-T9 frontend pages and routes are present, but belong to the separate frontend task stream |
 | Prepare Stage A gate report | Pending | Record file size, training time, backend, tensor counts, confidence, and label order |
 
 ## Acceptance checklist
