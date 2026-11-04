@@ -1,7 +1,8 @@
 # SkillForce AI — API Reference
 
 Base URL: `http://127.0.0.1:8000/api`
-Status: **Done** = implemented and tested | **Planned** = contract only (may change slightly, Tech Lead will update this file before backend is ready)
+Status: **Done** = implemented and tested | **Planned** = contract only (may change slightly, Tech Lead will update this
+file before backend is ready)
 
 ## 1. Conventions
 
@@ -14,7 +15,11 @@ Status: **Done** = implemented and tested | **Planned** = contract only (may cha
 ### Success format
 
 ```json
-{ "success": true, "message": "OK", "data": {} }
+{
+  "success": true,
+  "message": "OK",
+  "data": {}
+}
 ```
 
 ### List format (paginated, 10 per page, query `?page=2`)
@@ -41,14 +46,18 @@ Status: **Done** = implemented and tested | **Planned** = contract only (may cha
 {
   "success": false,
   "message": "Validation failed.",
-  "errors": { "title": ["The title field is required."] }
+  "errors": {
+    "title": [
+      "The title field is required."
+    ]
+  }
 }
 ```
 
 `errors` is `null` unless it is a 422.
 
 | Code      | Meaning                                                                |
-| --------- | ---------------------------------------------------------------------- |
+|-----------|------------------------------------------------------------------------|
 | 200 / 201 | OK / Created                                                           |
 | 401       | Not logged in or token invalid (frontend auto redirects to /login)     |
 | 403       | Logged in but wrong role or suspended account                          |
@@ -57,7 +66,8 @@ Status: **Done** = implemented and tested | **Planned** = contract only (may cha
 
 ### Roles and URL groups
 
-`/api/admin/...` superadmin | `/api/company/...` company | `/api/student/...` student | `/api/auth/...` public/any logged in
+`/api/admin/...` superadmin | `/api/company/...` company | `/api/student/...` student | `/api/auth/...` public/any
+logged in
 
 ### Test accounts (password: `password`)
 
@@ -66,7 +76,7 @@ admin@skillforce.test, company@skillforce.test, student@skillforce.test, student
 ## 2. Auth (M1) — Done
 
 | Method | URL            | Auth | Body                                                                                    | Notes                     |
-| ------ | -------------- | ---- | --------------------------------------------------------------------------------------- | ------------------------- |
+|--------|----------------|------|-----------------------------------------------------------------------------------------|---------------------------|
 | POST   | /auth/register | none | name, email, password(min 8), role(student/company), company_name (required if company) | 201, returns user + token |
 | POST   | /auth/login    | none | email, password                                                                         | 200, returns user + token |
 | POST   | /auth/logout   | any  | -                                                                                       | revokes current token     |
@@ -95,7 +105,7 @@ Login response:
 ## 3. Dev tools — Done (local environment only)
 
 | Method | URL        | Auth       | Body                     | Notes                                                                 |
-| ------ | ---------- | ---------- | ------------------------ | --------------------------------------------------------------------- |
+|--------|------------|------------|--------------------------|-----------------------------------------------------------------------|
 | POST   | /dev/reset | superadmin | `{ "confirm": "RESET" }` | Resets database to seed data. All tokens become invalid, log in again |
 
 ## 4. Job vacancies (M2) — Done
@@ -112,7 +122,10 @@ Job object:
   "employment_type": "contract",
   "status": "open",
   "closing_date": "2026-12-31",
-  "company": { "id": 2, "name": "Demo Electrical Sdn Bhd" },
+  "company": {
+    "id": 2,
+    "name": "Demo Electrical Sdn Bhd"
+  },
   "assessment_modules": [
     {
       "id": 1,
@@ -126,12 +139,13 @@ Job object:
 }
 ```
 
-`applications_count` only appears on company endpoints. `employment_type`: part_time | contract | full_time. `status`: draft | open | closed.
+`applications_count` only appears on company endpoints. `employment_type`: part_time | contract | full_time. `status`:
+draft | open | closed.
 
 ### Company
 
 | Method | URL                         | Body / Query             | Notes                                                         |
-| ------ | --------------------------- | ------------------------ | ------------------------------------------------------------- |
+|--------|-----------------------------|--------------------------|---------------------------------------------------------------|
 | GET    | /company/jobs               | `?search=&status=&page=` | Own jobs only, paginated                                      |
 | POST   | /company/jobs               | see below                | 201                                                           |
 | GET    | /company/jobs/{id}          | -                        | 404 if not own                                                |
@@ -151,7 +165,11 @@ POST/PUT body:
   "status": "open",
   "closing_date": "2026-12-31",
   "assessment_modules": [
-    { "assessment_module_id": 1, "weight": 2, "is_required": true }
+    {
+      "assessment_module_id": 1,
+      "weight": 2,
+      "is_required": true
+    }
   ]
 }
 ```
@@ -174,7 +192,7 @@ Assessment module (catalogue) object:
 ### Student
 
 | Method | URL                | Query                             | Notes                                                                  |
-| ------ | ------------------ | --------------------------------- | ---------------------------------------------------------------------- |
+|--------|--------------------|-----------------------------------|------------------------------------------------------------------------|
 | GET    | /student/jobs      | `?search=&employment_type=&page=` | Only open jobs not past closing date. Search matches title or location |
 | GET    | /student/jobs/{id} | -                                 | 404 if not open                                                        |
 
@@ -205,7 +223,10 @@ Application object:
     "institution": "Demo TVET College",
     "programme": "Electrical Wiring",
     "graduation_year": 2027,
-    "skills": ["wiring", "safety"]
+    "skills": [
+      "wiring",
+      "safety"
+    ]
   },
   "assessment_results": [
     {
@@ -224,7 +245,8 @@ Application object:
 Rules:
 
 - `company_notes` is only returned to company users (never to students).
-- `job` is included in student endpoints and company detail; `student` and `assessment_results` are included in company endpoints. List endpoints may omit some objects.
+- `job` is included in student endpoints and company detail; `student` and `assessment_results` are included in company
+  endpoints. List endpoints may omit some objects.
 - `job_match_percent` is `null` until the student has completed the assessments (M3).
 - Status values: pending, shortlisted, interviewing, hold_kiv, hired, rejected. `hired` is final.
 - Changing to `hired` automatically creates a worker (one worker per company and student).
@@ -232,7 +254,7 @@ Rules:
 ### Student
 
 | Method | URL                        | Body / Query                             | Notes                                                               |
-| ------ | -------------------------- | ---------------------------------------- | ------------------------------------------------------------------- |
+|--------|----------------------------|------------------------------------------|---------------------------------------------------------------------|
 | POST   | /student/jobs/{id}/apply   | `{ "cover_note": "optional, max 2000" }` | 201. 404 if job is not open. 422 if already applied                 |
 | GET    | /student/applications      | `?status=&page=`                         | Own applications, paginated, includes `job`                         |
 | GET    | /student/applications/{id} | -                                        | Own application with `job` and `assessment_results`. 404 if not own |
@@ -240,7 +262,7 @@ Rules:
 ### Company
 
 | Method | URL                               | Body / Query                                               | Notes                                                                                                                              |
-| ------ | --------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+|--------|-----------------------------------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
 | GET    | /company/jobs/{id}/applications   | `?status=&search=&page=`                                   | Candidates of an own job. Sorted by `job_match_percent` desc (no score last). `search` matches student name. 404 if job is not own |
 | GET    | /company/applications/{id}        | -                                                          | Candidate detail with `student`, `job`, `assessment_results`, `company_notes`                                                      |
 | PATCH  | /company/applications/{id}/status | `{ "status": "shortlisted", "company_notes": "optional" }` | `status` required. Omit `company_notes` to keep the old notes. 422 if the application is already `hired`                           |
@@ -249,14 +271,14 @@ Rules:
 
 ### Dashboard
 
-| Method | URL         | Auth             | Notes                                                   |
-| ------ | ----------- | ---------------- | ------------------------------------------------------- |
-| GET    | /dashboard  | Any logged-in user | Returns three role-specific summary statistics          |
+| Method | URL        | Auth               | Notes                                          |
+|--------|------------|--------------------|------------------------------------------------|
+| GET    | /dashboard | Any logged-in user | Returns three role-specific summary statistics |
 
 The response contains `data.stats`, with each item providing `key`, `label`, and `value`.
 
 | Method    | URL                      | Body                                                          | Notes                                               |
-| --------- | ------------------------ | ------------------------------------------------------------- | --------------------------------------------------- |
+|-----------|--------------------------|---------------------------------------------------------------|-----------------------------------------------------|
 | GET / PUT | /student/profile         | phone, institution, programme, graduation_year, bio, skills[] | Own profile; `graduation_year` is 1900-2200         |
 | GET / PUT | /company/profile         | company_name, industry, address, phone, website, description  | Own profile; website must be a valid URL            |
 | GET       | /admin/users             | `?role=&status=&search=&page=`                                | All users, paginated; includes the matching profile |
@@ -266,20 +288,24 @@ The response contains `data.stats`, with each item providing `key`, `label`, and
 
 ### Scoring rules (calculated by the backend, never by the browser)
 
-The browser samples the webcam every ~200 ms and sends the **target-label confidence (0-100) of every frame**. The backend calculates:
+The browser samples the webcam every ~200 ms and sends the **target-label confidence (0-100) of every frame**. The
+backend calculates:
 
 | Metric                  | Rule                                                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+|-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `prediction_confidence` | Average confidence of all frames                                                                                                                                   |
 | `skillcam_score`        | % of frames with confidence >= `frame_pass_confidence` (80)                                                                                                        |
 | `passed`                | `skillcam_score` >= module `pass_threshold`                                                                                                                        |
 | `job_match_percent`     | Weighted average (by `weight`) of `skillcam_score` over all job modules. `null` until every `is_required` module has a result. Missing optional modules count as 0 |
 
-These three metrics are different measurements and must never be treated as interchangeable. A retake overwrites the previous result and recalculates `job_match_percent`.
+These three metrics are different measurements and must never be treated as interchangeable. A retake overwrites the
+previous result and recalculates `job_match_percent`.
 
 ### Model files (public, no token) — Done
 
-`GET /ai-models/{id}/files/{model.json | metadata.json | weights.bin}` — only active models. Use the `model_url` returned by the student assessment endpoint with `tf.loadLayersModel(model_url)`; `weights.bin` is resolved relative to it automatically.
+`GET /ai-models/{id}/files/{model.json | metadata.json | weights.bin}` — only active models. Use the `model_url`returned
+by the student assessment endpoint with `tf.loadLayersModel(model_url)`; `weights.bin` is resolved relative to it
+automatically.
 
 ### Admin
 
@@ -304,7 +330,7 @@ AI model object:
 ```
 
 | Method | URL                   | Body / Query                                                                                                                                      | Notes                                                                                                                                                                                                                                                   |
-| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|--------|-----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | GET    | /admin/ai-models      | `?search=&status=&page=`                                                                                                                          | Paginated                                                                                                                                                                                                                                               |
 | POST   | /admin/ai-models      | **multipart/form-data**: name, description?, target_label, status? (active/inactive), model_json (file), metadata_json (file), weights_bin (file) | 201. 422 if model.json is not a Teachable Machine export or `target_label` is not in metadata labels (message lists valid labels)                                                                                                                       |
 | GET    | /admin/ai-models/{id} | -                                                                                                                                                 |                                                                                                                                                                                                                                                         |
@@ -333,7 +359,7 @@ Assessment module object:
 ```
 
 | Method    | URL                            | Body / Query                                                                                                                  | Notes                                                     |
-| --------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+|-----------|--------------------------------|-------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|
 | GET       | /admin/assessment-modules      | `?search=&status=&page=`                                                                                                      | Paginated                                                 |
 | POST      | /admin/assessment-modules      | JSON: name, description?, instruction, ai_model_id, duration_seconds (5-60), pass_threshold (0-100), status (active/inactive) | 201                                                       |
 | GET / PUT | /admin/assessment-modules/{id} | PUT same body as POST                                                                                                         |                                                           |
@@ -342,7 +368,7 @@ Assessment module object:
 ### Student
 
 | Method | URL                                           | Body                                                                  | Notes                                                                                            |
-| ------ | --------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+|--------|-----------------------------------------------|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
 | GET    | /student/applications/{id}/assessment         | -                                                                     | Modules to complete, with model URLs and any existing result. 404 if not own application         |
 | POST   | /student/applications/{id}/assessment-results | `{ "assessment_module_id": 1, "frame_confidences": [90, 95.5, ...] }` | 201. 5 to 600 numbers, each 0-100. 422 if module not in the job or application is hired/rejected |
 
@@ -401,7 +427,7 @@ POST response:
 }
 ```
 
-Company users see the results inside the application endpoints (section 5): `job_match_percent` and `assessment_results`.
+Company users see the results inside the application endpoints (section 5): `job_match_percent` and`assessment_results`.
 
 ## 8. Workforce and client orders (M4) — Done
 
@@ -410,74 +436,135 @@ All endpoints are for role `company`. Business rules: see `docs/workflow-rules.m
 ### Objects
 
 Worker:
+
 ```json
 {
-  "id": 2, "status": "active", "availability": "busy", "employment_type": "part_time", "start_date": "2026-09-15",
-  "student": { "id": 4, "name": "Demo Student 2", "email": "student2@skillforce.test", "phone": "0129999999", "institution": "Demo TVET College", "programme": "Electrical Wiring", "skills": ["wiring", "safety"] },
+  "id": 2,
+  "status": "active",
+  "availability": "busy",
+  "employment_type": "part_time",
+  "start_date": "2026-09-15",
+  "student": {
+    "id": 4,
+    "name": "Demo Student 2",
+    "email": "student2@skillforce.test",
+    "phone": "0129999999",
+    "institution": "Demo TVET College",
+    "programme": "Electrical Wiring",
+    "skills": [
+      "wiring",
+      "safety"
+    ]
+  },
   "active_assignments_count": 4,
-  "assignments": [ ],
+  "assignments": [],
   "created_at": "..."
 }
 ```
-`active_assignments_count` appears on list and detail. `assignments` (newest first, each with `order`) appears on the detail only.
+
+`active_assignments_count` appears on list and detail. `assignments` (newest first, each with `order`) appears on the
+detail only.
 
 Client order:
-```json
-{
-  "id": 1, "client_name": "Mr. Tan", "client_contact": "012-3456789", "title": "Rewire kitchen of a terrace house",
-  "description": "...", "location": "Ayer Keroh, Melaka", "scheduled_date": "2026-10-25", "deadline": "2026-11-05",
-  "status": "in_progress", "assignments_count": 4, "assignments": [ ], "created_at": "..."
-}
-```
-`assignments` (each with `worker`) appears on detail and after create/update/cancel only. `status`: new, assigned, in_progress, completed, cancelled. It is **derived automatically** from the assignments; the client never sends it.
 
-Assignment:
 ```json
 {
-  "id": 3, "title": "Install ceiling lights (bedrooms)", "details": "...", "status": "in_progress", "progress_percent": 40,
-  "dispatch_date": "2026-10-29", "dispatch_notes": null, "student_notes": "First bedroom is done.", "submitted_at": null,
-  "order": { "id": 2, "title": "Install ceiling fans and lights", "client_name": "Ms. Lim", "status": "in_progress" },
-  "worker": { "id": 2, "student_name": "Demo Student 2", "status": "active", "availability": "busy" },
+  "id": 1,
+  "client_name": "Mr. Tan",
+  "client_contact": "012-3456789",
+  "title": "Rewire kitchen of a terrace house",
+  "description": "...",
+  "location": "Ayer Keroh, Melaka",
+  "scheduled_date": "2026-10-25",
+  "deadline": "2026-11-05",
+  "status": "in_progress",
+  "assignments_count": 4,
+  "assignments": [],
   "created_at": "..."
 }
 ```
+
+`assignments` (each with `worker`) appears on detail and after create/update/cancel only. `status`: new, assigned,
+in_progress, completed, cancelled. It is **derived automatically** from the assignments; the client never sends it.
+
+Assignment:
+
+```json
+{
+  "id": 3,
+  "title": "Install ceiling lights (bedrooms)",
+  "details": "...",
+  "status": "in_progress",
+  "progress_percent": 40,
+  "dispatch_date": "2026-10-29",
+  "dispatch_notes": null,
+  "student_notes": "First bedroom is done.",
+  "submitted_at": null,
+  "order": {
+    "id": 2,
+    "title": "Install ceiling fans and lights",
+    "client_name": "Ms. Lim",
+    "status": "in_progress"
+  },
+  "worker": {
+    "id": 2,
+    "student_name": "Demo Student 2",
+    "status": "active",
+    "availability": "busy"
+  },
+  "created_at": "..."
+}
+```
+
 `status`: assigned, in_progress, submitted, needs_correction, approved, cancelled.
 
 ### Workers
-| Method | URL | Body / Query | Notes |
-|---|---|---|---|
-| GET | /company/workers | `?status=&availability=&search=&page=` | Own workers. `search` matches the student name |
-| GET | /company/workers/{id} | - | Own worker with assignment history. 404 if not own |
-| PATCH | /company/workers/{id} | `{ "availability": "available\|busy\|unavailable", "status": "active\|inactive" }` | At least one field. Set manually, never changed automatically |
+
+| Method | URL                   | Body / Query                                                                       | Notes                                                         |
+|--------|-----------------------|------------------------------------------------------------------------------------|---------------------------------------------------------------|
+| GET    | /company/workers      | `?status=&availability=&search=&page=`                                             | Own workers. `search` matches the student name                |
+| GET    | /company/workers/{id} | -                                                                                  | Own worker with assignment history. 404 if not own            |
+| PATCH  | /company/workers/{id} | `{ "availability": "available\|busy\|unavailable", "status": "active\|inactive" }` | At least one field. Set manually, never changed automatically |
 
 ### Client orders
-| Method | URL | Body / Query | Notes |
-|---|---|---|---|
-| GET | /company/orders | `?status=&search=&page=` | `search` matches title or client name |
-| POST | /company/orders | `client_name` (required), `title` (required), `client_contact`, `description`, `location`, `scheduled_date`, `deadline` (>= `scheduled_date` when both are sent) | 201, status `new` |
-| GET | /company/orders/{id} | - | With assignments |
-| PUT | /company/orders/{id} | same as POST | 422 if the order is cancelled. `status` in the body is ignored |
-| POST | /company/orders/{id}/cancel | - | 422 if already cancelled, completed, or any assignment is `submitted`. Cancellable assignments become `cancelled` in the same transaction |
-| DELETE | /company/orders/{id} | - | 422 if any assignment was ever submitted (cancel instead) |
+
+| Method | URL                         | Body / Query                                                                                                                                                     | Notes                                                                                                                                     |
+|--------|-----------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| GET    | /company/orders             | `?status=&search=&page=`                                                                                                                                         | `search` matches title or client name                                                                                                     |
+| POST   | /company/orders             | `client_name` (required), `title` (required), `client_contact`, `description`, `location`, `scheduled_date`, `deadline` (>= `scheduled_date` when both are sent) | 201, status `new`                                                                                                                         |
+| GET    | /company/orders/{id}        | -                                                                                                                                                                | With assignments                                                                                                                          |
+| PUT    | /company/orders/{id}        | same as POST                                                                                                                                                     | 422 if the order is cancelled. `status` in the body is ignored                                                                            |
+| POST   | /company/orders/{id}/cancel | -                                                                                                                                                                | 422 if already cancelled, completed, or any assignment is `submitted`. Cancellable assignments become `cancelled` in the same transaction |
+| DELETE | /company/orders/{id}        | -                                                                                                                                                                | 422 if any assignment was ever submitted (cancel instead)                                                                                 |
 
 ### Assignments
-| Method | URL | Body / Query | Notes |
-|---|---|---|---|
-| POST | /company/orders/{id}/assignments | `worker_id` (required), `title` (required), `details`, `dispatch_date`, `dispatch_notes` | 201, status `assigned`. 422 if the order is completed or cancelled, the worker is `inactive` or `unavailable`, or the worker is not of this company (`busy` workers are allowed) |
-| GET | /company/assignments | `?status=&order_id=&worker_id=&search=&page=` | Own assignments (through the order's company). `search` matches the title |
-| GET | /company/assignments/{id} | - | With `order` and `worker` |
-| PUT | /company/assignments/{id} | any of `worker_id`, `title`, `details`, `dispatch_date`, `dispatch_notes` | Only when status is assigned, in_progress or needs_correction. `worker_id` can only change while status is `assigned` |
-| POST | /company/assignments/{id}/cancel | - | Only from assigned, in_progress, needs_correction |
-| DELETE | /company/assignments/{id} | - | 422 if it was ever submitted or has reviews (cancel instead) |
 
-## 9. Tasks, review and portfolio (M5) — Planned
+| Method | URL                              | Body / Query                                                                             | Notes                                                                                                                                                                            |
+|--------|----------------------------------|------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| POST   | /company/orders/{id}/assignments | `worker_id` (required), `title` (required), `details`, `dispatch_date`, `dispatch_notes` | 201, status `assigned`. 422 if the order is completed or cancelled, the worker is `inactive` or `unavailable`, or the worker is not of this company (`busy` workers are allowed) |
+| GET    | /company/assignments             | `?status=&order_id=&worker_id=&search=&page=`                                            | Own assignments (through the order's company). `search` matches the title                                                                                                        |
+| GET    | /company/assignments/{id}        | -                                                                                        | With `order` and `worker`                                                                                                                                                        |
+| PUT    | /company/assignments/{id}        | any of `worker_id`, `title`, `details`, `dispatch_date`, `dispatch_notes`                | Only when status is assigned, in_progress or needs_correction. `worker_id` can only change while status is `assigned`                                                            |
+| POST   | /company/assignments/{id}/cancel | -                                                                                        | Only from assigned, in_progress, needs_correction                                                                                                                                |
+| DELETE | /company/assignments/{id}        | -                                                                                        | 422 if it was ever submitted or has reviews (cancel instead)                                                                                                                     |
 
-| Method | URL                              | Body                                   | Notes                                                                                                            |
-| ------ | -------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| GET    | /student/tasks                   | `?status=`                             | My assignments                                                                                                   |
-| GET    | /student/tasks/{id}              | -                                      | Task detail with review history                                                                                  |
-| PATCH  | /student/tasks/{id}/progress     | `{ progress_percent, student_notes? }` | 0-100                                                                                                            |
-| POST   | /student/tasks/{id}/submit       | `{ student_notes? }`                   | status becomes `submitted`. Students can never approve                                                           |
-| GET    | /company/reviews                 | `?page=`                               | Assignments in `submitted` status                                                                                |
-| POST   | /company/assignments/{id}/review | `{ decision, feedback, rating? }`      | decision: approved / correction_requested. Rating 1-5 required when approved. Approved creates a portfolio entry |
-| GET    | /student/portfolio               | `?page=`                               | My verified portfolio entries                                                                                    |
+## 9. Tasks, review and portfolio (M5) — In Progress
+
+All endpoints require `role:student` unless noted.
+
+### Student9
+
+| Method | URL                          | Body                                                     | Notes                                                                          |
+|--------|------------------------------|----------------------------------------------------------|--------------------------------------------------------------------------------|
+| GET    | /student/tasks               | `?status=`                                               | My assignments, paginated                                                      |
+| GET    | /student/tasks/{id}          | -                                                        | Task detail with review history. 404 if not own task                           |
+| PATCH  | /student/tasks/{id}/progress | `{ "progress_percent": 0-100, "student_notes?": "..." }` | 0-100. Task must be in `assigned`, `in_progress`, or `needs_correction` status |
+| POST   | /student/tasks/{id}/submit   | `{ "student_notes?": "..." }`                            | status becomes `submitted`. Students can never approve                         |
+| GET    | /student/portfolio           | `?page=`                                                 | My verified portfolio entries, paginated                                       |
+
+### Company
+
+| Method | URL                              | Body                                                                                  | Notes                                                                                                            |
+|--------|----------------------------------|---------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| GET    | /company/reviews                 | `?page=`                                                                              | Assignments in `submitted` status, paginated                                                                     |
+| POST   | /company/assignments/{id}/review | `{ "decision": "approved\|correction_requested", "feedback": "...", "rating?": 1-5 }` | decision: approved / correction_requested. Rating 1-5 required when approved. Approved creates a portfolio entry |

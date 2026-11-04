@@ -1,0 +1,10 @@
+<?php
+
+use App\Http\Controllers\Api\Student\TaskController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('student')->middleware(['auth:sanctum', 'role:student'])->group(function () {
+    Route::get('tasks', [TaskController::class, 'index']);
+    Route::get('tasks/{id}', [TaskController::class, 'show']);
+    Route::patch('tasks/{id}/progress', [TaskController::class, 'updateProgress']);
+});
