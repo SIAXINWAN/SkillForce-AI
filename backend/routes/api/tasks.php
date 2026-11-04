@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Student\PortfolioController;
 use App\Http\Controllers\Api\Student\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -8,4 +9,5 @@ Route::prefix('student')->middleware(['auth:sanctum', 'role:student'])->group(fu
     Route::get('tasks/{id}', [TaskController::class, 'show']);
     Route::patch('tasks/{id}/progress', [TaskController::class, 'updateProgress']);
     Route::post('tasks/{id}/submit', [TaskController::class, 'submit']);
+    Route::get('portfolio', [PortfolioController::class, 'index']);
 });
