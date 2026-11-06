@@ -3,9 +3,10 @@ import {useNavigate, useParams} from 'react-router-dom';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, PageHeader, ProgressLogPopup,
+    Alert, Badge, Button, Card, PageHeader,
 } from '../../components/ui';
-import {ProgressLogList} from '../../components/ui';
+import ProgressLogPopup from './ProgressLogPopup';
+import ProgressLogList from './ProgressLogList';
 import {formatDateTime} from '../../utils/format';
 
 export default function TaskDetailPage() {
@@ -16,6 +17,7 @@ export default function TaskDetailPage() {
     const [error, setError] = useState('');
     const [notice] = useState('');
     const [popupOpen, setPopupOpen] = useState(false);
+    const [logsKey, setLogsKey] = useState(0);
 
     useEffect(() => {
         let isMounted = true;
@@ -43,6 +45,7 @@ export default function TaskDetailPage() {
 
     const handleLogCreated = () => {
         setPopupOpen(false);
+        setLogsKey((k) => k + 1);
         client.get(`/student/tasks/${id}`)
             .then((res) => setData(res.data.data))
             .catch((err) => setError(parseApiError(err).message));
@@ -72,7 +75,8 @@ export default function TaskDetailPage() {
                             <p><strong>Submitted At:</strong> {formatDateTime(data.submitted_at)}</p>
                         ) : null}
                         <p><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
-                        <p style={{wordBreak: 'break-word', overflowWrap: 'break-word'}}><strong>Student Notes:</strong> {data.student_notes ?? '-'}</p>
+                        <p style={{wordBreak: 'break-word', overflowWrap: 'break-word'}}><strong>Student
+                            Notes:</strong> {data.student_notes ?? '-'}</p>
                     </Card>
                 </div>
 
@@ -82,19 +86,40 @@ export default function TaskDetailPage() {
                             <table style={{width: '100%', borderCollapse: 'collapse'}}>
                                 <thead>
                                 <tr>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Decision</th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Feedback</th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Rating</th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Reviewed At</th>
+                                    <th style={{
+                                        textAlign: 'left',
+                                        padding: 8,
+                                        borderBottom: '1px solid #ddd'
+                                    }}>Decision
+                                    </th>
+                                    <th style={{
+                                        textAlign: 'left',
+                                        padding: 8,
+                                        borderBottom: '1px solid #ddd'
+                                    }}>Feedback
+                                    </th>
+                                    <th style={{
+                                        textAlign: 'left',
+                                        padding: 8,
+                                        borderBottom: '1px solid #ddd'
+                                    }}>Rating
+                                    </th>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Reviewed
+                                        At
+                                    </th>
                                 </tr>
                                 </thead>
                                 <tbody>
                                 {data.reviews.map((r) => (
                                     <tr key={r.id}>
-                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge status={r.decision}/></td>
+                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge
+                                            status={r.decision}/></td>
                                         <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.feedback}</td>
                                         <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.rating ?? '-'}</td>
-                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.reviewed_at ? formatDateTime(r.reviewed_at) : '-'}</td>
+                                        <td style={{
+                                            padding: 8,
+                                            borderBottom: '1px solid #ddd'
+                                        }}>{r.reviewed_at ? formatDateTime(r.reviewed_at) : '-'}</td>
                                     </tr>
                                 ))}
                                 </tbody>
@@ -110,15 +135,14 @@ export default function TaskDetailPage() {
 
             <div style={{display: 'flex', gap: 24, flexWrap: 'wrap'}}>
                 <div style={{flex: 1, minWidth: 280}}>
-                    <Card title="Progress Logs">
-                        <ProgressLogList assignmentId={id} isStudent />
-                    </Card>
+                    <ProgressLogList assignmentId={id} isStudent key={logsKey}/>
                 </div>
 
                 <div style={{flex: 0, minWidth: 200, maxWidth: 260}}>
                     <Card title="Actions">
                         <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
-                            <Button variant="secondary" onClick={() => navigate(`/student/tasks/${id}/submit`)} disabled={isLocked}>
+                            <Button variant="secondary" onClick={() => navigate(`/student/tasks/${id}/submit`)}
+                                    disabled={isLocked}>
                                 Submit Work
                             </Button>
                             <Button variant="primary" onClick={() => setPopupOpen(true)}>

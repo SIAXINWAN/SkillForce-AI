@@ -54,7 +54,7 @@ export default function AssignmentDetailPage() {
             setError(parseApiError(err).message);
         }
     };
-
+        
     if (loading) return <div className="empty-state">Loading...</div>;
     if (!assignment) return <div className="empty-state">Assignment not found.</div>;
 

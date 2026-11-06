@@ -3,9 +3,10 @@ import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {Alert, Button, Input, Textarea} from '../../components/ui';
 
-export default function ProgressLogForm({assignmentId, isStudent, initialProgress, onLogCreated}) {
-    const [progress, setProgress] = useState(initialProgress || '');
+export default function ProgressLogForm({assignmentId, isStudent, onLogCreated}) {
+    const [progress, setProgress] = useState('');
     const [minProgress, setMinProgress] = useState(0);
+    const [lastProgress, setLastProgress] = useState(null);
     const [caption, setCaption] = useState('');
     const [privateNote, setPrivateNote] = useState('');
     const [files, setFiles] = useState([]);
@@ -15,7 +16,7 @@ export default function ProgressLogForm({assignmentId, isStudent, initialProgres
     const MAX_FILES = 5;
     const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-    // Fetch existing logs to set lower boundary
+    // Fetch existing logs to set lower boundary and default progress
     useEffect(() => {
         let isMounted = true;
         const fetchLogs = async () => {
@@ -23,8 +24,14 @@ export default function ProgressLogForm({assignmentId, isStudent, initialProgres
                 const res = await client.get(`/student/tasks/${assignmentId}/progress-log`);
                 const logs = res.data.data.items || [];
                 if (logs.length > 0) {
-                    const maxProgress = Math.max(...logs.map((l) => l.progress_percent ?? 0).filter((p) => p !== null));
-                    setMinProgress(maxProgress);
+                    const logsWithProgress = logs.filter((l) => l.progress_percent !== null);
+                    if (logsWithProgress.length > 0) {
+                        // logs are ordered newest first, so [0] is the most recent
+                        const lastProgress = logsWithProgress[0].progress_percent;
+                        setLastProgress(lastProgress);
+                        setMinProgress(lastProgress);
+                        setProgress(String(lastProgress));
+                    }
                 }
         } catch {
             // ignore — logs may not exist yet
@@ -80,6 +87,11 @@ export default function ProgressLogForm({assignmentId, isStudent, initialProgres
                 setSaving(false);
                 return;
             }
+            if (lastProgress !== null && p === lastProgress) {
+                setError(`Progress must be different from previous log (${lastProgress}%).`);
+                setSaving(false);
+                return;
+            }
             if (minProgress === 0 && p >= 100) {
                 setError('First progress log cannot be 100%.');
                 setSaving(false);
@@ -119,7 +131,7 @@ export default function ProgressLogForm({assignmentId, isStudent, initialProgres
                         name="progress"
                         type="number"
                         min={minProgress}
-                        max={99}
+                        max={100}
                         value={progress}
                         onChange={(e) => setProgress(e.target.value)}
                         style={{width: 80}}
@@ -127,7 +139,7 @@ export default function ProgressLogForm({assignmentId, isStudent, initialProgres
                     <input
                         type="range"
                         min={minProgress}
-                        max={99}
+                        max={100}
                         value={progress || minProgress}
                         onChange={(e) => setProgress(e.target.value)}
                         style={{flex: 1}}
