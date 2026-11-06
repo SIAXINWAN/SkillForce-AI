@@ -3,9 +3,10 @@ import {useNavigate, useParams} from 'react-router-dom';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, Input, PageHeader, Table,
+    Alert, Badge, Button, Card, PageHeader,
 } from '../../components/ui';
-import { formatDateTime } from '../../utils/format';
+import {ProgressLogList} from '../../components/ui';
+import {formatDateTime} from '../../utils/format';
 
 export default function TaskDetailPage() {
     const {id} = useParams();
@@ -14,8 +15,7 @@ export default function TaskDetailPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
-    const [saving, setSaving] = useState(false);
-    const [progress, setProgress] = useState('');
+    const [popupOpen, setPopupOpen] = useState(false);
 
     useEffect(() => {
         let isMounted = true;
@@ -25,7 +25,6 @@ export default function TaskDetailPage() {
                 const res = await client.get(`/student/tasks/${id}`);
                 if (isMounted) {
                     setData(res.data.data);
-                    setProgress(res.data.data.progress_percent || '');
                     setError('');
                 }
             } catch (err) {
@@ -42,28 +41,17 @@ export default function TaskDetailPage() {
         };
     }, [id]);
 
-    const updateProgress = async (e) => {
-        e.preventDefault();
-        setSaving(true);
-        setError('');
-        try {
-            const res = await client.patch(`/student/tasks/${id}/progress`, {
-                progress_percent: Number(progress),
-            });
-            setNotice('Progress updated.');
-            setData(res.data.data);
-            setProgress(res.data.data.progress_percent || '');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setSaving(false);
-        }
+    const handleLogCreated = () => {
+        setPopupOpen(false);
+        client.get(`/student/tasks/${id}`)
+            .then((res) => setData(res.data.data))
+            .catch((err) => setError(parseApiError(err).message));
     };
-
-    const isLocked = data?.status === 'submitted' || data?.status === 'approved';
 
     if (loading) return <div className="empty-state">Loading...</div>;
     if (!data) return <div className="empty-state">Task not found.</div>;
+
+    const isLocked = data?.status === 'submitted' || data?.status === 'approved';
 
     return (
         <>
@@ -71,77 +59,84 @@ export default function TaskDetailPage() {
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
 
-            <Card title="Task Information">
-                <p><strong>Task ID:</strong> {data.id}</p>
-                <p><strong>Title:</strong> {data.title}</p>
-                <p><strong>Order:</strong> {data.order?.title ?? '-'} ({data.order?.client_name ?? '-'})</p>
-                <p><strong>Status:</strong> <Badge status={data.status}/></p>
-                <p><strong>Progress:</strong> {data.progress_percent}%</p>
-                <p><strong>Dispatch Date:</strong> {data.dispatch_date ?? '-'}</p>
-                {data.submitted_at ? (
-                    <p><strong>Submitted At:</strong> {formatDateTime(data.submitted_at)}</p>
-                ) : null}
-                <p><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
-                <p><strong>Submitted At:</strong> {formatDateTime(data.submitted_at)}</p>
-                <p><strong>Student Notes:</strong> {data.student_notes ?? '-'}</p>
-            </Card>
-
-            <div style={{height: 16}}/>
-
-            {data.status !== 'submitted' && data.status !== 'approved' ? (
-                <div style={{textAlign: 'right'}}>
-                    <Button variant="primary" onClick={() => navigate(`/student/tasks/${id}/submit`)}>
-                        Submit Work
-                    </Button>
+            <div style={{display: 'flex', gap: 24, flexWrap: 'wrap'}}>
+                <div style={{flex: 1, minWidth: 280}}>
+                    <Card title="Task Information">
+                        <p><strong>Task ID:</strong> {data.id}</p>
+                        <p><strong>Title:</strong> {data.title}</p>
+                        <p><strong>Order:</strong> {data.order?.title ?? '-'} ({data.order?.client_name ?? '-'})</p>
+                        <p><strong>Status:</strong> <Badge status={data.status}/></p>
+                        <p><strong>Progress:</strong> {data.progress_percent}%</p>
+                        <p><strong>Dispatch Date:</strong> {data.dispatch_date ?? '-'}</p>
+                        {data.submitted_at ? (
+                            <p><strong>Submitted At:</strong> {formatDateTime(data.submitted_at)}</p>
+                        ) : null}
+                        <p><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
+                        <p style={{wordBreak: 'break-word', overflowWrap: 'break-word'}}><strong>Student Notes:</strong> {data.student_notes ?? '-'}</p>
+                    </Card>
                 </div>
-            ) : null}
+
+                <div style={{flex: 1, minWidth: 280}}>
+                    <Card title="Review History">
+                        {data.reviews && data.reviews.length > 0 ? (
+                            <table style={{width: '100%', borderCollapse: 'collapse'}}>
+                                <thead>
+                                <tr>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Decision</th>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Feedback</th>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Rating</th>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Reviewed At</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                {data.reviews.map((r) => (
+                                    <tr key={r.id}>
+                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge status={r.decision}/></td>
+                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.feedback}</td>
+                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.rating ?? '-'}</td>
+                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.reviewed_at ? formatDateTime(r.reviewed_at) : '-'}</td>
+                                    </tr>
+                                ))}
+                                </tbody>
+                            </table>
+                        ) : (
+                            <div className="empty-state">No reviews yet.</div>
+                        )}
+                    </Card>
+                </div>
+            </div>
 
             <div style={{height: 16}}/>
 
-            <Card title="Update Progress">
-                {isLocked ? (
-                    <div className="empty-state">
-                        This task has already been submitted. Progress can no longer be updated.
-                    </div>
-                ) : (
-                    <form onSubmit={updateProgress}>
-                        <Input
-                            label="Progress (%)"
-                            name="progress_percent"
-                            type="number"
-                            min="0"
-                            max="100"
-                            required
-                            value={progress}
-                            onChange={(e) => setProgress(e.target.value)}
-                        />
-                        <div className="form-actions">
-                            <Button type="submit" variant="primary" disabled={saving}>
-                                {saving ? 'Saving...' : 'Update'}
+            <div style={{display: 'flex', gap: 24, flexWrap: 'wrap'}}>
+                <div style={{flex: 1, minWidth: 280}}>
+                    <Card title="Progress Logs">
+                        <ProgressLogList assignmentId={id} isStudent />
+                    </Card>
+                </div>
+
+                <div style={{flex: 0, minWidth: 200, maxWidth: 260}}>
+                    <Card title="Actions">
+                        <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
+                            <Button variant="secondary" onClick={() => navigate(`/student/tasks/${id}/submit`)} disabled={isLocked}>
+                                Submit Work
+                            </Button>
+                            <Button variant="primary" onClick={() => setPopupOpen(true)}>
+                                Add Progress Logs
                             </Button>
                         </div>
-                    </form>
-                )}
-            </Card>
+                    </Card>
+                </div>
+            </div>
 
-            <div style={{height: 16}}/>
-
-            <Card title="Review History">
-                {data.reviews && data.reviews.length > 0 ? (
-                    <Table
-                        columns={[
-                            {key: 'decision', header: 'Decision', render: (r) => <Badge status={r.decision}/>},
-                            {key: 'feedback', header: 'Feedback'},
-                            {key: 'rating', header: 'Rating', render: (r) => (r.rating ?? '-')},
-                            {key: 'reviewed_at', header: 'Reviewed At'},
-                        ]}
-                        rows={data.reviews}
-                        emptyText="No reviews yet."
-                    />
-                ) : (
-                    <div className="empty-state">No reviews yet.</div>
-                )}
-            </Card>
+            {popupOpen && (
+                <ProgressLogPopup
+                    assignmentId={id}
+                    isOpen={popupOpen}
+                    onClose={() => setPopupOpen(false)}
+                    onLogCreated={handleLogCreated}
+                />
+            )}
         </>
     );
 }
