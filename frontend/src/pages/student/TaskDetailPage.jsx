@@ -3,7 +3,7 @@ import {useNavigate, useParams} from 'react-router-dom';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, PageHeader,
+    Alert, Badge, Button, Card, PageHeader, ProgressLogPopup,
 } from '../../components/ui';
 import {ProgressLogList} from '../../components/ui';
 import {formatDateTime} from '../../utils/format';
@@ -14,7 +14,7 @@ export default function TaskDetailPage() {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [notice, setNotice] = useState('');
+    const [notice] = useState('');
     const [popupOpen, setPopupOpen] = useState(false);
 
     useEffect(() => {
