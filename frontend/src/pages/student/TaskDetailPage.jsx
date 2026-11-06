@@ -3,11 +3,11 @@ import {useNavigate, useParams} from 'react-router-dom';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, PageHeader,
+    Alert, Badge, Button, Card,
 } from '../../components/ui';
-import ProgressLogPopup from './ProgressLogPopup';
 import ProgressLogList from './ProgressLogList';
 import {formatDateTime} from '../../utils/format';
+import ProgressLogPopup from "./ProgressLogPopup.jsx";
 
 export default function TaskDetailPage() {
     const {id} = useParams();
@@ -58,68 +58,79 @@ export default function TaskDetailPage() {
 
     return (
         <>
-            <PageHeader title="Task Detail" action={<Button onClick={() => navigate(-1)}>Back</Button>}/>
+            <div style={{display: 'flex', alignItems: 'start', gap: 24, marginBottom: 16}}>
+                <div style={{flex: 1, minWidth: 0}}>
+                    <h1 style={{margin: 0, fontSize: '1.5rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                        Task detail - {data.id}: {data.title}
+                    </h1>
+                    <p style={{margin: 4, fontSize: '0.9em', color: '#666'}}>
+                        Client: {data.order?.client_name ?? '-'}
+                    </p>
+                </div>
+                <div style={{display: 'flex', alignItems: 'center', gap: 40, flexShrink: 0}}>
+                    <Badge status={data.status}/>
+                    <div style={{width: 120, minWidth: 70}}>
+                        <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                            <div style={{flex: 1, height: 12, background: '#e5e7e5', borderRadius: 4, overflow: 'hidden'}}>
+                                <div
+                                    style={{
+                                        height: '100%',
+                                        width: `${data.progress_percent}%`,
+                                        background: data.progress_percent >= 100 ? '#10b981' : '#3b82f6',
+                                        transition: 'width 0.3s ease',
+                                    }}
+                                />
+                            </div>
+                            <span style={{fontSize: '0.85em', fontWeight: 600, minWidth: 30, textAlign: 'right'}}>{data.progress_percent}%</span>
+                        </div>
+                    </div>
+                    <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>Back</Button>
+                </div>
+            </div>
+
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
 
-            <div style={{display: 'flex', gap: 24, flexWrap: 'wrap'}}>
-                <div style={{flex: 1, minWidth: 280}}>
-                    <Card title="Task Information">
-                        <p><strong>Task ID:</strong> {data.id}</p>
-                        <p><strong>Title:</strong> {data.title}</p>
-                        <p><strong>Order:</strong> {data.order?.title ?? '-'} ({data.order?.client_name ?? '-'})</p>
-                        <p><strong>Status:</strong> <Badge status={data.status}/></p>
-                        <p><strong>Progress:</strong> {data.progress_percent}%</p>
+            <div style={{display: 'flex', gap: 20, flexWrap: 'wrap'}}>
+                <div style={{width: '24%', minWidth: 200}}>
+                    <Card title="Dispatch Info">
                         <p><strong>Dispatch Date:</strong> {data.dispatch_date ?? '-'}</p>
-                        {data.submitted_at ? (
-                            <p><strong>Submitted At:</strong> {formatDateTime(data.submitted_at)}</p>
-                        ) : null}
-                        <p><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
-                        <p style={{wordBreak: 'break-word', overflowWrap: 'break-word'}}><strong>Student
-                            Notes:</strong> {data.student_notes ?? '-'}</p>
+                        <p style={{wordBreak: 'break-word'}}><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
                     </Card>
                 </div>
 
-                <div style={{flex: 1, minWidth: 280}}>
+                <div style={{width: '24%', minWidth: 200}}>
+                    <Card title="Submit History">
+                        {data.submitted_at ? (
+                            <>
+                                <p><strong>Submit Date:</strong> {formatDateTime(data.submitted_at)}</p>
+                                <p style={{wordBreak: 'break-word'}}><strong>Student Notes:</strong> {data.student_notes ?? '-'}</p>
+                            </>
+                        ) : (
+                            <div className="empty-state">Not submitted yet.</div>
+                        )}
+                    </Card>
+                </div>
+
+                <div style={{width: '48%', minWidth: 280}}>
                     <Card title="Review History">
                         {data.reviews && data.reviews.length > 0 ? (
                             <table style={{width: '100%', borderCollapse: 'collapse'}}>
                                 <thead>
                                 <tr>
-                                    <th style={{
-                                        textAlign: 'left',
-                                        padding: 8,
-                                        borderBottom: '1px solid #ddd'
-                                    }}>Decision
-                                    </th>
-                                    <th style={{
-                                        textAlign: 'left',
-                                        padding: 8,
-                                        borderBottom: '1px solid #ddd'
-                                    }}>Feedback
-                                    </th>
-                                    <th style={{
-                                        textAlign: 'left',
-                                        padding: 8,
-                                        borderBottom: '1px solid #ddd'
-                                    }}>Rating
-                                    </th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Reviewed
-                                        At
-                                    </th>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Decision</th>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Feedback</th>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Rating</th>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Reviewed At</th>
                                 </tr>
                                 </thead>
                                 <tbody>
                                 {data.reviews.map((r) => (
                                     <tr key={r.id}>
-                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge
-                                            status={r.decision}/></td>
+                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge status={r.decision}/></td>
                                         <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.feedback}</td>
                                         <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.rating ?? '-'}</td>
-                                        <td style={{
-                                            padding: 8,
-                                            borderBottom: '1px solid #ddd'
-                                        }}>{r.reviewed_at ? formatDateTime(r.reviewed_at) : '-'}</td>
+                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.reviewed_at ? formatDateTime(r.reviewed_at) : '-'}</td>
                                     </tr>
                                 ))}
                                 </tbody>
@@ -142,7 +153,8 @@ export default function TaskDetailPage() {
                     <Card title="Actions">
                         <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
                             <Button variant="secondary" onClick={() => navigate(`/student/tasks/${id}/submit`)}
-                                    disabled={isLocked}>
+                                    disabled={isLocked}
+                                    title={isLocked ? 'Progress must be 100% to submit' : undefined}>
                                 Submit Work
                             </Button>
                             <Button variant="primary" onClick={() => setPopupOpen(true)}>

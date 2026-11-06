@@ -69,30 +69,49 @@ export default function ProgressLogList({assignmentId, isStudent}) {
         }
     };
 
+    const [expandedFiles, setExpandedFiles] = useState({});
+
+    const toggleFile = (fileId) => {
+        setExpandedFiles((prev) => ({
+            ...prev,
+            [fileId]: !prev[fileId],
+        }));
+    };
+
     const renderFile = (file) => {
         const isImage = file.mime_type.startsWith('image/');
         const src = isImage ? imageUrls[file.id] : null;
+        const isExpanded = expandedFiles[file.id];
         return (
             <div key={file.id}
                  style={{display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85em', marginBottom: 4}}>
-                {isImage && src ? (
-                    <img src={src} alt={file.name} style={{
-                        width: 32,
-                        height: 32,
-                        objectFit: 'cover',
-                        borderRadius: 3,
-                        border: '1px solid #ddd'
-                    }}/>
-                ) : (
-                    <span style={{fontSize: '1.3em'}}>📄</span>
-                )}
-                <span title={file.name} style={{
-                    maxWidth: 120,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                }}>{file.name}</span>
-                <Button size="sm" variant="secondary" onClick={() => downloadFile(file.id, file.name)}>Download</Button>
+                <div style={{width: '75%'}}>
+                    {isExpanded && isImage && src ? (
+                        <img src={src} alt={file.name} style={{
+                            width: '100%',
+                            maxWidth: 250,
+                            height: 'auto',
+                            objectFit: 'cover',
+                            borderRadius: 3,
+                            border: '1px solid #ddd'
+                        }}/>
+                    ) : null}
+                    <span title={file.name} style={{
+                        maxWidth: '75%',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        display: 'block',
+                        marginBottom: 4
+                    }}>{file.name}</span>
+                    {isExpanded ? (
+                        <Button size="sm" variant="secondary" onClick={() => toggleFile(file.id)}>▲ Collapse</Button>
+                    ) : (
+                        <Button size="sm" variant="secondary" onClick={() => toggleFile(file.id)}>▼ Expand</Button>
+                    )}
+                    <Button size="sm" variant="secondary"
+                            onClick={() => downloadFile(file.id, file.name)}>Download</Button>
+                </div>
             </div>
         );
     };
@@ -195,7 +214,6 @@ export default function ProgressLogList({assignmentId, isStudent}) {
                                     fontSize: '0.95em',
                                     color: '#374151'
                                 }}>
-                                    <span style={{fontWeight: 600, color: '#4b5563', marginRight: 6}}>Note:</span>
                                     <span style={{
                                         wordBreak: 'break-word',
                                         overflowWrap: 'break-word'
