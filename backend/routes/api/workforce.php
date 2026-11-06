@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Company\AssignmentController;
 use App\Http\Controllers\Api\Company\ClientOrderController;
 use App\Http\Controllers\Api\Company\ReviewController;
 use App\Http\Controllers\Api\Company\WorkerController;
+use App\Http\Controllers\Api\Student\TaskProgressLogController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(function () {
@@ -23,4 +24,7 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
 
     Route::get('reviews', [ReviewController::class, 'index']);
     Route::post('assignments/{id}/review', [ReviewController::class, 'storeReview']);
+
+    Route::get('assignments/{id}/progress-log', [TaskProgressLogController::class, 'companyIndex']);
+    Route::get('proof-files/{id}', [TaskProgressLogController::class, 'downloadCompany']);
 });
