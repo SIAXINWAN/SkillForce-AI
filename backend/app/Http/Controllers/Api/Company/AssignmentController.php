@@ -127,7 +127,7 @@ class AssignmentController extends Controller
     {
         return OrderAssignment::query()
             ->whereHas('clientOrder', fn($q) => $q->where('company_id', $request->user()->id))
-            ->with(['clientOrder', 'worker.student']);
+            ->with(['clientOrder', 'worker.student', 'reviews']);
     }
 
     private function findOwned(Request $request, string $id): OrderAssignment
