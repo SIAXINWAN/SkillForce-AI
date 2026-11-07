@@ -9,13 +9,25 @@ class ApplicationResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $isCompany = (bool) $request->user()?->isCompany();
+
         return [
             'id' => $this->id,
-            'status' => $this->status,
+            // Students never see the internal "hold_kiv" status
+            'status' => (! $isCompany && $this->status === 'hold_kiv') ? 'pending' : $this->status,
             'cover_note' => $this->cover_note,
             'job_match_percent' => $this->job_match_percent !== null ? (float) $this->job_match_percent : null,
             // Internal notes are only visible to the company
-            'company_notes' => $this->when($request->user()?->isCompany(), $this->company_notes),
+            'company_notes' => $this->when($isCompany, $this->company_notes),
+            // Students only see the interview while the status is "interviewing"
+            'interview' => $this->when(
+                $this->interview_at !== null && ($isCompany || $this->status === 'interviewing'),
+                fn() => [
+                    'at' => $this->interview_at->toISOString(),
+                    'details' => $this->interview_details,
+                ]
+            ),
+            'resume' => $this->resume_path ? ['name' => $this->resume_original_name] : null,
 
             'job' => $this->whenLoaded('jobVacancy', fn() => [
                 'id' => $this->jobVacancy->id,
@@ -49,7 +61,33 @@ class ApplicationResource extends JsonResource
                 ])->values()
             ),
 
+            // Newest first. Students only see events that notified them; the company sees everything
+            'timeline' => $this->whenLoaded('events', fn() => $this->timeline($isCompany)),
+
             'created_at' => $this->created_at?->toISOString(),
         ];
+    }
+
+    private function timeline(bool $isCompany): array
+    {
+        if (! $isCompany) {
+            return $this->events->where('notify_student', true)->map(fn($e) => [
+                'id' => $e->id,
+                'title' => $e->title,
+                'message' => $e->message,
+                'created_at' => $e->created_at?->toISOString(),
+            ])->values()->all();
+        }
+
+        return $this->events->map(fn($e) => [
+            'id' => $e->id,
+            'type' => $e->type,
+            'from_status' => $e->from_status,
+            'to_status' => $e->to_status,
+            'title' => $e->title,
+            'message' => $e->message,
+            'notify_student' => (bool) $e->notify_student,
+            'created_at' => $e->created_at?->toISOString(),
+        ])->values()->all();
     }
 }

@@ -52,7 +52,7 @@ If the setup is successful, you will see the **SkillForce-AI Login Page**.
 For local development and testing, use the following accounts. The password for all demo accounts is `password`.
 
 | Role        | Email                      | Password   |
-| ----------- | -------------------------- | ---------- |
+|-------------|----------------------------|------------|
 | Super Admin | `admin@skillforce.test`    | `password` |
 | Company     | `company@skillforce.test`  | `password` |
 | Student     | `student@skillforce.test`  | `password` |

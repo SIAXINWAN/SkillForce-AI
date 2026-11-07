@@ -1,16 +1,20 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { NotificationProvider } from '../../context/NotificationContext';
 import { MENUS } from '../../utils/roles';
 import { Button } from '../ui';
+import NotificationBell from './NotificationBell';
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const isStudent = user.role === 'student';
 
-  return (
+  const layout = (
     <div className="app-shell">
       <header className="topbar">
         <strong>SkillForce AI</strong>
         <div className="topbar-right">
+          {isStudent && <NotificationBell />}
           <span>
             {user.name} <span className="text-muted">({user.role})</span>
           </span>
@@ -36,4 +40,7 @@ export default function AppLayout() {
       </main>
     </div>
   );
+
+  // Only students have notifications
+  return isStudent ? <NotificationProvider>{layout}</NotificationProvider> : layout;
 }
