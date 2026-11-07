@@ -5,6 +5,7 @@ export const HOME = {
 };
 
 const adminTrainerMenu = { to: '/admin/ai-models/train', label: 'Experimental Trainer' };
+const companyTrainerMenu = { to: '/company/ai-models/train', label: 'Train AI Model' };
 
 export const MENUS = {
   superadmin: [
@@ -21,6 +22,8 @@ export const MENUS = {
     { to: '/company/workers', label: 'Workers' },
     { to: '/company/orders', label: 'Client Orders' },
     { to: '/company/reviews', label: 'Task Reviews' },
+    { to: '/company/ai-models', label: 'My AI Models' },
+    ...(import.meta.env.VITE_FEATURE_MODEL_TRAINER === 'true' ? [companyTrainerMenu] : []),
     { to: '/company/profile', label: 'My Profile' },
   ],
   student: [
