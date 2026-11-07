@@ -167,19 +167,26 @@ export default function WorkerDetailPage() {
                 <div style={{flex: 7, minWidth: 280}}>
                     <Card title="Approved Assignments">
                         {approvedAssignments.length === 0 ? (
-                            <div style={{padding: 16, color: '#666', textAlign: 'center'}}>No approved assignments yet.</div>
+                            <div style={{padding: 16, color: '#666', textAlign: 'center'}}>No approved assignments
+                                yet.</div>
                         ) : (
                             <Table
                                 columns={[
                                     {key: 'id', header: 'ID'},
                                     {key: 'title', header: 'Title'},
                                     {key: 'order', header: 'Order', render: (r) => safeString(r?.order?.title)},
-                                    {key: 'status', header: 'Status', render: (r) => <Badge status={safeString(r?.status, 'unknown')}/>},
-                                    {key: 'rating', header: 'Rating', render: (r) => {
-                        const reviews = Array.isArray(r.reviews) ? r.reviews : [];
-                        const latest = reviews.length > 0 ? reviews[reviews.length - 1] : null;
-                        return safeString(latest?.rating);
-                    }},
+                                    {
+                                        key: 'status',
+                                        header: 'Status',
+                                        render: (r) => <Badge status={safeString(r?.status, 'unknown')}/>
+                                    },
+                                    {
+                                        key: 'rating', header: 'Rating', render: (r) => {
+                                            const reviews = Array.isArray(r.reviews) ? r.reviews : [];
+                                            const latest = reviews.length > 0 ? reviews[reviews.length - 1] : null;
+                                            return safeString(latest?.rating);
+                                        }
+                                    },
                                     {
                                         key: 'actions',
                                         header: 'Actions',

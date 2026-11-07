@@ -150,7 +150,13 @@ export default function AssignmentDetailPage() {
         <>
             <div style={{display: 'flex', alignItems: 'start', gap: 24, marginBottom: 16}}>
                 <div style={{flex: 1, minWidth: 0}}>
-                    <h1 style={{margin: 0, fontSize: '1.5rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                    <h1 style={{
+                        margin: 0,
+                        fontSize: '1.5rem',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                    }}>
                         Assignment Detail - {assignment.id}: {assignment.title}
                     </h1>
                     <p style={{margin: 4, fontSize: '0.9em', color: '#666'}}>
@@ -161,7 +167,13 @@ export default function AssignmentDetailPage() {
                     <Badge status={assignment.status}/>
                     <div style={{width: 120, minWidth: 70}}>
                         <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
-                            <div style={{flex: 1, height: 12, background: '#e5e7e5', borderRadius: 4, overflow: 'hidden'}}>
+                            <div style={{
+                                flex: 1,
+                                height: 12,
+                                background: '#e5e7e5',
+                                borderRadius: 4,
+                                overflow: 'hidden'
+                            }}>
                                 <div
                                     style={{
                                         height: '100%',
@@ -171,7 +183,12 @@ export default function AssignmentDetailPage() {
                                     }}
                                 />
                             </div>
-                            <span style={{fontSize: '0.85em', fontWeight: 600, minWidth: 30, textAlign: 'right'}}>{assignment.progress_percent}%</span>
+                            <span style={{
+                                fontSize: '0.85em',
+                                fontWeight: 600,
+                                minWidth: 30,
+                                textAlign: 'right'
+                            }}>{assignment.progress_percent}%</span>
                         </div>
                     </div>
                     <div style={{display: 'flex', gap: 8}}>
@@ -193,12 +210,15 @@ export default function AssignmentDetailPage() {
                     <Card title="Assignment Information">
                         <p style={{wordBreak: 'break-word'}}><strong>Task Details:</strong> {assignment.details}</p>
                         <p><strong>Dispatch Date:</strong> {assignment.dispatch_date ?? '-'}</p>
-                        <p style={{wordBreak: 'break-word'}}><strong>Worker Notes:</strong> {assignment.student_notes ?? '-'}</p>
+                        <p style={{wordBreak: 'break-word'}}><strong>Worker
+                            Notes:</strong> {assignment.student_notes ?? '-'}</p>
                         {assignment.submitted_at && (
                             <p><strong>Submitted:</strong> {formatDateTime(assignment.submitted_at)}</p>
                         )}
                         <p><strong>Client Order:</strong> {assignment.order?.title ?? '-'}</p>
-                        <p><strong>Worker:</strong> {assignment.worker?.student_name ?? '-'} ({assignment.worker?.status ?? '-'})</p>
+                        <p>
+                            <strong>Worker:</strong> {assignment.worker?.student_name ?? '-'} ({assignment.worker?.status ?? '-'})
+                        </p>
                     </Card>
                 </div>
 
@@ -210,19 +230,40 @@ export default function AssignmentDetailPage() {
                             <table style={{width: '100%', borderCollapse: 'collapse'}}>
                                 <thead>
                                 <tr>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Decision</th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Feedback</th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Rating</th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Reviewed At</th>
+                                    <th style={{
+                                        textAlign: 'left',
+                                        padding: 8,
+                                        borderBottom: '1px solid #ddd'
+                                    }}>Decision
+                                    </th>
+                                    <th style={{
+                                        textAlign: 'left',
+                                        padding: 8,
+                                        borderBottom: '1px solid #ddd'
+                                    }}>Feedback
+                                    </th>
+                                    <th style={{
+                                        textAlign: 'left',
+                                        padding: 8,
+                                        borderBottom: '1px solid #ddd'
+                                    }}>Rating
+                                    </th>
+                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Reviewed
+                                        At
+                                    </th>
                                 </tr>
                                 </thead>
                                 <tbody>
                                 {reviews.map((r) => (
                                     <tr key={r.id}>
-                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge status={r.decision}/></td>
+                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge
+                                            status={r.decision}/></td>
                                         <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.feedback}</td>
                                         <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.rating ?? '-'}</td>
-                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.reviewed_at ? formatDateTime(r.reviewed_at) : '-'}</td>
+                                        <td style={{
+                                            padding: 8,
+                                            borderBottom: '1px solid #ddd'
+                                        }}>{r.reviewed_at ? formatDateTime(r.reviewed_at) : '-'}</td>
                                     </tr>
                                 ))}
                                 </tbody>
@@ -281,7 +322,11 @@ export default function AssignmentDetailPage() {
                                         </div>
                                         {log.files && log.files.length > 0 && (
                                             <div style={{marginTop: 6}}>
-                                                <span style={{fontWeight: 600, color: '#4b5563', fontSize: '0.9em'}}>Files:</span>
+                                                <span style={{
+                                                    fontWeight: 600,
+                                                    color: '#4b5563',
+                                                    fontSize: '0.9em'
+                                                }}>Files:</span>
                                                 <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4}}>
                                                     {log.files.map((f) => (
                                                         <div key={f.id} style={{
@@ -368,7 +413,12 @@ export default function AssignmentDetailPage() {
                                         disabled={form.decision !== 'approved'}
                                     />
                                 </div>
-                                <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12}}>
+                                <div style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    marginTop: 12
+                                }}>
                                     <p style={{margin: 0, fontSize: '0.85em', color: '#666'}}>
                                         Approving creates a portfolio entry for the student.
                                     </p>
