@@ -154,6 +154,86 @@ h2 { font-size: 16px; margin: 0; }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); }
 .form-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+/* ── Trainer (shared by admin & company) ───────────────────────────────── */
+
+/* Camera — full-width, 16:9, mirrored for preview */
+.trainer-camera-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 800px;
+  background: #111827;
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: var(--space-4);
+  aspect-ratio: 16 / 9;
+}
+.trainer-camera-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* mirror preview only; model sees original */
+}
+.trainer-camera-overlay {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; background: rgba(0, 0, 0, 0.45);
+  font-size: clamp(56px, 12vw, 112px); font-weight: 700;
+}
+.trainer-camera-overlay.small { font-size: 16px; font-weight: 400; text-align: center; padding: var(--space-4); }
+
+/* Target label row */
+.trainer-target-row { margin: var(--space-4) 0; max-width: 480px; }
+
+/* Class grid */
+.trainer-class-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+.trainer-class { min-width: 0; }
+
+/* Per-class progress bar */
+.trainer-capture-progress { margin: var(--space-2) 0 var(--space-3); }
+.trainer-progress-bar {
+  height: 6px; background: var(--color-border); border-radius: 3px;
+  overflow: hidden; margin-top: var(--space-1);
+}
+.trainer-progress-fill { height: 100%; background: var(--color-primary); transition: width 0.2s; border-radius: 3px; }
+.trainer-progress-fill.full { background: var(--color-success); }
+
+/* Per-class action buttons */
+.trainer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.trainer-actions .btn { flex: 1 1 120px; min-width: 0; font-size: 13px; }
+
+/* Inline countdown control next to "Capture after" button */
+.trainer-timed-capture {
+  display: flex; align-items: center; gap: var(--space-1); flex: 1 1 160px;
+}
+.trainer-timed-capture .btn { flex: 1; }
+.trainer-countdown-input {
+  width: 44px; height: 34px; padding: 0 var(--space-2);
+  border: 1px solid var(--color-border); border-radius: var(--radius);
+  font-size: 14px; text-align: center; background: var(--color-surface);
+}
+
+/* Bottom action bar */
+.trainer-action-bar {
+  display: flex; flex-wrap: wrap; gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-3);
+}
+
+/* Status line */
+.trainer-status { color: var(--color-text-muted); margin: 0 0 var(--space-3); font-size: 13px; }
+
+/* Live test result */
+.trainer-live-result { margin: var(--space-2) 0; font-size: 14px; }
+
+/* Metrics section */
+.trainer-metrics { margin-top: var(--space-3); font-size: 13px; }
+
+/* Legacy selectors kept for SkillCam runner (unchanged) */
 .trainer-video {
   position: relative; width: min(480px, 100%); background: #111; border-radius: var(--radius);
   overflow: hidden; margin-bottom: var(--space-4);
@@ -163,13 +243,6 @@ h2 { font-size: 16px; margin: 0; }
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   color: #fff; background: rgba(0, 0, 0, 0.35); font-size: clamp(56px, 12vw, 104px); font-weight: 700;
 }
-.trainer-class-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-4); }
-.trainer-class { min-width: 0; }
-.trainer-actions, .trainer-settings { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
-.trainer-actions .btn { flex: 1 1 130px; min-width: 0; }
-.trainer-settings { justify-content: flex-start; }
-.trainer-settings label { flex: 0 1 180px; }
-.trainer-settings input { box-sizing: border-box; max-width: 100%; width: 100%; }
 
 .job-board-grid {
   display: grid;
@@ -316,5 +389,6 @@ h2 { font-size: 16px; margin: 0; }
   .page-header h1 { font-size: 24px; }
   .form-grid { grid-template-columns: 1fr; }
   .form-actions { justify-content: flex-start; flex-wrap: wrap; }
-  .trainer-actions .btn { flex-basis: 110px; }
+  .trainer-actions .btn { flex-basis: 100px; }
+  .trainer-camera-wrap { max-width: 100%; }
 }
