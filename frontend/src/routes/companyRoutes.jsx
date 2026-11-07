@@ -5,6 +5,7 @@ import JobFormPage from '../pages/company/JobFormPage';
 import ProfilePage from '../pages/company/ProfilePage';
 import ReviewQueuePage from "../pages/company/ReviewQueuePage.jsx";
 import WorkerListPage from '../pages/company/WorkerListPage';
+import WorkerDetailPage from '../pages/company/WorkerDetailPage';
 import OrderListPage from '../pages/company/OrderListPage';
 import AssignmentDetailPage from '../pages/company/AssignmentDetailPage';
 
@@ -16,6 +17,7 @@ export default [
     <Route key="profile" path="profile" element={<ProfilePage/>}/>,
     <Route key="reviews" path="reviews" element={<ReviewQueuePage/>}/>,
     <Route key="workers" path="workers" element={<WorkerListPage/>}/>,
+    <Route key="worker-detail" path="workers/:id" element={<WorkerDetailPage/>}/>,
     <Route key="orders" path="orders" element={<OrderListPage/>}/>,
     <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage/>}/>
 ];

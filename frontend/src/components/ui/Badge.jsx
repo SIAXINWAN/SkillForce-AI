@@ -7,12 +7,27 @@ const COLORS = {
   rejected: 'red', cancelled: 'red', suspended: 'red', closed: 'red',
   passed: 'green', failed: 'red', not_done: 'gray',
   inactive: 'gray', uploaded: 'green', missing: 'red',
+  // Availability colors
+  available: 'green',
+  busy: 'orange',
+  unavailable: 'red',
 };
 
 const LABELS = { hold_kiv: 'Hold/KIV' };
 
-export default function Badge({ status }) {
+const SIZES = {
+  sm: { padding: '2px 8px', fontSize: '0.75em', minWidth: 'auto' },
+  md: { padding: '4px 10px', fontSize: '0.875em', minWidth: 'auto' },
+  lg: { padding: '6px 12px', fontSize: '1em', minWidth: 'auto' },
+};
+
+export default function Badge({ status, size = 'sm' }) {
   const color = COLORS[status] || 'gray';
   const label = LABELS[status] || String(status).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
-  return <span className={`badge badge-${color}`}>{label}</span>;
+  const style = SIZES[size] || SIZES.sm;
+  return (
+    <span className={`badge badge-${color}`} style={{...style}}>
+      {label}
+    </span>
+  );
 }
