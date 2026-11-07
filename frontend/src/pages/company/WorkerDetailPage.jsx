@@ -144,7 +144,7 @@ export default function WorkerDetailPage() {
                         <div style={{marginTop: 4}}>{formattedSkills}</div>
                         <p><strong>Start Date:</strong> {safeString(worker.start_date)}</p>
                         <p><strong>End Date:</strong> {safeString(worker.end_date)}</p>
-                        <p><strong>Estimate Graduate At:</strong> {formatGradYear(worker.graduation_year)}</p>
+                        <p><strong>Estimate Graduate At:</strong> {formatGradYear(worker.student?.graduation_year)}</p>
                         <p><strong>Active Assignments:</strong> {safeString(worker.active_assignments_count)}</p>
                         {canTerminate && (
                             <div style={{marginTop: 16}}>
