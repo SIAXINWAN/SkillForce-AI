@@ -89,7 +89,7 @@ export default function OrderDetailPage() {
                     </h1>
                 </div>
                 <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
-                    <Badge status={safeString(order.status, 'unknown')}/>
+                    <Badge status={safeString(order.status, 'unknown')} size="md"/>
                     <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>Back</Button>
                     {canEdit && (
                         <Button variant="secondary" size="sm" onClick={() => navigate(`/company/orders/${id}/edit`)}>
@@ -130,27 +130,20 @@ export default function OrderDetailPage() {
                         {order.assignments?.length === 0 ? (
                             <div style={{padding: 16, color: '#666', textAlign: 'center'}}>No assignments yet.</div>
                         ) : (
-                            <Table
+                            <div style={{fontSize: '1.1em'}}>
+                                <Table
                                 columns={[
                                     {key: 'id', header: 'ID'},
                                     {key: 'title', header: 'Title'},
                                     {key: 'worker', header: 'Worker', render: (r) => safeString(r.worker?.student_name)},
-                                    {key: 'status', header: 'Status', render: (r) => <Badge status={safeString(r.status, 'unknown')}/>},
+                                    {key: 'status', header: 'Status', render: (r) => <Badge status={safeString(r.status, 'unknown')} size="md"/>},
                                     {key: 'progress_percent', header: 'Progress', render: (r) => `${safeString(r.progress_percent)}%`},
-                                    {
-                                        key: 'actions',
-                                        header: 'Actions',
-                                        render: (r) => (
-                                            <Button size="sm" variant="secondary"
-                                                    onClick={() => navigate(`/company/assignments/${r.id}`)}>
-                                                View
-                                            </Button>
-                                        ),
-                                    },
                                 ]}
                                 rows={order.assignments}
                                 emptyText="No assignments yet."
-                            />
+                                onRowClick={(r) => navigate(`/company/assignments/${r.id}`)}
+                                />
+                            </div>
                         )}
                         {canCreateAssignment && (
                             <div style={{marginTop: 12}}>
