@@ -145,6 +145,7 @@ export default function AssignmentDetailPage() {
 
     const canReview = assignment.status === 'submitted';
     const canCancel = ['assigned', 'in_progress', 'needs_correction'].includes(assignment.status);
+    const canEdit = ['assigned', 'in_progress', 'needs_correction'].includes(assignment.status);
 
     return (
         <>
@@ -193,6 +194,11 @@ export default function AssignmentDetailPage() {
                     </div>
                     <div style={{display: 'flex', gap: 8}}>
                         <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>Back</Button>
+                        {canEdit && (
+                            <Button variant="secondary" size="sm" onClick={() => navigate(`/company/assignments/${id}/edit`)}>
+                                Edit
+                            </Button>
+                        )}
                         {canCancel && (
                             <Button variant="danger" size="sm" onClick={openCancelModal} disabled={cancelling}>
                                 {cancelling ? 'Cancelling...' : 'Cancel'}
@@ -208,8 +214,9 @@ export default function AssignmentDetailPage() {
             <div style={{display: 'flex', gap: 20, flexWrap: 'wrap', marginBottom: 16}}>
                 <div style={{flex: 1.5, minWidth: 280}}>
                     <Card title="Assignment Information">
-                        <p style={{wordBreak: 'break-word'}}><strong>Task Details:</strong> {assignment.details}</p>
+                        <p><strong>Details:</strong> {assignment.details}</p>
                         <p><strong>Dispatch Date:</strong> {assignment.dispatch_date ?? '-'}</p>
+                        <p style={{wordBreak: 'break-word'}}><strong>Dispatch Notes:</strong> {assignment.dispatch_notes ?? '-'}</p>
                         <p style={{wordBreak: 'break-word'}}><strong>Worker
                             Notes:</strong> {assignment.student_notes ?? '-'}</p>
                         {assignment.submitted_at && (

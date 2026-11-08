@@ -33,7 +33,10 @@ export default function OrderFormPage() {
     const [notice, setNotice] = useState('');
 
     const load = useCallback(async () => {
-        if (!isEdit) return;
+        if (!isEdit) {
+            setLoading(false);
+            return;
+        }
         try {
             const res = await client.get(`/company/orders/${id}`);
             const o = res.data.data;

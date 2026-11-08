@@ -32,6 +32,7 @@ export default function WorkerDetailPage() {
     const [saving, setSaving] = useState(false);
     const [terminateModal, setTerminateModal] = useState(false);
     const [confirmText, setConfirmText] = useState('');
+    const [reactivateModal, setReactivateModal] = useState(false);
 
     const load = useCallback(async () => {
         try {
@@ -70,6 +71,21 @@ export default function WorkerDetailPage() {
         }
     };
 
+    const handleReactivate = async () => {
+        setSaving(true);
+        setError('');
+        try {
+            await client.patch(`/company/workers/${id}`, {status: 'active', availability: 'available'});
+            setNotice('Worker reactivated.');
+            setReactivateModal(false);
+            load();
+        } catch (err) {
+            setError(parseApiError(err).message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
     const skills = Array.isArray(worker?.student?.skills)
         ? worker.student.skills
         : [];
@@ -97,7 +113,7 @@ export default function WorkerDetailPage() {
     if (error) return <div style={{padding: 20, color: '#dc2626'}}>Error: {error}</div>;
     if (!worker) return <div style={{padding: 20}}>Worker not found.</div>;
 
-    const canTerminate = worker.status === 'active';
+    const canManageWorker = worker.status === 'active' || worker.status === 'inactive';
     const buttonText = worker.employment_type === 'contract'
         ? 'Terminate Contract'
         : 'Terminate Employment';
@@ -146,19 +162,33 @@ export default function WorkerDetailPage() {
                         <p><strong>End Date:</strong> {safeString(worker.end_date)}</p>
                         <p><strong>Estimate Graduate At:</strong> {formatGradYear(worker.student?.graduation_year)}</p>
                         <p><strong>Active Assignments:</strong> {safeString(worker.active_assignments_count)}</p>
-                        {canTerminate && (
+                        {canManageWorker && (
                             <div style={{marginTop: 16}}>
-                                <Button
-                                    variant="danger"
-                                    size="sm"
-                                    onClick={() => {
-                                        setConfirmText('');
-                                        setTerminateModal(true);
-                                    }}
-                                    disabled={saving}
-                                >
-                                    {buttonText}
-                                </Button>
+                                {worker.status === 'inactive' ? (
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => {
+                                            setConfirmText('');
+                                            setReactivateModal(true);
+                                        }}
+                                        disabled={saving}
+                                    >
+                                        Reactivate Worker
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        variant="danger"
+                                        size="sm"
+                                        onClick={() => {
+                                            setConfirmText('');
+                                            setTerminateModal(true);
+                                        }}
+                                        disabled={saving}
+                                    >
+                                        {buttonText}
+                                    </Button>
+                                )}
                             </div>
                         )}
                     </Card>
@@ -221,6 +251,44 @@ export default function WorkerDetailPage() {
                     <div style={{marginBottom: 12}}>
                         <p style={{margin: 0, marginBottom: 8}}>
                             Are you sure you want to terminate this worker? This sets their status to inactive.
+                        </p>
+                        <input
+                            type="text"
+                            value={confirmText}
+                            onChange={(e) => setConfirmText(e.target.value)}
+                            placeholder='Type "confirm" to proceed'
+                            style={{
+                                width: '100%',
+                                padding: 6,
+                                border: '1px solid #ccc',
+                                borderRadius: 4,
+                                fontSize: '0.9em',
+                            }}
+                        />
+                        {confirmText !== '' && confirmText !== 'confirm' && (
+                            <p style={{margin: 4, fontSize: '0.8em', color: '#dc2626'}}>
+                                Please type "confirm" to proceed.
+                            </p>
+                        )}
+                    </div>
+                </Modal>
+            )}
+
+            {reactivateModal && (
+                <Modal
+                    title="Reactivate Worker"
+                    confirmText="Yes, Reactivate"
+                    confirmVariant="success"
+                    busy={saving}
+                    onClose={() => {
+                        setReactivateModal(false);
+                        setConfirmText('');
+                    }}
+                    onConfirm={handleReactivate}
+                >
+                    <div style={{marginBottom: 12}}>
+                        <p style={{margin: 0, marginBottom: 8}}>
+                            Are you sure you want to reactivate this worker? This sets their status to active.
                         </p>
                         <input
                             type="text"

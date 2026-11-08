@@ -16,6 +16,7 @@ export default function AssignmentCreatePage() {
         title: '',
         details: '',
         dispatch_date: '',
+        dispatch_notes: '',
     });
     const [loading, setLoading] = useState(true);
     const [workersLoading, setWorkersLoading] = useState(true);
@@ -88,6 +89,7 @@ export default function AssignmentCreatePage() {
                 title: form.title,
                 details: form.details,
                 dispatch_date: form.dispatch_date || null,
+                dispatch_notes: form.dispatch_notes || null,
             };
             await client.post(`/company/orders/${id}/assignments`, payload);
             setNotice('Assignment created.');
@@ -101,7 +103,6 @@ export default function AssignmentCreatePage() {
 
     if (loading) return <div style={{padding: 20}}>Loading order...</div>;
     if (workersLoading) return <div style={{padding: 20}}>Loading workers...</div>;
-    if (error) return <div style={{padding: 20, color: '#dc2626'}}>Error: {error}</div>;
     if (!order) return <div style={{padding: 20}}>Order not found.</div>;
 
     return (
@@ -160,6 +161,17 @@ export default function AssignmentCreatePage() {
                             type="date"
                             value={form.dispatch_date}
                             onChange={onChange}
+                        />
+                    </div>
+                    <div style={{marginBottom: 12}}>
+                        <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
+                            Dispatch Notes
+                        </label>
+                        <Textarea
+                            name="dispatch_notes"
+                            value={form.dispatch_notes}
+                            onChange={onChange}
+                            placeholder="Dispatch notes for the worker..."
                         />
                     </div>
                     <div style={{marginTop: 20, display: 'flex', gap: 8}}>

@@ -3,7 +3,7 @@ import {useNavigate, useParams} from 'react-router-dom';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, Modal, Table,
+    Alert, Badge, Button, Card, Input, Modal, Select, Table,
 } from '../../components/ui';
 import {formatDateTime} from '../../utils/format';
 
@@ -12,6 +12,16 @@ const safeString = (val, fallback = '-') => {
     if (typeof val === 'string' || typeof val === 'number') return String(val);
     return fallback;
 };
+
+const ASSIGNMENT_STATUS_FILTER = [
+    {value: '', label: 'All statuses'},
+    {value: 'assigned', label: 'Assigned'},
+    {value: 'in_progress', label: 'In Progress'},
+    {value: 'submitted', label: 'Submitted'},
+    {value: 'needs_correction', label: 'Needs Correction'},
+    {value: 'approved', label: 'Approved'},
+    {value: 'cancelled', label: 'Cancelled'},
+];
 
 export default function OrderDetailPage() {
     const {id} = useParams();
@@ -23,6 +33,8 @@ export default function OrderDetailPage() {
     const [saving, setSaving] = useState(false);
     const [cancelModal, setCancelModal] = useState(false);
     const [deleteModal, setDeleteModal] = useState(false);
+    const [assignmentSearch, setAssignmentSearch] = useState('');
+    const [assignmentStatusFilter, setAssignmentStatusFilter] = useState('');
 
     const load = useCallback(async () => {
         try {
@@ -75,9 +87,17 @@ export default function OrderDetailPage() {
     if (error) return <div style={{padding: 20, color: '#dc2626'}}>Error: {error}</div>;
     if (!order) return <div style={{padding: 20}}>Order not found.</div>;
 
+    const filteredAssignments = (order.assignments || []).filter((a) => {
+        const matchesSearch = assignmentSearch === ''
+            || a.title?.toLowerCase().includes(assignmentSearch.toLowerCase());
+        const matchesStatus = assignmentStatusFilter === ''
+            || a.status === assignmentStatusFilter;
+        return matchesSearch && matchesStatus;
+    });
+
     const canEdit = order.status !== 'cancelled';
     const hasSubmittedOrApprovedAssignment = order.assignments?.some(
-        (a) => a.status === 'submitted' || a.status === 'approved'
+        (a) => a.status === 'submitted' || a.status === 'approved' || a.status === 'needs_correction'
     );
     const canCancel = order.status !== 'cancelled' && order.status !== 'completed' && !hasSubmittedOrApprovedAssignment;
     const canDelete = order.status === 'cancelled';
@@ -93,7 +113,7 @@ export default function OrderDetailPage() {
                 </div>
                 <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
                     <Badge status={safeString(order.status, 'unknown')} size="md"/>
-                    <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>Back</Button>
+                    <Button variant="secondary" size="sm" onClick={() => navigate('/company/orders')}>Back</Button>
                     {canEdit && (
                         <Button variant="secondary" size="sm" onClick={() => navigate(`/company/orders/${id}/edit`)}>
                             Edit
@@ -125,12 +145,22 @@ export default function OrderDetailPage() {
                         <p><strong>Scheduled Date:</strong> {safeString(order.scheduled_date)}</p>
                         <p><strong>Deadline:</strong> {safeString(order.deadline)}</p>
                         <p><strong>Created At:</strong> {order.created_at ? formatDateTime(order.created_at) : '-'}</p>
+                        <p><strong>Updated At:</strong> {order.updated_at ? formatDateTime(order.updated_at) : '-'}</p>
                     </Card>
                 </div>
 
                 <div style={{flex: 6, minWidth: 280}}>
                     <Card title="Assignments">
-                        {order.assignments?.length === 0 ? (
+                        <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12}}>
+                            <Input name="search" placeholder="Search by assignment title" value={assignmentSearch}
+                                   onChange={(e) => setAssignmentSearch(e.target.value)}
+                                   style={{flex: 1, minWidth: 200}}/>
+                            <Select name="status" value={assignmentStatusFilter}
+                                    options={ASSIGNMENT_STATUS_FILTER}
+                                    onChange={(e) => setAssignmentStatusFilter(e.target.value)}
+                                    style={{flex: 1, minWidth: 150}}/>
+                        </div>
+                        {filteredAssignments.length === 0 ? (
                             <div style={{padding: 16, color: '#666', textAlign: 'center'}}>No assignments yet.</div>
                         ) : (
                             <div style={{fontSize: '1.1em'}}>
@@ -142,7 +172,7 @@ export default function OrderDetailPage() {
                                     {key: 'status', header: 'Status', render: (r) => <Badge status={safeString(r.status, 'unknown')} size="md"/>},
                                     {key: 'progress_percent', header: 'Progress', render: (r) => `${safeString(r.progress_percent)}%`},
                                 ]}
-                                rows={order.assignments}
+                                rows={filteredAssignments}
                                 emptyText="No assignments yet."
                                 onRowClick={(r) => navigate(`/company/assignments/${r.id}`)}
                                 />
