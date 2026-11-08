@@ -8,7 +8,9 @@ import WorkerListPage from '../pages/company/WorkerListPage';
 import WorkerDetailPage from '../pages/company/WorkerDetailPage';
 import OrderDetailPage from '../pages/company/OrderDetailPage';
 import OrderListPage from '../pages/company/OrderListPage';
+import OrderFormPage from '../pages/company/OrderFormPage';
 import AssignmentDetailPage from '../pages/company/AssignmentDetailPage';
+import AssignmentCreatePage from '../pages/company/AssignmentCreatePage';
 
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,
@@ -20,6 +22,9 @@ export default [
     <Route key="workers" path="workers" element={<WorkerListPage/>}/>,
     <Route key="worker-detail" path="workers/:id" element={<WorkerDetailPage/>}/>,
     <Route key="orders" path="orders" element={<OrderListPage/>}/>,
+    <Route key="orders-new" path="orders/new" element={<OrderFormPage/>}/>,
+    <Route key="orders-edit" path="orders/:id/edit" element={<OrderFormPage/>}/>,
     <Route key="order-detail" path="orders/:id" element={<OrderDetailPage/>}/>,
+    <Route key="orders-assignments-create" path="orders/:id/assignments" element={<AssignmentCreatePage/>}/>,
     <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage/>}/>
 ];

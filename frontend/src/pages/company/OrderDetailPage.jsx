@@ -76,9 +76,12 @@ export default function OrderDetailPage() {
     if (!order) return <div style={{padding: 20}}>Order not found.</div>;
 
     const canEdit = order.status !== 'cancelled';
-    const canCancel = order.status !== 'cancelled' && order.status !== 'completed';
+    const hasSubmittedOrApprovedAssignment = order.assignments?.some(
+        (a) => a.status === 'submitted' || a.status === 'approved'
+    );
+    const canCancel = order.status !== 'cancelled' && order.status !== 'completed' && !hasSubmittedOrApprovedAssignment;
     const canDelete = order.status === 'cancelled';
-    const canCreateAssignment = order.status !== 'cancelled' && order.status !== 'completed';
+    const canCreateAssignment = order.status !== 'cancelled';
 
     return (
         <div style={{margin: '0 auto', fontSize: '1.05em'}}>
