@@ -6,6 +6,7 @@ import ProfilePage from '../pages/company/ProfilePage';
 import ReviewQueuePage from "../pages/company/ReviewQueuePage.jsx";
 import WorkerListPage from '../pages/company/WorkerListPage';
 import WorkerDetailPage from '../pages/company/WorkerDetailPage';
+import OrderDetailPage from '../pages/company/OrderDetailPage';
 import OrderListPage from '../pages/company/OrderListPage';
 import AssignmentDetailPage from '../pages/company/AssignmentDetailPage';
 
@@ -19,5 +20,6 @@ export default [
     <Route key="workers" path="workers" element={<WorkerListPage/>}/>,
     <Route key="worker-detail" path="workers/:id" element={<WorkerDetailPage/>}/>,
     <Route key="orders" path="orders" element={<OrderListPage/>}/>,
+    <Route key="order-detail" path="orders/:id" element={<OrderDetailPage/>}/>,
     <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage/>}/>
 ];
