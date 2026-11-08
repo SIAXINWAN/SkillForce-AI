@@ -87,8 +87,8 @@ class ClientOrderController extends Controller
         if ($order->status === 'completed') {
             return $this->error('Completed orders cannot be cancelled.', 422);
         }
-        if ($order->assignments->contains('status', 'submitted')) {
-            return $this->error('Review the submitted work before cancelling this order.', 422);
+        if ($order->assignments->contains(fn($a) => in_array($a->status, ['submitted', 'approved'], true))) {
+            return $this->error('Review or approve submitted work before cancelling this order.', 422);
         }
 
         DB::transaction(function () use ($order) {

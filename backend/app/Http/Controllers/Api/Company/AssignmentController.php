@@ -39,8 +39,12 @@ class AssignmentController extends Controller
     {
         $order = ClientOrder::where('company_id', $request->user()->id)->findOrFail($orderId);
 
-        if (in_array($order->status, ['completed', 'cancelled'], true)) {
-            return $this->error("Assignments cannot be added to a {$order->status} order.", 422);
+        if ($order->status === 'cancelled') {
+            return $this->error("Assignments cannot be added to a cancelled order.", 422);
+        }
+
+        if ($order->status === 'completed') {
+            $order->update(['status' => 'in_progress']);
         }
 
         // The request rule already guarantees that the worker belongs to this company
