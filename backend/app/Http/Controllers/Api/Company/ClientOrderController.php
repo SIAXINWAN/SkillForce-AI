@@ -65,10 +65,8 @@ class ClientOrderController extends Controller
     {
         $order = $this->findOwned($request, $id);
 
-        $hasSubmittedWork = $order->assignments->contains(fn($a) => AssignmentRules::everSubmitted($a));
-
-        if ($hasSubmittedWork) {
-            return $this->error('This order has submitted work. Cancel it instead of deleting it.', 422);
+        if ($order->status !== 'cancelled') {
+            return $this->error('Only cancelled orders can be deleted.', 422);
         }
 
         $order->delete();
@@ -87,7 +85,7 @@ class ClientOrderController extends Controller
         if ($order->status === 'completed') {
             return $this->error('Completed orders cannot be cancelled.', 422);
         }
-        if ($order->assignments->contains(fn($a) => in_array($a->status, ['submitted', 'approved'], true))) {
+        if ($order->assignments->contains(fn($a) => in_array($a->status, ['submitted', 'approved', 'needs_correction'], true))) {
             return $this->error('Review or approve submitted work before cancelling this order.', 422);
         }
 
