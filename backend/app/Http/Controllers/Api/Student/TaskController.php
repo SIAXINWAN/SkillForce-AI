@@ -21,6 +21,20 @@ class TaskController extends Controller
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);
+        } else {
+            // Default: exclude cancelled tasks
+            $query->where('status', '!=', 'cancelled');
+        }
+
+        if ($search = $request->query('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('details', 'like', "%{$search}%")
+                  ->orWhereHas('clientOrder', function ($q2) use ($search) {
+                      $q2->where('client_name', 'like', "%{$search}%")
+                         ->orWhere('title', 'like', "%{$search}%");
+                  });
+            });
         }
 
         return $this->paginated($query->latest('id')->paginate(10), TaskResource::class);

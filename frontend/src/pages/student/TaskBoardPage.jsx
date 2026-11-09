@@ -1,14 +1,13 @@
-import {useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
-import usePagedList from '../../hooks/usePagedList';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, PageHeader, Pagination, Select, Table,
+    Alert, Badge, Card, Input, PageHeader, Pagination, Select, Table,
 } from '../../components/ui';
 
 const TASK_STATUS_FILTER = [
-    {value: '', label: 'All statuses'},
+    {value: '', label: 'All except cancelled'},
     {value: 'assigned', label: 'Assigned'},
     {value: 'in_progress', label: 'In Progress'},
     {value: 'submitted', label: 'Submitted'},
@@ -19,22 +18,37 @@ const TASK_STATUS_FILTER = [
 
 export default function TaskBoardPage() {
     const navigate = useNavigate();
-    const list = usePagedList('/student/tasks', {status: ''});
+    const [rows, setRows] = useState([]);
+    const [pagination, setPagination] = useState(null);
+    const [page, setPage] = useState(1);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [searchText, setSearchText] = useState('');
+    const [statusFilter, setStatusFilter] = useState('');
 
-    const removeTask = async (id) => {
-        if (!window.confirm('Remove this cancelled task?')) return;
+    const load = useCallback(async () => {
         try {
-            await client.delete(`/student/tasks/${id}`);
-            list.reload();
+            const res = await client.get('/student/tasks', {
+                params: {page, search: searchText, status: statusFilter},
+            });
+            setRows(res.data.data.items || []);
+            setPagination(res.data.data.pagination);
             setError('');
         } catch (err) {
             setError(parseApiError(err).message);
+        } finally {
+            setLoading(false);
         }
-    };
+    }, [page, searchText, statusFilter]);
 
-    const applyStatusFilter = (value) => {
-        list.updateFilters({status: value});
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        load();
+    }, [load]);
+
+    const changePage = (p) => {
+        setPage(p);
+        setLoading(true);
     };
 
     const columns = [
@@ -42,45 +56,34 @@ export default function TaskBoardPage() {
         {key: 'title', header: 'Task'},
         {key: 'order', header: 'Client Order', render: (r) => r.order?.client_name ?? '-'},
         {key: 'status', header: 'Status', render: (r) => <Badge status={r.status}/>},
-        {
-            key: 'progress_percent',
-            header: 'Progress',
-            render: (r) => r.status === 'cancelled' ? '-' : `${r.progress_percent}%`
-        },
-        {
-            key: 'actions',
-            header: 'Actions',
-            render: (r) => (
-                <div style={{display: 'flex', gap: 4}}>
-                    <Button size="sm" variant="primary" onClick={() => navigate(`/student/tasks/${r.id}`)}>View</Button>
-                    {r.status === 'cancelled' && (
-                        <Button size="sm" variant="danger" onClick={() => removeTask(r.id)}>Remove</Button>
-                    )}
-                </div>
-            ),
-        },
+        {key: 'progress_percent', header: 'Progress', render: (r) => r.status === 'cancelled' ? '-' : `${r.progress_percent}%`},
     ];
 
     return (
         <>
             <PageHeader title="My Tasks"/>
-            <Alert>{list.error}</Alert>
-            <Alert type="danger">{error}</Alert>
+            <Alert>{error}</Alert>
             <Card>
-                <div className="filter-bar">
-                    <Select
-                        name="status"
-                        value={list.filters.status}
-                        options={TASK_STATUS_FILTER}
-                        onChange={(e) => applyStatusFilter(e.target.value)}
-                    />
+                <div className="filter-bar" style={{display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center'}}>
+                    <Input name="search" placeholder="Search by task title" value={searchText}
+                           onChange={(e) => setSearchText(e.target.value)}
+                           style={{flex: 1, minWidth: 200}}/>
+                    <Select name="status" value={statusFilter}
+                            options={TASK_STATUS_FILTER}
+                            onChange={(e) => setStatusFilter(e.target.value)}
+                            style={{flex: 1, minWidth: 150}}/>
+                    <div style={{fontSize: '0.85em', color: '#6B7280'}}>
+                        Cancelled tasks are hidden by default. Use the filter to show them.
+                    </div>
                 </div>
-                {list.loading ? (
+                {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (
-                    <Table columns={columns} rows={list.items} emptyText="No tasks assigned"/>
+                    <Table columns={columns} rows={rows}
+                           emptyText="No tasks assigned"
+                           onRowClick={(r) => navigate(`/student/tasks/${r.id}`)}/>
                 )}
-                <Pagination pagination={list.pagination} onPageChange={list.changePage}/>
+                <Pagination pagination={pagination} onPageChange={changePage}/>
             </Card>
         </>
     );
