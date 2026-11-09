@@ -96,6 +96,7 @@ Only the Tech Lead can add or modify migrations. Other members must create an Is
 - `availability`: `available` | `busy` | `unavailable`
 - `status`: `active` | `inactive`
 - `start_date`
+- `contract_duration` (nullable, months — only applicable when `employment_type` is `contract`)
 - Unique constraint on (`company_id`, `student_id`)
 
 **client_orders** (Tempahan, manually entered by the company)
