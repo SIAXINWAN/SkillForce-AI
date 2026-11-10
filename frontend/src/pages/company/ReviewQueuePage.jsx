@@ -22,6 +22,7 @@ export default function ReviewQueuePage() {
     const [statusFilter, setStatusFilter] = useState('');
     const [reviewing, setReviewing] = useState(null);
     const [saving, setSaving] = useState(false);
+    const [cancelling, setCancelling] = useState(null);
     const [form, setForm] = useState({decision: '', feedback: '', rating: ''});
 
 
@@ -116,6 +117,20 @@ export default function ReviewQueuePage() {
         }
     };
 
+    const cancelAssignment = async (id) => {
+        if (!window.confirm('Cancel this assignment?')) return;
+        try {
+            setCancelling(id);
+            await client.post(`/company/assignments/${id}/cancel`);
+            setNotice('Assignment cancelled.');
+            load();
+        } catch (err) {
+            setError(parseApiError(err).message);
+        } finally {
+            setCancelling(null);
+        }
+    };
+
     const columns = [
         {key: 'id', header: 'Task ID'},
         {key: 'title', header: 'Task'},
@@ -127,9 +142,16 @@ export default function ReviewQueuePage() {
             key: 'actions',
             header: 'Actions',
             render: (r) => (
-                r.status === 'submitted' ? (
-                    <Button size="sm" variant="primary" onClick={() => openReview(r)}>Review</Button>
-                ) : null
+                <div style={{display: 'flex', gap: 4}}>
+                    {r.status === 'submitted' ? (
+                        <Button size="sm" variant="primary" onClick={() => openReview(r)}>Review</Button>
+                    ) : null}
+                    {['assigned', 'in_progress', 'needs_correction'].includes(r.status) ? (
+                        <Button size="sm" variant="danger" onClick={() => cancelAssignment(r.id)} disabled={cancelling === r.id}>
+                            {cancelling === r.id ? 'Cancelling...' : 'Cancel'}
+                        </Button>
+                    ) : null}
+                </div>
             ),
         },
         {key: 'dispatch_date', header: 'Dispatched', render: (r) => r.dispatch_date ?? '-'},
