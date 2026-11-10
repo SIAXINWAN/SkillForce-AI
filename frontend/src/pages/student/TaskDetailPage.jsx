@@ -55,6 +55,7 @@ export default function TaskDetailPage() {
     if (!data) return <div className="empty-state">Task not found.</div>;
 
     const isLocked = data?.status === 'submitted' || data?.status === 'approved';
+    const isWorkerInactive = data?.worker?.status === 'inactive';
 
     return (
         <>
@@ -152,20 +153,29 @@ export default function TaskDetailPage() {
                 <div style={{flex: 0, minWidth: 200, maxWidth: 260}}>
                     <Card title="Actions">
                         <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
-                            <Button variant="secondary" onClick={() => navigate(`/student/tasks/${id}/submit`)}
-                                    disabled={isLocked}
-                                    title={isLocked ? 'Progress must be 100% to submit' : undefined}>
-                                Submit Work
-                            </Button>
-                            <Button variant="primary" onClick={() => setPopupOpen(true)}>
-                                Add Progress Logs
-                            </Button>
+                            {!isWorkerInactive && (
+                                <Button variant="secondary" onClick={() => navigate(`/student/tasks/${id}/submit`)}
+                                        disabled={isLocked}
+                                        title={isLocked ? 'Progress must be 100% to submit' : undefined}>
+                                    Submit Work
+                                </Button>
+                            )}
+                            {!isWorkerInactive && (
+                                <Button variant="primary" onClick={() => setPopupOpen(true)}>
+                                    Add Progress Logs
+                                </Button>
+                            )}
+                            {isWorkerInactive && (
+                                <div style={{padding: 8, background: '#fef2f2', borderRadius: 4, color: '#991b1b', fontSize: '0.9em'}}>
+                                    Worker terminated — view only mode.
+                                </div>
+                            )}
                         </div>
                     </Card>
                 </div>
             </div>
 
-            {popupOpen && (
+            {!isWorkerInactive && popupOpen && (
                 <ProgressLogPopup
                     assignmentId={id}
                     isOpen={popupOpen}

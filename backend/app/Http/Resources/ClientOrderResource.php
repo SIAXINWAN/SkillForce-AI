@@ -26,6 +26,7 @@ class ClientOrderResource extends JsonResource
                 AssignmentResource::collection($this->assignments)->resolve()
             ),
             'created_at' => $this->created_at?->toISOString(),
+            'updated_at' => $this->updated_at?->toISOString(),
         ];
     }
 }

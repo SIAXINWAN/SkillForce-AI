@@ -70,6 +70,12 @@ class ReviewController extends Controller
             ]);
         }
 
+        // Auto-complete order when all assignments are approved
+        $order = $assignment->clientOrder;
+        if ($order && $order->assignments->every(fn($a) => $a->status === 'approved')) {
+            $order->update(['status' => 'completed']);
+        }
+
         return $this->success([
             'assignment' => new AssignmentResource($assignment->load(['clientOrder', 'worker.student'])),
             'review' => $review,
