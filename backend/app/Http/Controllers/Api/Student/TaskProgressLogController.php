@@ -83,7 +83,7 @@ class TaskProgressLogController extends Controller
             ->where('order_assignment_id', $assignment->id)
             ->with('proofFiles')
             ->latest('created_at')
-            ->paginate(10);
+            ->paginate(15);
 
         return $this->paginated($logs, TaskProgressLogResource::class);
     }
@@ -111,7 +111,7 @@ class TaskProgressLogController extends Controller
             ->where('order_assignment_id', $assignment->id)
             ->with('proofFiles')
             ->latest('created_at')
-            ->paginate(10);
+            ->paginate(15);
 
         $items = $logs->getCollection()->map(function ($log) {
             $log->makeHidden(['private_note']);

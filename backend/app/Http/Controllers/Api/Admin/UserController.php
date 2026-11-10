@@ -28,7 +28,7 @@ class UserController extends Controller
             });
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), UserResource::class);
+        return $this->paginated($query->latest('id')->paginate(15), UserResource::class);
     }
 
     public function updateStatus(UpdateUserStatusRequest $request, string $id): JsonResponse

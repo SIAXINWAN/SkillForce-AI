@@ -26,7 +26,7 @@ class JobVacancyController extends Controller
             $query->where('status', $status);
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), JobVacancyResource::class);
+        return $this->paginated($query->latest('id')->paginate(15), JobVacancyResource::class);
     }
 
     public function store(JobVacancyRequest $request): JsonResponse

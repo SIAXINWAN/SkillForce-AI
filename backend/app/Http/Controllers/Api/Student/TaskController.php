@@ -37,7 +37,7 @@ class TaskController extends Controller
             });
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), TaskResource::class);
+        return $this->paginated($query->latest('id')->paginate(15), TaskResource::class);
     }
 
     public function show(Request $request, string $id): JsonResponse
