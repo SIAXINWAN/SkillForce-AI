@@ -6,9 +6,17 @@ import ApplicantListPage from '../pages/company/ApplicantListPage';
 import ApplicantDetailsPage from '../pages/company/ApplicantDetailsPage';
 import CandidateJobsPage from '../pages/company/CandidateJobsPage';
 import ProfilePage from '../pages/company/ProfilePage';
-import ReviewQueuePage from "../pages/company/ReviewQueuePage.jsx";
+import ReviewQueuePage from '../pages/company/ReviewQueuePage.jsx';
 import TrainerPage from '../pages/company/TrainerPage';
 import CompanyAiModelListPage from '../pages/company/AiModelListPage';
+import WorkerListPage from '../pages/company/WorkerListPage';
+import WorkerDetailPage from '../pages/company/WorkerDetailPage';
+import OrderDetailPage from '../pages/company/OrderDetailPage';
+import OrderListPage from '../pages/company/OrderListPage';
+import OrderFormPage from '../pages/company/OrderFormPage';
+import AssignmentDetailPage from '../pages/company/AssignmentDetailPage';
+import AssignmentCreatePage from '../pages/company/AssignmentCreatePage';
+import AssignmentUpdatePage from '../pages/company/AssignmentUpdatePage';
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
@@ -20,6 +28,15 @@ export default [
   <Route key="candidates" path="applications" element={<CandidateJobsPage />} />,
   <Route key="profile" path="profile" element={<ProfilePage />} />,
   <Route key="reviews" path="reviews" element={<ReviewQueuePage />} />,
+  <Route key="workers" path="workers" element={<WorkerListPage />} />,
+  <Route key="worker-detail" path="workers/:id" element={<WorkerDetailPage />} />,
+  <Route key="orders" path="orders" element={<OrderListPage />} />,
+  <Route key="orders-new" path="orders/new" element={<OrderFormPage />} />,
+  <Route key="orders-edit" path="orders/:id/edit" element={<OrderFormPage />} />,
+  <Route key="order-detail" path="orders/:id" element={<OrderDetailPage />} />,
+  <Route key="orders-assignments-create" path="orders/:id/assignments" element={<AssignmentCreatePage />} />,
+  <Route key="assignments-edit" path="assignments/:id/edit" element={<AssignmentUpdatePage />} />,
+  <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage />} />,
   <Route key="company-trainer" path="ai-models/train" element={<TrainerPage />} />,
   <Route key="company-ai-models" path="ai-models" element={<CompanyAiModelListPage />} />,
 ];

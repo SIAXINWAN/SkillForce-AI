@@ -14,8 +14,8 @@ class WorkerUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'availability' => ['required_without:status', 'in:available,busy,unavailable'],
-            'status' => ['required_without:availability', 'in:active,inactive'],
+            'availability' => ['sometimes', 'in:available,busy,unavailable'],
+            'status' => ['sometimes', 'in:active,inactive'],
         ];
     }
 }

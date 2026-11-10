@@ -22,7 +22,7 @@ file before backend is ready)
 }
 ```
 
-### List format (paginated, 10 per page, query `?page=2`)
+### List format (paginated, 15 per page, query `?page=2`)
 
 ```json
 {
@@ -33,8 +33,8 @@ file before backend is ready)
     "pagination": {
       "current_page": 1,
       "last_page": 3,
-      "per_page": 10,
-      "total": 25
+      "per_page": 15,
+      "total": 45
     }
   }
 }
@@ -453,6 +453,8 @@ Worker:
   "availability": "busy",
   "employment_type": "part_time",
   "start_date": "2026-09-15",
+  "contract_duration": 6,
+  "end_date": "2026-12-15",
   "student": {
     "id": 4,
     "name": "Demo Student 2",
@@ -460,6 +462,7 @@ Worker:
     "phone": "0129999999",
     "institution": "Demo TVET College",
     "programme": "Electrical Wiring",
+    "graduation_year": 2027,
     "skills": [
       "wiring",
       "safety"
@@ -472,7 +475,8 @@ Worker:
 ```
 
 `active_assignments_count` appears on list and detail. `assignments` (newest first, each with `order`) appears on the
-detail only.
+detail only. `contract_duration` and `end_date` are present when `employment_type` is `contract`. `graduation_year`
+is inside the `student` object.
 
 Client order:
 
@@ -489,7 +493,8 @@ Client order:
   "status": "in_progress",
   "assignments_count": 4,
   "assignments": [],
-  "created_at": "..."
+  "created_at": "...",
+  "updated_at": "..."
 }
 ```
 
@@ -535,6 +540,9 @@ Assignment:
 | GET    | /company/workers/{id} | -                                                                                  | Own worker with assignment history. 404 if not own            |
 | PATCH  | /company/workers/{id} | `{ "availability": "available\|busy\|unavailable", "status": "active\|inactive" }` | At least one field. Set manually, never changed automatically |
 
+`contract_duration` (months) and `end_date` (computed from `start_date` + `contract_duration`) are returned when
+`employment_type` is `contract`. `graduation_year` is inside the `student` object.
+
 ### Client orders
 
 | Method | URL                         | Body / Query                                                                                                                                                     | Notes                                                                                                                                     |
@@ -544,7 +552,7 @@ Assignment:
 | GET    | /company/orders/{id}        | -                                                                                                                                                                | With assignments                                                                                                                          |
 | PUT    | /company/orders/{id}        | same as POST                                                                                                                                                     | 422 if the order is cancelled. `status` in the body is ignored                                                                            |
 | POST   | /company/orders/{id}/cancel | -                                                                                                                                                                | 422 if already cancelled, completed, or any assignment is `submitted`. Cancellable assignments become `cancelled` in the same transaction |
-| DELETE | /company/orders/{id}        | -                                                                                                                                                                | 422 if any assignment was ever submitted (cancel instead)                                                                                 |
+| DELETE | /company/orders/{id}        | -                                                                                                                                                                | Only when order status is `cancelled`. 422 otherwise                                                                                  |
 
 ### Assignments
 

@@ -31,6 +31,13 @@ class AssignmentResource extends JsonResource
                 'status' => $this->worker->status,
                 'availability' => $this->worker->availability,
             ]),
+            'reviews' => $this->whenLoaded('reviews', fn() => $this->reviews->map(fn($r) => [
+                'id' => $r->id,
+                'decision' => $r->decision,
+                'feedback' => $r->feedback,
+                'rating' => $r->rating,
+                'reviewed_at' => $r->reviewed_at?->toISOString(),
+            ])),
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

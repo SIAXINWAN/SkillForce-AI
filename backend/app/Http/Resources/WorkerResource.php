@@ -23,16 +23,19 @@ class WorkerResource extends JsonResource
                 'institution' => $this->student->studentProfile?->institution,
                 'programme' => $this->student->studentProfile?->programme,
                 'skills' => $this->student->studentProfile?->skills ?? [],
+                'graduation_year' => $this->student->studentProfile?->graduation_year,
             ]),
             'active_assignments_count' => $this->when(
                 isset($this->active_assignments_count),
-                fn() => (int) $this->active_assignments_count
+                fn() => (int)$this->active_assignments_count
             ),
             'assignments' => $this->whenLoaded(
                 'assignments',
-                fn() =>
-                AssignmentResource::collection($this->assignments)->resolve()
+                fn() => AssignmentResource::collection($this->assignments)->resolve()
             ),
+            'end_date' => $this->employment_type === 'contract' && $this->start_date && $this->contract_duration
+                ? $this->start_date->copy()->addMonths($this->contract_duration)->format('Y-m-d')
+                : null,
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

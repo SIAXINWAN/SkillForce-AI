@@ -32,7 +32,7 @@ class WorkerController extends Controller
     public function show(Request $request, string $id): JsonResponse
     {
         $worker = $this->ownWorkers($request)->findOrFail($id);
-        $worker->load(['assignments' => fn($q) => $q->latest('id'), 'assignments.clientOrder']);
+        $worker->load(['assignments' => fn($q) => $q->latest('id'), 'assignments.clientOrder', 'assignments.reviews']);
 
         return $this->success((new WorkerResource($worker))->resolve());
     }

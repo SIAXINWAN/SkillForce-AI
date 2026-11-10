@@ -68,6 +68,7 @@ export default function TaskSubmitPage() {
     if (!data) return <div className="empty-state">Task not found.</div>;
 
     const alreadySubmitted = data.status === 'submitted' || data.status === 'approved';
+    const isWorkerInactive = data?.worker?.status === 'inactive';
 
     return (
         <>
@@ -89,7 +90,18 @@ export default function TaskSubmitPage() {
 
             <div style={{height: 16}}/>
 
-            {alreadySubmitted ? (
+            {isWorkerInactive ? (
+                <Card title="Worker Terminated">
+                    <div className="empty-state">
+                        This worker has been terminated. You cannot submit work.
+                    </div>
+                    <div style={{textAlign: 'right', marginTop: 12}}>
+                        <Button variant="primary" onClick={() => navigate(`/student/tasks/${id}`)}>
+                            View Task
+                        </Button>
+                    </div>
+                </Card>
+            ) : alreadySubmitted ? (
                 <Card title="Already Submitted">
                     <div className="empty-state">
                         This task has already been submitted. You cannot submit again.

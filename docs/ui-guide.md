@@ -46,7 +46,7 @@ Principle: **Practical, consistent, and clear information.** Refer to enterprise
 - Gray, bold table header, sticky at the top; row height: 36px; highlight rows on hover.
 - Always use a `Badge` for statuses instead of plain text.
 - Place the actions column at the far right, with no more than 3 buttons.
-- Every list page must include a search box, pagination (10 items per page), and an empty state.
+- Every list page must include a search box, pagination (15 items per page), and an empty state.
 
 ## 6. Forms
 
