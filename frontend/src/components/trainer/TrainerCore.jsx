@@ -4,13 +4,6 @@
  * Both the SuperAdmin trainer (/admin/ai-models/train) and the Company trainer
  * (/company/ai-models/train) render this component; the only difference is the
  * `saveEndpoint` prop and the page title.
- *
- * Key design decisions vs Teachable Machine:
- *  • No hard cap at 60 images — default target is 120 (adjustable via MAX_IMAGES_PER_CLASS).
- *  • Countdown seconds is shown inline next to the "Start after countdown" button, not in a
- *    separate settings block.
- *  • "Hold to capture" validates that the class has a name *before* starting — shows an error.
- *  • Camera preview is larger (640 × 480 natural, full-width responsive).
  */
 import { useEffect, useRef, useState } from 'react';
 import * as tf from '@tensorflow/tfjs';
@@ -21,8 +14,9 @@ import { predictFrame, preprocessFrame } from '../../utils/skillcam';
 // ── constants ────────────────────────────────────────────────────────────────
 const IMAGE_SIZE = 224;
 const MIN_IMAGES = 30;           // minimum per class before training is allowed
-const MAX_IMAGES_PER_CLASS = 120; // no longer limited to Teachable Machine's 60
+const MAX_IMAGES_PER_CLASS = 120;
 const MAX_CLASSES = 8;
+const TOTAL_EPOCHS = 50;
 const BASE_MODEL_URL = '/base-models/mobilenet_v1_0.25_224/model.json';
 
 const emptyClass = () => ({ name: '', images: [], embeddings: [] });
@@ -83,36 +77,63 @@ async function buildExportArtifacts(model, labels, metrics, trainerTag) {
 function ClassCard({
   index, item, total,
   captureState, busy, phase,
-  onNameChange, onCapture, onStartCapture, onStartTimedCapture, onStopCapture,
+  onNameChange, onStartCapture, onStartTimedCapture, onStopCapture,
   onRemoveLast, onClear, onRemoveClass,
   countdownDelay, onCountdownDelayChange,
+  classError,
+  isLocked,
 }) {
   const isCapturingThis = captureState.active && captureState.classIndex === index;
   const hasName = item.name.trim().length > 0;
   const isFull = item.images.length >= MAX_IMAGES_PER_CLASS;
-  const captureDisabled = busy || captureState.active || phase !== 'capture' || isFull;
+  const cameraActive = phase === 'capture' || phase === 'tested';
+  const captureDisabled = isLocked || busy || captureState.active || !cameraActive || isFull;
 
   const progress = Math.round((item.images.length / MAX_IMAGES_PER_CLASS) * 100);
 
+  const getCaptureTitle = () => {
+    if (isLocked) return 'Click "Edit classes & samples" on the right to make changes';
+    if (!cameraActive) return 'Please start camera first';
+    if (!hasName) return 'Enter a class name first';
+    if (isFull) return 'Maximum images reached';
+    return '';
+  };
+
   return (
-    <div className="trainer-class">
+    <div className="trainer-class" style={{
+      background: isLocked ? '#f8fafc' : '#ffffff',
+      opacity: isLocked ? 0.85 : 1,
+      border: classError ? '1px solid var(--color-danger)' : '1px solid var(--color-border)',
+      borderRadius: 'var(--radius)',
+      padding: 'var(--space-3)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-2)'
+    }}>
       <Input
         label={`Class ${index + 1}`}
         value={item.name}
-        placeholder="e.g. Gloves On"
+        placeholder="e.g. Correct Posture"
+        error={classError}
+        disabled={isLocked}
         onChange={(e) => onNameChange(index, e.target.value)}
       />
 
       {/* image count + progress bar */}
       <div className="trainer-capture-progress">
-        <span className="text-muted">
-          {item.images.length} / {MAX_IMAGES_PER_CLASS} images
-          {isCapturingThis
-            ? captureState.countdown > 0
-              ? ` — starts in ${captureState.countdown}s`
-              : ' — capturing…'
-            : ''}
-        </span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+          <span className="text-muted">
+            {item.images.length} / {MAX_IMAGES_PER_CLASS} images
+            {isCapturingThis && (
+              captureState.countdown > 0
+                ? ` (in ${captureState.countdown}s)`
+                : ' (capturing…)'
+            )}
+          </span>
+          <span style={{ fontWeight: 600, color: item.images.length >= MIN_IMAGES ? 'var(--color-success)' : 'var(--color-warning)' }}>
+            {item.images.length < MIN_IMAGES ? `Min ${MIN_IMAGES} needed` : 'Ready ✓'}
+          </span>
+        </div>
         <div className="trainer-progress-bar">
           <div
             className={`trainer-progress-fill${isFull ? ' full' : ''}`}
@@ -122,79 +143,76 @@ function ClassCard({
       </div>
 
       <div className="trainer-actions">
-        {/* Hold to capture */}
+        {/* Button 1: Hold / Click to capture (always in position 1) */}
+        <Button
+          onPointerDown={(e) => { e.preventDefault(); onStartCapture(index); }}
+          onPointerUp={onStopCapture}
+          onPointerLeave={onStopCapture}
+          onPointerCancel={onStopCapture}
+          disabled={captureDisabled}
+          title={getCaptureTitle() || 'Click to capture 1 frame, or hold to capture continuously'}
+        >
+          Hold / Click to capture
+        </Button>
+
+        {/* Button 2: Capture after timer OR Stop button when capturing this class */}
         {isCapturingThis ? (
-          <Button onPointerUp={onStopCapture} onPointerLeave={onStopCapture} onPointerCancel={onStopCapture} disabled={busy}>
-            Release to stop
+          <Button
+            variant="danger"
+            onClick={onStopCapture}
+            disabled={busy}
+            title="Click to stop automatic capture"
+          >
+            ⏹ Click to stop
           </Button>
         ) : (
-          <Button
-            onPointerDown={(e) => { e.preventDefault(); onStartCapture(index); }}
-            onPointerUp={onStopCapture}
-            onPointerLeave={onStopCapture}
-            onPointerCancel={onStopCapture}
-            disabled={captureDisabled}
-            title={!hasName ? 'Enter a class name first' : isFull ? 'Maximum images reached' : 'Hold to continuously capture frames'}
-          >
-            Hold to capture
-          </Button>
+          <div className="trainer-timed-capture">
+            <Button
+              onClick={() => onStartTimedCapture(index)}
+              disabled={captureDisabled}
+              title={getCaptureTitle() || 'Start automatic capture after countdown'}
+            >
+              Capture after
+            </Button>
+            <input
+              type="number"
+              min="1"
+              max="10"
+              value={countdownDelay}
+              onChange={(e) => onCountdownDelayChange(Math.min(10, Math.max(1, Number(e.target.value) || 1)))}
+              className="trainer-countdown-input"
+              title="Countdown seconds"
+              aria-label="Countdown seconds"
+            />
+            <span className="text-muted" style={{ fontSize: '12px' }}>s</span>
+          </div>
         )}
 
-        {/* Timed capture — countdown inline */}
-        <div className="trainer-timed-capture">
-          <Button
-            onClick={() => onStartTimedCapture(index)}
-            disabled={captureDisabled}
-            title={!hasName ? 'Enter a class name first' : 'Start capture after a countdown'}
-          >
-            Capture after
-          </Button>
-          <input
-            type="number"
-            min="1"
-            max="10"
-            value={countdownDelay}
-            onChange={(e) => onCountdownDelayChange(Math.min(10, Math.max(1, Number(e.target.value) || 1)))}
-            className="trainer-countdown-input"
-            title="Countdown seconds"
-            aria-label="Countdown seconds"
-          />
-          <span className="text-muted">s</span>
-        </div>
-
-        {/* Capture one */}
-        <Button
-          onClick={() => onCapture(index)}
-          disabled={captureDisabled}
-        >
-          Capture one
-        </Button>
-
         {/* Remove / clear */}
-        <Button onClick={() => onRemoveLast(index)} disabled={busy || captureState.active || item.images.length === 0}>
-          Remove last
+        <Button onClick={() => onRemoveLast(index)} disabled={isLocked || busy || captureState.active || item.images.length === 0} title="Undo last captured frame">
+          Undo 1
         </Button>
-        <Button onClick={() => onClear(index)} disabled={busy || item.images.length === 0}>
-          Clear all
+        <Button onClick={() => onClear(index)} disabled={isLocked || busy || item.images.length === 0}>
+          Clear
         </Button>
         {total > 2 && (
-          <Button onClick={() => onRemoveClass(index)} disabled={busy || captureState.active}>
-            Remove class
+          <Button onClick={() => onRemoveClass(index)} disabled={isLocked || busy || captureState.active}>
+            Delete
           </Button>
         )}
       </div>
+
+      {/* Inline error specifically directly under buttons */}
+      {classError && (
+        <div className="trainer-class-error">
+          ⚠ {classError}
+        </div>
+      )}
     </div>
   );
 }
 
 // ── TrainerCore ───────────────────────────────────────────────────────────────
-/**
- * @param {object} props
- * @param {string} props.saveEndpoint    API endpoint for saving the model (e.g. '/admin/ai-models' or '/company/ai-models')
- * @param {string} props.title           Page title
- * @param {string} props.trainerTag      Embedded in metadata.json (e.g. 'skillforce-admin' | 'skillforce-company')
- * @param {string} props.successMessage  Shown after a successful save
- */
 export default function TrainerCore({ saveEndpoint, title, trainerTag, successMessage }) {
   const videoRef        = useRef(null);
   const streamRef       = useRef(null);
@@ -209,41 +227,56 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const captureBusyRef  = useRef(false);
   const liveActiveRef   = useRef(false);
   const classesRef      = useRef([]);
+  const unmountedRef    = useRef(false);
 
   const [classes,       setClasses]       = useState([emptyClass(), emptyClass()]);
   const [phase,         setPhase]         = useState('loading'); // loading|ready|capture|tested|error
+  const [isTrained,     setIsTrained]     = useState(false);
   const [busy,          setBusy]          = useState(false);
   const [error,         setError]         = useState('');
-  const [status,        setStatus]        = useState('Loading the base model…');
+  const [classErrors,   setClassErrors]   = useState({}); // index -> error message
+  const [status,        setStatus]        = useState('Loading base model…');
   const [captureState,  setCaptureState]  = useState({ active: false, classIndex: null, countdown: 0 });
   const [countdownDelay, setCountdownDelay] = useState(3);
   const [targetLabel,   setTargetLabel]   = useState('');
   const [draftVersion,  setDraftVersion]  = useState(0);
   const [saved,         setSaved]         = useState(false);
   const [liveTest,      setLiveTest]      = useState({ active: false, label: '', confidence: 0, frames: 0 });
+  
+  // Training & Saving progress state
+  const [trainingProgress, setTrainingProgress] = useState({ active: false, epoch: 0, total: TOTAL_EPOCHS, acc: 0, valAcc: 0, text: '' });
+  const [savingProgress, setSavingProgress] = useState({ active: false, progress: 0, text: '' });
   const [metrics,       setMetrics]       = useState({
     validationAccuracy: 0, trainingSeconds: 0, tensorsBefore: 0, tensorsAfter: 0, history: [],
   });
 
-  // keep classesRef in sync for use inside timer callbacks
   useEffect(() => { classesRef.current = classes; }, [classes]);
+
+  const ensureBaseModel = async () => {
+    if (baseRef.current && !baseRef.current.isDisposed) return baseRef.current;
+    await tf.ready();
+    const base = await tf.loadLayersModel(BASE_MODEL_URL);
+    const embedding = tf.layers.flatten().apply(base.getLayer('conv_pw_13_relu').output);
+    const model = tf.model({ inputs: base.inputs, outputs: embedding });
+    model.trainable = false;
+    baseRef.current = model;
+    backboneRef.current = base;
+    return model;
+  };
 
   // ── load backbone ────────────────────────────────────────────────────────
   useEffect(() => {
+    unmountedRef.current = false;
     let cancelled = false;
+
     (async () => {
       try {
-        await tf.ready();
-        const base = await tf.loadLayersModel(BASE_MODEL_URL);
-        if (cancelled) { base.dispose(); return; }
-
-        const embedding = tf.layers.flatten().apply(base.getLayer('conv_pw_13_relu').output);
-        baseRef.current = tf.model({ inputs: base.inputs, outputs: embedding });
-        base.trainable  = false;
-        backboneRef.current = base;
+        await ensureBaseModel();
+        if (cancelled || unmountedRef.current) return;
         setPhase('ready');
-        setStatus(`Ready — ${tf.getBackend()} backend. Add at least two classes to begin.`);
+        setStatus(`Base model ready (${tf.getBackend()} backend). Click "Start camera" above.`);
       } catch (err) {
+        if (cancelled || unmountedRef.current) return;
         setError(`Base model could not be loaded: ${err.message}`);
         setPhase('error');
       }
@@ -251,22 +284,109 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
     return () => {
       cancelled = true;
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      classesRef.current.forEach((c) => c.embeddings.forEach((e) => e.dispose()));
-      trainedModelRef.current?.dispose();
-      baseRef.current?.dispose();
-      backboneRef.current?.dispose();
+      unmountedRef.current = true;
+
+      // 1. Release camera hardware & video stream
+      if (videoRef.current) {
+        try {
+          videoRef.current.pause();
+          videoRef.current.srcObject = null;
+        } catch {}
+      }
+      if (streamRef.current) {
+        try {
+          streamRef.current.getTracks().forEach((t) => t.stop());
+        } catch {}
+        streamRef.current = null;
+      }
+
+      // 2. Clear all active timers
       liveActiveRef.current = false;
-      window.clearTimeout(liveTimerRef.current);
-      window.clearInterval(captureTimerRef.current);
-      window.clearTimeout(cdownRef.current);
-      liveModelRef.current?.dispose();
+      captureBusyRef.current = false;
+      if (liveTimerRef.current) {
+        window.clearTimeout(liveTimerRef.current);
+        liveTimerRef.current = null;
+      }
+      if (captureTimerRef.current) {
+        window.clearInterval(captureTimerRef.current);
+        captureTimerRef.current = null;
+      }
+      if (cdownRef.current) {
+        window.clearTimeout(cdownRef.current);
+        cdownRef.current = null;
+      }
+
+      // 3. Dispose models safely without throwing
+      try {
+        if (liveModelRef.current && !liveModelRef.current.isDisposed) {
+          liveModelRef.current.dispose();
+        }
+      } catch {}
+      liveModelRef.current = null;
+
+      try {
+        if (trainedModelRef.current && !trainedModelRef.current.isDisposed) {
+          trainedModelRef.current.dispose();
+        }
+      } catch {}
+      trainedModelRef.current = null;
+
+      try {
+        if (baseRef.current && !baseRef.current.isDisposed) {
+          baseRef.current.dispose();
+        }
+      } catch {}
+      baseRef.current = null;
+
+      try {
+        if (backboneRef.current && !backboneRef.current.isDisposed) {
+          backboneRef.current.dispose();
+        }
+      } catch {}
+      backboneRef.current = null;
+
+      // 4. Dispose embeddings
+      try {
+        classesRef.current?.forEach((c) => {
+          c.embeddings?.forEach((e) => {
+            try {
+              if (e && !e.isDisposed) e.dispose();
+            } catch {}
+          });
+        });
+      } catch {}
     };
   }, []);
+
+  // Unlock model to edit classes (requires re-training)
+  const unlockAndEdit = () => {
+    if (liveActiveRef.current) stopLiveTest();
+    try {
+      if (liveModelRef.current && !liveModelRef.current.isDisposed) {
+        liveModelRef.current.dispose();
+      }
+    } catch {}
+    liveModelRef.current = null;
+    // Note: Do NOT dispose trainedModelRef.current as fullModel shares layers with baseRef.current
+    trainedModelRef.current = null;
+    exportedRef.current = null;
+
+    setIsTrained(false);
+    setPhase('capture');
+    setSaved(false);
+    setLiveTest({ active: false, label: '', confidence: 0, frames: 0 });
+    setStatus('Classes and samples unlocked for editing. Remember to Train & export when finished.');
+  };
 
   // ── class management ─────────────────────────────────────────────────────
   const updateClassName = (index, name) => {
     setSaved(false);
+    setError('');
+    setClassErrors((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
     if (targetLabel && classes[index]?.name === targetLabel && name.trim() !== targetLabel) {
       setTargetLabel('');
     }
@@ -285,23 +405,46 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     classes[index].embeddings.forEach((e) => e.dispose());
     if (targetLabel === classes[index].name.trim()) setTargetLabel('');
     setClasses((cur) => cur.filter((_, i) => i !== index));
+    setClassErrors((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
     setSaved(false);
   };
 
-  // ── camera ───────────────────────────────────────────────────────────────
+  // ── camera: start & stop ──────────────────────────────────────────────────
   const startCamera = async () => {
     setError('');
     try {
       streamRef.current = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { width: { ideal: 640 }, height: { ideal: 480 } },
       });
       videoRef.current.srcObject = streamRef.current;
       await videoRef.current.play();
       setPhase('capture');
-      setStatus('Camera ready. Capture at least 30 images per class (120 recommended).');
+      setStatus('Camera active. Capture training samples below.');
     } catch (err) {
       setError(`Camera could not start: ${err.message}`);
     }
+  };
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    if (captureState.active) {
+      stopCapture();
+    }
+    if (liveActiveRef.current) {
+      stopLiveTest();
+    }
+    setPhase('ready');
+    setStatus('Camera stopped.');
   };
 
   // ── capture ──────────────────────────────────────────────────────────────
@@ -309,19 +452,37 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     if (captureBusyRef.current) return false;
     const item = classesRef.current[index];
 
-    // ── FIX: validate name even for hold/timed capture ──
+    if (phase !== 'capture' && phase !== 'tested') {
+      const msg = 'Please click "Start camera" first before capturing images.';
+      if (!silent) {
+        setError(msg);
+        setClassErrors((prev) => ({ ...prev, [index]: msg }));
+      }
+      return false;
+    }
+
     if (!item.name.trim()) {
-      if (!silent) setError(`Class ${index + 1} needs a name before you can capture images.`);
+      const msg = `Class ${index + 1} needs a name before you can capture images.`;
+      if (!silent) {
+        setError(msg);
+        setClassErrors((prev) => ({ ...prev, [index]: msg }));
+      }
       return false;
     }
     if (item.images.length >= MAX_IMAGES_PER_CLASS) {
-      if (!silent) setStatus(`${item.name} already has the maximum of ${MAX_IMAGES_PER_CLASS} images.`);
+      if (!silent) setStatus(`${item.name} already reached the maximum of ${MAX_IMAGES_PER_CLASS} images.`);
       return false;
     }
 
     captureBusyRef.current = true;
     if (!silent) setBusy(true);
     setError('');
+    setClassErrors((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
+
     try {
       const embedding = tf.tidy(() => {
         const input = preprocessFrame(videoRef.current, IMAGE_SIZE);
@@ -353,7 +514,9 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   };
 
   const beginCaptureLoop = async (index) => {
-    await capture(index, true);
+    // 1st frame captured immediately on press
+    await capture(index, false);
+    // Follow-up frames continuously if held down
     captureTimerRef.current = window.setInterval(async () => {
       const cur = classesRef.current[index];
       if (!cur || cur.images.length >= MAX_IMAGES_PER_CLASS) { stopCapture(); return; }
@@ -363,12 +526,25 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
   const startCapture = async (index) => {
     if (captureState.active || busy) return;
-    // validate name before starting
+    if (phase !== 'capture' && phase !== 'tested') {
+      const msg = 'Please click "Start camera" first before capturing images.';
+      setError(msg);
+      setClassErrors((prev) => ({ ...prev, [index]: msg }));
+      return;
+    }
     if (!classesRef.current[index].name.trim()) {
-      setError(`Class ${index + 1} needs a name before you can capture images.`);
+      const msg = `Class ${index + 1} needs a name before you can capture images.`;
+      setError(msg);
+      setClassErrors((prev) => ({ ...prev, [index]: msg }));
       return;
     }
     setError('');
+    setClassErrors((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
+
     setCaptureState({ active: true, classIndex: index, countdown: 0 });
     setStatus(`${classesRef.current[index].name}: capturing…`);
     await beginCaptureLoop(index);
@@ -376,12 +552,25 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
   const startTimedCapture = (index) => {
     if (captureState.active || busy) return;
-    // validate name before starting
+    if (phase !== 'capture' && phase !== 'tested') {
+      const msg = 'Please click "Start camera" first before capturing images.';
+      setError(msg);
+      setClassErrors((prev) => ({ ...prev, [index]: msg }));
+      return;
+    }
     if (!classesRef.current[index].name.trim()) {
-      setError(`Class ${index + 1} needs a name before you can capture images.`);
+      const msg = `Class ${index + 1} needs a name before you can capture images.`;
+      setError(msg);
+      setClassErrors((prev) => ({ ...prev, [index]: msg }));
       return;
     }
     setError('');
+    setClassErrors((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
+
     let remaining = countdownDelay;
     setCaptureState({ active: true, classIndex: index, countdown: remaining });
     setStatus(`${classesRef.current[index].name}: starting in ${remaining}s…`);
@@ -432,21 +621,31 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       return;
     }
     if (!targetLabel || !labels.includes(targetLabel)) {
-      setError('Choose a target label before training.');
+      setError('Please select a Target Label in Step 2 before training.');
       return;
     }
-    if (activeClasses.some((c) => c.embeddings.length < MIN_IMAGES)) {
-      setError(`Each class needs at least ${MIN_IMAGES} images. Capture more and try again.`);
+    
+    const insufficient = activeClasses.filter((c) => c.embeddings.length < MIN_IMAGES);
+    if (insufficient.length > 0) {
+      const details = insufficient.map((c) => `"${c.name}" has ${c.embeddings.length}/${MIN_IMAGES}`).join(', ');
+      setError(`Each class must have at least ${MIN_IMAGES} images to train. (${details})`);
       return;
     }
 
     setBusy(true);
     setError('');
+    setStatus('Preparing neural network and dataset tensors…');
+    setTrainingProgress({ active: true, epoch: 0, total: TOTAL_EPOCHS, acc: 0, valAcc: 0 });
+    
+    // Give browser a frame to render the loading state before heavy tensor ops
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
     const tensorsBefore = tf.memory().numTensors;
     const started = performance.now();
     let xs, ys;
 
     try {
+      const base = await ensureBaseModel();
       const allEmbeddings = activeClasses.flatMap((c) => c.embeddings);
       const allLabels     = activeClasses.flatMap((c, i) => c.embeddings.map(() => i));
       const order = allLabels.map((_, i) => i);
@@ -468,28 +667,36 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
       const history = [];
       await head.fit(xs, ys, {
-        epochs: 50,
+        epochs: TOTAL_EPOCHS,
         batchSize: 32,
         validationSplit: 0.2,
         shuffle: true,
         callbacks: {
           onEpochEnd: (epoch, logs) => {
+            const acc = logs.acc || logs.accuracy || 0;
+            const valAcc = logs.val_acc || logs.val_accuracy || 0;
             const p = {
               epoch: epoch + 1,
-              accuracy:           logs.acc || logs.accuracy || 0,
-              validationAccuracy: logs.val_acc || logs.val_accuracy || 0,
+              accuracy:           acc,
+              validationAccuracy: valAcc,
               loss:               logs.loss || 0,
               validationLoss:     logs.val_loss || 0,
             };
             history.push(p);
-            setStatus(`Epoch ${epoch + 1}/50 — acc ${p.accuracy.toFixed(2)}, val_acc ${p.validationAccuracy.toFixed(2)}`);
+            setTrainingProgress({
+              active: true,
+              epoch: epoch + 1,
+              total: TOTAL_EPOCHS,
+              acc: acc * 100,
+              valAcc: valAcc * 100,
+            });
+            setStatus(`Training: Epoch ${epoch + 1}/${TOTAL_EPOCHS} — accuracy ${(acc * 100).toFixed(0)}%`);
           },
         },
       });
 
-      trainedModelRef.current?.dispose();
       const accuracy = head.history?.history?.val_acc?.at(-1) || head.history?.history?.val_accuracy?.at(-1) || 0;
-      const fullModel = tf.model({ inputs: baseRef.current.inputs, outputs: head.apply(baseRef.current.outputs) });
+      const fullModel = tf.model({ inputs: base.inputs, outputs: head.apply(base.outputs) });
       trainedModelRef.current = fullModel;
       exportedRef.current = await buildExportArtifacts(fullModel, labels, { validationAccuracy: accuracy }, trainerTag);
 
@@ -502,62 +709,87 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       });
       setDraftVersion((v) => v + 1);
       setPhase('tested');
-      setStatus('Training complete. Run a live test, then save when satisfied.');
+      setIsTrained(true);
+      setStatus('Training complete! Test the model live, then save it.');
     } catch (err) {
       setError(`Training failed: ${err.message}`);
     } finally {
       xs?.dispose();
       ys?.dispose();
       setBusy(false);
+      setTrainingProgress((prev) => ({ ...prev, active: false }));
     }
   };
 
   // ── live test ─────────────────────────────────────────────────────────────
   const stopLiveTest = () => {
     liveActiveRef.current = false;
-    window.clearTimeout(liveTimerRef.current);
-    liveTimerRef.current = null;
-    liveModelRef.current?.dispose();
+    if (liveTimerRef.current) {
+      window.clearTimeout(liveTimerRef.current);
+      liveTimerRef.current = null;
+    }
+    try {
+      if (liveModelRef.current && !liveModelRef.current.isDisposed) {
+        liveModelRef.current.dispose();
+      }
+    } catch {}
     liveModelRef.current = null;
     setLiveTest((cur) => ({ ...cur, active: false }));
     setStatus('Live test stopped.');
   };
 
   const runLiveTestLoop = async (model, frameCount = 0) => {
-    if (!liveActiveRef.current || !videoRef.current) return;
+    if (!liveActiveRef.current || !videoRef.current || unmountedRef.current) return;
     try {
       const probs = await predictFrame({ model, imageSize: IMAGE_SIZE }, videoRef.current);
+      if (!liveActiveRef.current || unmountedRef.current) return;
       const best  = Array.from(probs).reduce(
         (w, v, i) => (v > w.value ? { value: v, index: i } : w),
         { value: -1, index: 0 }
       );
       const nextFrame = frameCount + 1;
-      setLiveTest({ active: true, label: classes[best.index]?.name ?? '?', confidence: best.value, frames: nextFrame });
-      setStatus(`Live: ${classes[best.index]?.name} (${(best.value * 100).toFixed(1)}%)`);
-      liveTimerRef.current = window.setTimeout(() => runLiveTestLoop(model, nextFrame), 200);
+      const detectedLabel = classesRef.current[best.index]?.name ?? '?';
+      setLiveTest({ active: true, label: detectedLabel, confidence: best.value, frames: nextFrame });
+      setStatus(`Live: ${detectedLabel} (${(best.value * 100).toFixed(1)}%)`);
+      if (liveActiveRef.current && !unmountedRef.current) {
+        liveTimerRef.current = window.setTimeout(() => runLiveTestLoop(model, nextFrame), 200);
+      }
     } catch (err) {
-      if (liveActiveRef.current) { setError(`Live test failed: ${err.message}`); stopLiveTest(); }
+      if (liveActiveRef.current && !unmountedRef.current) {
+        setError(`Live test failed: ${err.message}`);
+        stopLiveTest();
+      }
     }
   };
 
   const testExport = async () => {
-    if (!exportedRef.current || liveActiveRef.current) return;
+    if (!exportedRef.current || liveActiveRef.current || unmountedRef.current) return;
+    if (phase !== 'capture' && phase !== 'tested') {
+      setError('Please start the camera before testing.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
       liveModelRef.current = await tf.loadLayersModel(
         tf.io.browserFiles([exportedRef.current.model, exportedRef.current.weights])
       );
+      if (unmountedRef.current) return;
       liveActiveRef.current = true;
       setLiveTest({ active: true, label: '', confidence: 0, frames: 0 });
       setStatus('Live test running…');
       await runLiveTestLoop(liveModelRef.current);
     } catch (err) {
-      liveModelRef.current?.dispose();
+      if (unmountedRef.current) return;
+      try {
+        if (liveModelRef.current && !liveModelRef.current.isDisposed) {
+          liveModelRef.current.dispose();
+        }
+      } catch {}
       liveModelRef.current = null;
       setError(`Live test failed: ${err.message}`);
     } finally {
-      setBusy(false);
+      if (!unmountedRef.current) setBusy(false);
     }
   };
 
@@ -581,56 +813,90 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
     setBusy(true);
     setSaved(false);
+    setSavingProgress({ active: true, progress: 15, text: 'Packaging model weights & metadata…' });
+
     try {
-      await client.post(saveEndpoint, body);
+      await client.post(saveEndpoint, body, {
+        onUploadProgress: (progressEvent) => {
+          if (progressEvent.total) {
+            const pct = Math.round((progressEvent.loaded / progressEvent.total) * 85) + 10;
+            setSavingProgress({ active: true, progress: Math.min(95, pct), text: `Uploading to server (${pct}%)…` });
+          } else {
+            setSavingProgress({ active: true, progress: 60, text: 'Uploading model files…' });
+          }
+        },
+      });
+
+      setSavingProgress({ active: true, progress: 100, text: 'Model saved successfully!' });
       setSaved(true);
       setStatus(successMessage);
     } catch (err) {
       setError(err.response?.data?.message || err.message);
     } finally {
       setBusy(false);
+      setTimeout(() => {
+        setSavingProgress({ active: false, progress: 0, text: '' });
+      }, 1500);
     }
   };
 
   // ── derived state ─────────────────────────────────────────────────────────
-  const activeLabels = classes.filter((c) => c.name.trim()).map((c) => c.name.trim());
-  const canTrain     = phase === 'capture' || phase === 'tested';
+  const activeClasses = classes.filter((c) => c.name.trim());
+  const activeLabels = activeClasses.map((c) => c.name.trim());
+  const isCameraOn = phase === 'capture' || phase === 'tested';
+  const canTrain = isCameraOn && !isTrained;
+  
+  const hasMinImages = activeClasses.length >= 2 && activeClasses.every((c) => c.embeddings.length >= MIN_IMAGES);
+  const trainDisabled = busy || !canTrain || !targetLabel || !hasMinImages;
 
-  const saveDisabled  = busy || saved || liveTest.active || !targetLabel || liveTest.frames === 0;
-  const saveTitle = liveTest.active        ? 'Stop live test before saving'
-    : !targetLabel                         ? 'Choose a target label first'
-    : liveTest.frames === 0                ? 'Run a live test before saving'
-    : saved                                ? 'Already saved'
-    : '';
+  const getTrainBlockReason = () => {
+    if (!isCameraOn) return 'Start camera and capture images first';
+    if (activeClasses.length < 2) return 'At least 2 classes with unique names are required';
+    if (!hasMinImages) {
+      const needy = activeClasses.filter((c) => c.embeddings.length < MIN_IMAGES);
+      if (needy.length > 0) {
+        return `Need at least ${MIN_IMAGES} images per class (${needy.map((c) => `${c.name}: ${c.embeddings.length}/${MIN_IMAGES}`).join(', ')})`;
+      }
+      return `Each class must have at least ${MIN_IMAGES} images`;
+    }
+    if (!targetLabel) return 'Please choose a Target Label in Step 2 before training';
+    return '';
+  };
 
-  const saveBtnLabel = liveTest.active      ? 'Stop live test first'
-    : !targetLabel                          ? 'Choose target label to save'
-    : liveTest.frames === 0                 ? 'Run live test first'
-    : saved                                 ? 'Saved ✓'
+  const saveDisabled = busy || saved || liveTest.active || !targetLabel || liveTest.frames === 0;
+  const getSaveBlockReason = () => {
+    if (liveTest.active) return 'Stop live test before saving';
+    if (!targetLabel) return 'Choose a target label first';
+    if (liveTest.frames === 0) return 'Click "Start live test" to test the model before saving';
+    if (saved) return 'Model already saved';
+    return '';
+  };
+
+  const saveBtnLabel = liveTest.active ? 'Stop live test first'
+    : !targetLabel ? 'Choose target label to save'
+    : liveTest.frames === 0 ? 'Run live test first'
+    : saved ? 'Saved ✓'
     : 'Save model';
 
   // ── render ────────────────────────────────────────────────────────────────
   return (
-    <>
+    <div className="trainer-container">
       <PageHeader title={title} />
 
-      <Alert>{error}</Alert>
-      <Alert type="success">
-        {saved ? successMessage : ''}
-      </Alert>
-      <Alert type="info">
-        Training images stay in this browser and are never uploaded. Only the trained model weights are saved.
-        Obtain consent before capturing other people on camera.
-      </Alert>
+      {error && <Alert>{error}</Alert>}
+      {saved && <Alert type="success">{successMessage}</Alert>}
 
       <Card>
-        {/* ── status bar ── */}
-        <p className="trainer-status">{status}</p>
-
-        {/* ── camera ── */}
-        {phase !== 'error' && (
+        {/* ── ROW 1: Centered Camera Stage with Inline Start/Stop ── */}
+        <div className="trainer-stage">
           <div className="trainer-camera-wrap">
             <video ref={videoRef} muted playsInline className="trainer-camera-video" />
+            {!isCameraOn && (
+              <div className="trainer-camera-placeholder">
+                <div style={{ fontSize: '18px', fontWeight: 600 }}>Camera Inactive</div>
+                <div style={{ fontSize: '13px' }}>Click "Start camera" below to enable camera feed</div>
+              </div>
+            )}
             {captureState.active && captureState.countdown > 0 && (
               <div className="trainer-camera-overlay">
                 {captureState.countdown}
@@ -640,113 +906,204 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
               <div className="trainer-camera-overlay small">Loading base model…</div>
             )}
           </div>
-        )}
 
-        {/* ── target label (before class grid so it's visible early) ── */}
-        <div className="trainer-target-row">
-          <Select
-            label="Target label"
-            value={targetLabel}
-            required
-            onChange={(e) => { setSaved(false); setTargetLabel(e.target.value); }}
-            options={[
-              { value: '', label: 'Which class is the "correct" skill to detect?' },
-              ...activeLabels.map((l) => ({ value: l, label: l })),
-            ]}
-          />
-          <p className="text-muted" style={{ marginTop: 4 }}>
-            The SkillCam assessment measures the confidence of <strong>this label</strong> in every webcam frame.
-            All other classes help the model distinguish "correct" from "incorrect" posture or action.
-          </p>
-        </div>
-
-        {/* ── class grid ── */}
-        <div className="trainer-class-grid">
-          {classes.map((item, index) => (
-            <ClassCard
-              key={index}
-              index={index}
-              item={item}
-              total={classes.length}
-              captureState={captureState}
-              busy={busy}
-              phase={phase}
-              onNameChange={updateClassName}
-              onCapture={capture}
-              onStartCapture={startCapture}
-              onStartTimedCapture={startTimedCapture}
-              onStopCapture={stopCapture}
-              onRemoveLast={removeLastImage}
-              onClear={clearClassImages}
-              onRemoveClass={removeClass}
-              countdownDelay={countdownDelay}
-              onCountdownDelayChange={setCountdownDelay}
-            />
-          ))}
-        </div>
-
-        {/* ── add class ── */}
-        {classes.length < MAX_CLASSES && (
-          <Button onClick={addClass} disabled={busy || captureState.active}>
-            + Add class
-          </Button>
-        )}
-
-        {/* ── action bar ── */}
-        <div className="trainer-action-bar">
-          {phase === 'ready' && (
-            <Button variant="primary" onClick={startCamera} disabled={busy}>
-              Start camera
-            </Button>
-          )}
-
-          {canTrain && (
-            <Button
-              onClick={train}
-              disabled={busy || !targetLabel}
-              title={!targetLabel ? 'Choose a target label first' : ''}
-            >
-              {busy ? 'Training…' : 'Train & export'}
-            </Button>
-          )}
-
-          {phase === 'tested' && !liveTest.active && (
-            <Button onClick={testExport} disabled={busy}>Start live test</Button>
-          )}
-          {liveTest.active && (
-            <Button onClick={stopLiveTest} disabled={busy}>Stop live test</Button>
-          )}
-
-          {phase === 'tested' && (
-            <Button variant="primary" onClick={save} disabled={saveDisabled} title={saveTitle}>
-              {saveBtnLabel}
-            </Button>
-          )}
-        </div>
-
-        {/* ── live test result ── */}
-        {liveTest.frames > 0 && (
-          <p className="trainer-live-result">
-            Prediction: <strong>{liveTest.label}</strong> ({(liveTest.confidence * 100).toFixed(1)}%) —
-            {' '}{liveTest.frames} frames tested
-          </p>
-        )}
-
-        {/* ── training metrics ── */}
-        {metrics.trainingSeconds > 0 && (
-          <div className="trainer-metrics">
-            <p className="text-muted">
-              Training: {metrics.trainingSeconds.toFixed(1)}s · backend: {tf.getBackend()} ·
-              val accuracy: <strong>{(metrics.validationAccuracy * 100).toFixed(1)}%</strong> ·
-              tensors: {metrics.tensorsBefore} → {metrics.tensorsAfter}
-            </p>
-            <details>
-              <summary>Epoch-by-epoch metrics ({metrics.history.length} epochs)</summary>
-              <TableLikeMetrics history={metrics.history} />
-            </details>
+          <div className="trainer-camera-toolbar">
+            <span className="trainer-status-text">{status}</span>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {!isCameraOn ? (
+                <Button variant="primary" size="sm" onClick={startCamera} disabled={busy || phase === 'loading'}>
+                  ▶ Start camera
+                </Button>
+              ) : (
+                <Button variant="danger" size="sm" onClick={stopCamera} disabled={busy}>
+                  ⏹ Stop camera
+                </Button>
+              )}
+            </div>
           </div>
-        )}
+        </div>
+
+        {/* ── ROW 2: Step-by-Step Workflow (From Left to Right) ── */}
+        <div className="trainer-workflow-row">
+          
+          {/* STEP 1 (LEFT): Class Definition & Sample Capture */}
+          <div className="trainer-step-panel">
+            <div className="trainer-step-header">
+              <span>Step 1: Define Classes & Capture Samples {isTrained && <span style={{ color: 'var(--color-success)', fontWeight: 500, fontSize: '12px' }}>[Locked - Model Trained]</span>}</span>
+              {classes.length < MAX_CLASSES && !isTrained && (
+                <Button size="sm" onClick={addClass} disabled={busy || captureState.active}>
+                  + Add class ({classes.length}/{MAX_CLASSES})
+                </Button>
+              )}
+            </div>
+
+            <div className="trainer-class-grid">
+              {classes.map((item, index) => (
+                <ClassCard
+                  key={index}
+                  index={index}
+                  item={item}
+                  total={classes.length}
+                  captureState={captureState}
+                  busy={busy}
+                  phase={phase}
+                  onNameChange={updateClassName}
+                  onStartCapture={startCapture}
+                  onStartTimedCapture={startTimedCapture}
+                  onStopCapture={stopCapture}
+                  onRemoveLast={removeLastImage}
+                  onClear={clearClassImages}
+                  onRemoveClass={removeClass}
+                  countdownDelay={countdownDelay}
+                  onCountdownDelayChange={setCountdownDelay}
+                  classError={classErrors[index]}
+                  isLocked={isTrained}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* STEP 2 & 3 (RIGHT): Select Target & Train/Export */}
+          <div className="trainer-step-panel">
+            <div className="trainer-step-header">
+              <span>Step 2 & 3: Target & Export</span>
+            </div>
+
+            <div className="trainer-decision-card">
+              {/* Step 2: Target Label Selection */}
+              <div>
+                <Select
+                  label="Step 2: Choose Target Label *"
+                  value={targetLabel}
+                  required
+                  onChange={(e) => { setSaved(false); setError(''); setTargetLabel(e.target.value); }}
+                  options={[
+                    { value: '', label: 'Select which class is the correct skill...' },
+                    ...activeLabels.map((l) => ({ value: l, label: l })),
+                  ]}
+                />
+                <span className="text-muted" style={{ fontSize: '11px', display: 'block', marginTop: 4 }}>
+                  SkillCam checks student confidence against <strong>this target label</strong> during assessments.
+                </span>
+              </div>
+
+              {/* Step 3: Train, Test & Save */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <span style={{ fontSize: '13px', fontWeight: 600 }}>Step 3: Train & Save Model</span>
+                
+                <div className="trainer-action-buttons">
+                  {!isTrained ? (
+                    <Button
+                      variant={trainDisabled ? 'default' : 'primary'}
+                      onClick={train}
+                      disabled={trainDisabled}
+                      title={getTrainBlockReason() || 'Train and export your model'}
+                    >
+                      {busy && trainingProgress.active ? 'Training in progress…' : 'Train & export'}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="default"
+                      onClick={unlockAndEdit}
+                      disabled={busy}
+                      title="Unlock classes to make changes (will require re-training)"
+                    >
+                      Edit classes
+                    </Button>
+                  )}
+
+                  {isTrained && !liveTest.active && (
+                    <Button onClick={testExport} disabled={busy || !isCameraOn}>Start live test</Button>
+                  )}
+                  {isTrained && liveTest.active && (
+                    <Button variant="danger" onClick={stopLiveTest} disabled={busy}>⏹ Stop live test</Button>
+                  )}
+
+                  {isTrained && (
+                    <Button variant="primary" onClick={save} disabled={saveDisabled} title={getSaveBlockReason()}>
+                      {saveBtnLabel}
+                    </Button>
+                  )}
+                </div>
+
+                {/* Training progress bar when busy */}
+                {trainingProgress.active && (
+                  <div className="trainer-training-progress">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: '#166534' }}>
+                      <span>
+                        {trainingProgress.epoch === 0
+                          ? 'Preparing dataset & model…'
+                          : `Epoch ${trainingProgress.epoch} / ${trainingProgress.total}`}
+                      </span>
+                      <span>
+                        {trainingProgress.epoch === 0
+                          ? 'Starting…'
+                          : `Accuracy: ${trainingProgress.acc.toFixed(1)}%`}
+                      </span>
+                    </div>
+                    <div className="trainer-training-bar">
+                      <div
+                        className="trainer-training-fill"
+                        style={{ width: `${trainingProgress.epoch === 0 ? 8 : Math.round((trainingProgress.epoch / trainingProgress.total) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Saving upload progress bar */}
+                {savingProgress.active && (
+                  <div className="trainer-training-progress saving">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: '#1d4ed8' }}>
+                      <span>{savingProgress.text}</span>
+                      <span>{savingProgress.progress}%</span>
+                    </div>
+                    <div className="trainer-training-bar saving">
+                      <div
+                        className="trainer-training-fill saving"
+                        style={{ width: `${savingProgress.progress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Helpful hints (only show non-empty reason when relevant and not busy) */}
+                {!isTrained && trainDisabled && !trainingProgress.active && !busy && getTrainBlockReason() && (
+                  <div className="trainer-hint">
+                    ℹ {getTrainBlockReason()}
+                  </div>
+                )}
+                {isTrained && saveDisabled && !saved && !busy && getSaveBlockReason() && (
+                  <div className="trainer-hint">
+                    ℹ {getSaveBlockReason()}
+                  </div>
+                )}
+              </div>
+
+              {/* Live test results */}
+              {liveTest.frames > 0 && (
+                <div className="trainer-live-result">
+                  Live: <strong>{liveTest.label}</strong> ({(liveTest.confidence * 100).toFixed(1)}%) —
+                  {' '}{liveTest.frames} frames tested
+                </div>
+              )}
+
+              {/* Training metrics */}
+              {metrics.trainingSeconds > 0 && (
+                <div className="trainer-metrics">
+                  <p className="text-muted" style={{ margin: '0 0 6px' }}>
+                    Training: {metrics.trainingSeconds.toFixed(1)}s · val acc: <strong>{(metrics.validationAccuracy * 100).toFixed(1)}%</strong>
+                  </p>
+                  <details>
+                    <summary style={{ cursor: 'pointer', color: 'var(--color-primary)' }}>View {metrics.history.length} epochs breakdown</summary>
+                    <TableLikeMetrics history={metrics.history} />
+                  </details>
+                </div>
+              )}
+            </div>
+          </div>
+
+        </div>
       </Card>
-    </>
+    </div>
   );
 }

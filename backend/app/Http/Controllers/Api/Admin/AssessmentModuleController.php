@@ -14,7 +14,8 @@ class AssessmentModuleController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = AssessmentModule::query()->with('aiModel')->withCount('jobVacancies');
+        // Admin only manages global/public assessment modules
+        $query = AssessmentModule::query()->whereNull('owner_company_id')->with('aiModel')->withCount('jobVacancies');
 
         if ($search = $request->query('search')) {
             $query->where('name', 'like', "%{$search}%");
@@ -35,12 +36,12 @@ class AssessmentModuleController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        return $this->success($this->transform(AssessmentModule::findOrFail($id)));
+        return $this->success($this->transform(AssessmentModule::whereNull('owner_company_id')->findOrFail($id)));
     }
 
     public function update(AssessmentModuleRequest $request, string $id): JsonResponse
     {
-        $module = AssessmentModule::findOrFail($id);
+        $module = AssessmentModule::whereNull('owner_company_id')->findOrFail($id);
         $module->update($request->validated());
 
         return $this->success($this->transform($module), 'Assessment module updated');
@@ -48,7 +49,7 @@ class AssessmentModuleController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        $module = AssessmentModule::findOrFail($id);
+        $module = AssessmentModule::whereNull('owner_company_id')->findOrFail($id);
 
         $inUse = $module->jobVacancies()->exists()
             || ApplicationAssessmentResult::where('assessment_module_id', $module->id)->exists();

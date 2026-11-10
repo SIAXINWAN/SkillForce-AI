@@ -17,7 +17,8 @@ class AiModelController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = AiModel::query()->withCount('assessmentModules');
+        // Admin only sees global/public AI models (owner_company_id is null)
+        $query = AiModel::query()->whereNull('owner_company_id')->withCount('assessmentModules');
 
         if ($search = $request->query('search')) {
             $query->where('name', 'like', "%{$search}%");
@@ -63,13 +64,13 @@ class AiModelController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        return $this->success($this->transform(AiModel::findOrFail($id)));
+        return $this->success($this->transform(AiModel::whereNull('owner_company_id')->findOrFail($id)));
     }
 
     // Multipart requests cannot use PUT in PHP, so the update route is POST /admin/ai-models/{id}
     public function update(AiModelRequest $request, string $id): JsonResponse
     {
-        $model = AiModel::findOrFail($id);
+        $model = AiModel::whereNull('owner_company_id')->findOrFail($id);
         $data = $request->safe()->only(['name', 'description', 'target_label', 'status']);
         $targetLabel = $data['target_label'] ?? $model->target_label;
         $nextStatus = $data['status'] ?? $model->status;
@@ -118,7 +119,7 @@ class AiModelController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        $model = AiModel::findOrFail($id);
+        $model = AiModel::whereNull('owner_company_id')->findOrFail($id);
 
         if ($model->assessmentModules()->exists()) {
             return $this->error('This AI model is used by assessment modules. Set it to inactive instead.', 422);

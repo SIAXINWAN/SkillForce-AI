@@ -7,7 +7,8 @@ import ApplicantDetailsPage from '../pages/company/ApplicantDetailsPage';
 import CandidateJobsPage from '../pages/company/CandidateJobsPage';
 import ProfilePage from '../pages/company/ProfilePage';
 import ReviewQueuePage from "../pages/company/ReviewQueuePage.jsx";
-import TrainerPage from '../pages/company/TrainerPage.jsx';
+import TrainerPage from '../pages/company/TrainerPage';
+import CompanyAiModelListPage from '../pages/company/AiModelListPage';
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
@@ -20,4 +21,5 @@ export default [
   <Route key="profile" path="profile" element={<ProfilePage />} />,
   <Route key="reviews" path="reviews" element={<ReviewQueuePage />} />,
   <Route key="company-trainer" path="ai-models/train" element={<TrainerPage />} />,
+  <Route key="company-ai-models" path="ai-models" element={<CompanyAiModelListPage />} />,
 ];

@@ -8,7 +8,7 @@ export default function AdminTrainerPage() {
   return (
     <TrainerCore
       saveEndpoint="/admin/ai-models"
-      title="Experimental Model Trainer (Admin)"
+      title="Train AI Model"
       trainerTag="skillforce-admin"
       successMessage="Public AI model saved. It is inactive and available to all companies under AI Models."
     />

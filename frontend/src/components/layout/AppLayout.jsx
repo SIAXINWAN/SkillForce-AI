@@ -1,12 +1,14 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
 import { MENUS } from '../../utils/roles';
 import { Button } from '../ui';
 import NotificationBell from './NotificationBell';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
   const isStudent = user.role === 'student';
 
   const layout = (
@@ -36,7 +38,9 @@ export default function AppLayout() {
       </aside>
 
       <main className="content">
-        <Outlet />
+        <ErrorBoundary key={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   );
