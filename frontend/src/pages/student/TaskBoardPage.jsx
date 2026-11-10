@@ -65,7 +65,7 @@ export default function TaskBoardPage() {
             <Alert>{error}</Alert>
             <Card>
                 <div className="filter-bar" style={{display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center'}}>
-                    <Input name="search" placeholder="Search by task title" value={searchText}
+                    <Input name="search" placeholder="Search by task title or client name" value={searchText}
                            onChange={(e) => setSearchText(e.target.value)}
                            style={{flex: 1, minWidth: 200}}/>
                     <Select name="status" value={statusFilter}
