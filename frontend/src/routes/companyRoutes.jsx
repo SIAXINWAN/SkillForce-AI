@@ -12,6 +12,7 @@ import OrderFormPage from '../pages/company/OrderFormPage';
 import AssignmentDetailPage from '../pages/company/AssignmentDetailPage';
 import AssignmentCreatePage from '../pages/company/AssignmentCreatePage';
 import AssignmentUpdatePage from '../pages/company/AssignmentUpdatePage';
+import CandidateResumePage from '../pages/company/CandidateResumePage';
 
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,
@@ -28,5 +29,6 @@ export default [
     <Route key="order-detail" path="orders/:id" element={<OrderDetailPage/>}/>,
     <Route key="orders-assignments-create" path="orders/:id/assignments" element={<AssignmentCreatePage/>}/>,
     <Route key="assignments-edit" path="assignments/:id/edit" element={<AssignmentUpdatePage/>}/>,
-    <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage/>}/>
+    <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage/>}/>,
+    <Route key="candidate-resume" path="applications/:id/resume" element={<CandidateResumePage />} />,
 ];
