@@ -51,18 +51,23 @@ class ApplicationResource extends JsonResource
             'assessment_results' => $this->whenLoaded(
                 'assessmentResults',
                 fn() =>
-                $this->assessmentResults->map(fn($r) => [
-                    'assessment_module_id' => $r->assessment_module_id,
-                    'module_name' => $r->assessmentModule?->name,
-                    'prediction_confidence' => (float) $r->prediction_confidence,
-                    'skillcam_score' => (float) $r->skillcam_score,
-                    'passed' => (bool) $r->passed,
-                    'evidence_url' => $r->evidence_path ? url('storage/' . $r->evidence_path) : null,
-                    'timeline' => $r->raw_result['timeline'] ?? [],
-                    'sop' => $r->raw_result['sop'] ?? null,
-                    'ai_evaluation' => $r->raw_result['ai_evaluation'] ?? null,
-                    'completed_at' => $r->completed_at?->toISOString(),
-                ])->values()
+                $this->assessmentResults->map(function ($r) {
+                    $pivot = $this->jobVacancy?->assessmentModules?->firstWhere('id', $r->assessment_module_id)?->pivot;
+                    return [
+                        'assessment_module_id' => $r->assessment_module_id,
+                        'module_name' => $r->assessmentModule?->name,
+                        'weight' => $pivot ? (int) $pivot->weight : 1,
+                        'is_required' => $pivot ? (bool) $pivot->is_required : true,
+                        'prediction_confidence' => (float) $r->prediction_confidence,
+                        'skillcam_score' => (float) $r->skillcam_score,
+                        'passed' => (bool) $r->passed,
+                        'evidence_url' => $r->evidence_path ? url('storage/' . $r->evidence_path) : null,
+                        'timeline' => $r->raw_result['timeline'] ?? [],
+                        'sop' => $r->raw_result['sop'] ?? null,
+                        'ai_evaluation' => $r->raw_result['ai_evaluation'] ?? null,
+                        'completed_at' => $r->completed_at?->toISOString(),
+                    ];
+                })->values()
             ),
 
             // Newest first. Students only see events that notified them; the company sees everything

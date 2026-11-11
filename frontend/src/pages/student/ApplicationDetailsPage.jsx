@@ -5,31 +5,213 @@ import { parseApiError } from '../../utils/apiError';
 import { Alert, Badge, Button, Card, PageHeader, Table } from '../../components/ui';
 
 export default function ApplicationDetailsPage() {
-  const { id } = useParams(); const navigate = useNavigate();
-  const [application, setApplication] = useState(null); const [error, setError] = useState('');
-  useEffect(() => { client.get(`/student/applications/${id}`).then((res) => setApplication(res.data.data)).catch((err) => setError(parseApiError(err).message)); }, [id]);
-  if (!application) return <><PageHeader title="Application Details" /><Alert>{error || 'Loading...'}</Alert></>;
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [application, setApplication] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    client.get(`/student/applications/${id}`)
+      .then((res) => setApplication(res.data.data))
+      .catch((err) => setError(parseApiError(err).message));
+  }, [id]);
+
+  if (!application) {
+    return (
+      <>
+        <PageHeader title="Application Details" />
+        <Alert>{error || 'Loading application details...'}</Alert>
+      </>
+    );
+  }
+
   const hasAssessmentResults = (application.assessment_results || []).length > 0;
+  const interview = application.interview;
+
+  const formatInterviewDate = (isoStr) => {
+    if (!isoStr) return '';
+    try {
+      const d = new Date(isoStr);
+      return d.toLocaleString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+    } catch {
+      return isoStr;
+    }
+  };
+
   return (
     <>
-      <PageHeader title="Application Details" action={<Button onClick={() => navigate('/student/applications')}>Back</Button>} />
+      <PageHeader
+        title="Application Details"
+        action={<Button onClick={() => navigate('/student/applications')}>Back to Applications</Button>}
+      />
       <Alert>{error}</Alert>
-      <Card>
-        <p><strong>Job:</strong> {application.job?.title}</p>
-        <p><strong>Company:</strong> {application.job?.company_name}</p>
-        <p><strong>Status:</strong> <Badge status={application.status} /></p>
-        <p><strong>Cover note:</strong> {application.cover_note || 'No cover note.'}</p>
-        <div className="form-actions">
+
+      {/* Prominent Interview Invitation Banner if Interview is Scheduled */}
+      {interview && (
+        <Card style={{
+          marginBottom: 'var(--space-4)',
+          background: 'linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%)',
+          border: '1.5px solid #3b82f6',
+          boxShadow: '0 4px 12px rgba(59, 130, 246, 0.1)',
+        }}>
+          <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'flex-start' }}>
+            <div style={{
+              width: 44,
+              height: 44,
+              borderRadius: 10,
+              background: '#3b82f6',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '22px',
+              flexShrink: 0
+            }}>
+              📅
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <h3 style={{ margin: 0, color: '#1e3a8a', fontSize: '18px', fontWeight: 700 }}>
+                  Interview Scheduled!
+                </h3>
+                <span style={{
+                  padding: '4px 10px',
+                  borderRadius: '12px',
+                  background: '#2563eb',
+                  color: '#ffffff',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em'
+                }}>
+                  Action Required
+                </span>
+              </div>
+              <p style={{ margin: '6px 0 12px 0', color: '#1e40af', fontSize: '14px' }}>
+                The employer has reviewed your visual assessment and invited you to an interview.
+              </p>
+
+              <div style={{
+                background: '#ffffff',
+                borderRadius: '8px',
+                padding: '12px 16px',
+                border: '1px solid #bfdbfe',
+                display: 'grid',
+                gap: 8,
+              }}>
+                <div>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                    Date & Time:
+                  </span>
+                  <div style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+                    ⏰ {formatInterviewDate(interview.at)}
+                  </div>
+                </div>
+
+                {interview.details && (
+                  <div>
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                      Location & Instructions:
+                    </span>
+                    <div style={{
+                      fontSize: '14px',
+                      color: '#334155',
+                      marginTop: 2,
+                      whiteSpace: 'pre-wrap',
+                      background: '#f8fafc',
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: '1px solid #e2e8f0',
+                      wordBreak: 'break-word',
+                    }}>
+                      {interview.details}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Overview Card */}
+      <Card style={{ marginBottom: 'var(--space-4)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <h2 style={{ margin: '0 0 6px 0', fontSize: '20px' }}>{application.job?.title}</h2>
+            <div style={{ color: 'var(--color-text-muted)', fontSize: '14px' }}>
+              Company: <strong style={{ color: 'var(--color-text)' }}>{application.job?.company_name}</strong>
+              {application.job?.employment_type && ` • ${application.job.employment_type}`}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            {application.job_match_percent !== null && (
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Job Match</div>
+                <div style={{
+                  fontSize: '20px',
+                  fontWeight: 800,
+                  color: application.job_match_percent >= 70 ? 'var(--color-success)' : 'var(--color-text)',
+                }}>
+                  {application.job_match_percent}%
+                </div>
+              </div>
+            )}
+            <Badge status={application.status} />
+          </div>
+        </div>
+
+        <div style={{ marginTop: 'var(--space-3)', padding: '10px 14px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+          <strong style={{ fontSize: '13px', color: '#475569' }}>Your Cover Note:</strong>
+          <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#1e293b' }}>
+            {application.cover_note || 'No cover note submitted.'}
+          </p>
+        </div>
+
+        <div style={{ marginTop: 'var(--space-3)' }}>
           <Button variant="primary" onClick={() => navigate(`/student/applications/${id}/assessment`)}>
-            {hasAssessmentResults ? 'View / retake assessment' : 'Start assessment'}
+            {hasAssessmentResults ? '🔄 View / Retake Practical Assessment' : '▶ Start Practical Assessment'}
           </Button>
         </div>
-        <h2>Assessment results</h2>
-        <Table columns={[
-          { key: 'module_name', header: 'Module' }, { key: 'skillcam_score', header: 'SkillCam score', render: (row) => `${row.skillcam_score}%` },
-          { key: 'prediction_confidence', header: 'Confidence', render: (row) => `${row.prediction_confidence}%` },
-          { key: 'passed', header: 'Result', render: (row) => <Badge status={row.passed ? 'passed' : 'failed'} /> },
-        ]} rows={application.assessment_results || []} emptyText="No assessment completed yet" />
+      </Card>
+
+      {/* Assessment Results Table */}
+      <Card>
+        <h3 style={{ margin: '0 0 var(--space-3) 0', fontSize: '16px' }}>Visual Skill Assessment Results</h3>
+        <Table
+          columns={[
+            { key: 'module_name', header: 'Assessment Module' },
+            {
+              key: 'skillcam_score',
+              header: 'SkillCam Score',
+              render: (row) => (
+                <strong style={{ color: row.passed ? 'var(--color-success)' : 'var(--color-danger)' }}>
+                  {row.skillcam_score}%
+                </strong>
+              ),
+            },
+            {
+              key: 'prediction_confidence',
+              header: 'Peak Confidence',
+              render: (row) => `${row.prediction_confidence}%`,
+            },
+            {
+              key: 'passed',
+              header: 'Result',
+              render: (row) => <Badge status={row.passed ? 'passed' : 'failed'} />,
+            },
+          ]}
+          rows={application.assessment_results || []}
+          emptyText="No assessments completed yet. Click 'Start Practical Assessment' above to begin."
+        />
       </Card>
     </>
   );

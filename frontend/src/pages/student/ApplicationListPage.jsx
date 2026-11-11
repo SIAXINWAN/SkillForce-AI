@@ -48,7 +48,7 @@ export default function ApplicationListPage() {
             },
             { key: 'company', header: 'Company', render: (row) => row.job?.company_name || '-' },
             { key: 'status', header: 'Status', render: (row) => <Badge status={row.status} /> },
-            { key: 'created_at', header: 'Applied', render: (row) => row.created_at ? new Date(row.created_at).toLocaleDateString() : '-' },
+            { key: 'created_at', header: 'Applied', render: (row) => row.created_at ? new Date(row.created_at).toLocaleDateString('en-US') : '-' },
           ]}
           rows={rows}
           emptyText="You have not applied for any jobs yet"
