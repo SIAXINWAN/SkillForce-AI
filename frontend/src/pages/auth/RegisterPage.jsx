@@ -42,6 +42,13 @@ export default function RegisterPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
+          <img
+            src="/talentry-logo-full.jpg"
+            alt="Talentry Logo"
+            style={{ maxWidth: 240, height: 'auto', display: 'inline-block' }}
+          />
+        </div>
         <Card title="Create an account">
           <Alert>{error.message}</Alert>
           <form onSubmit={onSubmit}>

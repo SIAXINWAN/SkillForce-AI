@@ -31,7 +31,14 @@ export default function LoginPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <Card title="Sign in to SkillForce AI">
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
+          <img
+            src="/talentry-logo-full.jpg"
+            alt="Talentry Logo"
+            style={{ maxWidth: 240, height: 'auto', display: 'inline-block' }}
+          />
+        </div>
+        <Card title="Sign in to Talentry">
           <Alert>{error.message}</Alert>
           <form onSubmit={onSubmit}>
             <Input label="Email" name="email" type="email" required value={form.email}

@@ -6,26 +6,34 @@ export const HOME = {
 
 export const MENUS = {
   superadmin: [
+    { section: 'Overview' },
     { to: '/admin', label: 'Dashboard', end: true },
     { to: '/admin/users', label: 'Users' },
+    { section: 'SkillCam AI' },
     { to: '/admin/ai-models', label: 'AI Models' },
     { to: '/admin/assessment-modules', label: 'Assessment Modules' },
   ],
   company: [
+    { section: 'Hiring & Talent' },
     { to: '/company', label: 'Dashboard', end: true },
     { to: '/company/jobs', label: 'Job Vacancies' },
     { to: '/company/applications', label: 'Candidates' },
+    { section: 'Operations' },
     { to: '/company/workers', label: 'Workers' },
     { to: '/company/orders', label: 'Client Orders' },
     { to: '/company/reviews', label: 'Task Reviews' },
+    { section: 'Account' },
     { to: '/company/profile', label: 'My Profile' },
   ],
   student: [
+    { section: 'Career' },
     { to: '/student', label: 'Dashboard', end: true },
     { to: '/student/jobs', label: 'Job Board' },
     { to: '/student/applications', label: 'My Applications' },
+    { section: 'Tasks & Portfolio' },
     { to: '/student/tasks', label: 'My Tasks' },
     { to: '/student/portfolio', label: 'Digital Portfolio' },
+    { section: 'Account' },
     { to: '/student/profile', label: 'My Profile' },
   ],
 };
