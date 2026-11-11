@@ -113,7 +113,7 @@ h2 { font-size: 16px; margin: 0; }
 .app-shell {
   display: grid;
   grid-template-columns: 240px 1fr;
-  grid-template-rows: 48px 1fr;
+  grid-template-rows: 52px 1fr;
   min-height: 100vh;
   transition: grid-template-columns 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -129,7 +129,7 @@ h2 { font-size: 16px; margin: 0; }
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   z-index: 10;
-  height: 48px;
+  height: 52px;
 }
 .topbar-right { display: flex; align-items: center; gap: var(--space-3); }
 
@@ -148,13 +148,13 @@ h2 { font-size: 16px; margin: 0; }
   background: #f1f5f9;
 }
 .brand-logo-img {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
   flex-shrink: 0;
 }
 .brand-title-text {
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
   color: #0f172a;
   letter-spacing: -0.4px;
@@ -213,9 +213,9 @@ h2 { font-size: 16px; margin: 0; }
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: calc(100vh - 48px);
+  height: calc(100vh - 52px);
   position: sticky;
-  top: 48px;
+  top: 52px;
   overflow: hidden;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -228,12 +228,13 @@ h2 { font-size: 16px; margin: 0; }
 }
 
 .sidebar-footer {
-  padding: 8px;
+  flex-shrink: 0;
+  padding: 10px 8px 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  background: rgba(0, 0, 0, 0.12);
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.16);
 }
 
 .sidebar-logout-btn {
@@ -250,23 +251,23 @@ h2 { font-size: 16px; margin: 0; }
 }
 
 .sidebar-footer-brand {
-  padding: 8px 10px 4px;
+  padding: 12px 10px 4px;
   text-align: center;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  margin-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 8px;
 }
 .sidebar-footer-slogan {
   display: block;
-  font-size: 11px;
+  font-size: 12.5px;
   font-style: italic;
   font-weight: 400;
-  color: #64748b;
-  letter-spacing: 0.3px;
+  color: #94a3b8;
+  letter-spacing: 0.25px;
   user-select: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: opacity 0.2s ease;
+  transition: color 0.2s ease;
 }
 .drawer-collapsed .sidebar-footer-brand {
   display: none;
