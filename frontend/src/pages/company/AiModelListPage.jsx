@@ -109,7 +109,13 @@ export default function CompanyAiModelListPage() {
           >
             {r.status === 'active' ? 'Deactivate' : 'Activate'}
           </Button>
-          <Button size="sm" variant="danger" onClick={() => setToDelete(r)}>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={r.assessment_modules_count > 0}
+            title={r.assessment_modules_count > 0 ? `Cannot delete: used by ${r.assessment_modules_count} assessment module(s)` : 'Delete AI model'}
+            onClick={() => setToDelete(r)}
+          >
             Delete
           </Button>
         </div>
@@ -181,7 +187,7 @@ export default function CompanyAiModelListPage() {
             </div>
             {detailModel.created_at && (
               <div>
-                <strong>Created At:</strong> {new Date(detailModel.created_at).toLocaleString()}
+                <strong>Created At:</strong> {new Date(detailModel.created_at).toLocaleString('en-US')}
               </div>
             )}
           </div>

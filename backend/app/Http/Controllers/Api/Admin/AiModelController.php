@@ -122,7 +122,7 @@ class AiModelController extends Controller
         $model = AiModel::whereNull('owner_company_id')->findOrFail($id);
 
         if ($model->assessmentModules()->exists()) {
-            return $this->error('This AI model is used by assessment modules. Set it to inactive instead.', 422);
+            return $this->error('Cannot delete this AI model because it is currently linked to assessment modules. Please remove or unlink those assessment modules first.', 422);
         }
 
         Storage::disk('local')->deleteDirectory("ai_models/{$model->id}");

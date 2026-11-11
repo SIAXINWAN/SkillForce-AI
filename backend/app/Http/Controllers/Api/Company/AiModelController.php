@@ -34,7 +34,6 @@ class AiModelController extends Controller
 
     public function store(AiModelRequest $request): JsonResponse
     {
-        $this->ensureModelLimit($request->user()->id);
         $data = $request->validated();
         $this->validateExport($request, $data['target_label']);
 
@@ -97,22 +96,13 @@ class AiModelController extends Controller
     {
         $model = $request->user()->ownedAiModels()->findOrFail($id);
         if ($model->assessmentModules()->exists()) {
-            return $this->error('This AI model is used by assessment modules. Set it to inactive instead.', 422);
+            return $this->error('Cannot delete this AI model because it is currently linked to assessment modules. Please remove or unlink those assessment modules first.', 422);
         }
 
         Storage::disk('local')->deleteDirectory("ai_models/{$model->id}");
         $model->delete();
 
         return $this->success(null, 'AI model deleted');
-    }
-
-    private function ensureModelLimit(int $companyId): void
-    {
-        if (AiModel::where('owner_company_id', $companyId)->where('source', 'trained')->count() >= 5) {
-            throw ValidationException::withMessages([
-                'model' => ['A company may have at most 5 trained models.'],
-            ]);
-        }
     }
 
     private function validateExport(AiModelRequest $request, string $targetLabel): void
