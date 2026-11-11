@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import client from "../../api/client";
 import { parseApiError } from "../../utils/apiError";
+import { ResumePicker } from "../../components/resume";
 import {
   Alert,
   Button,
@@ -17,6 +18,7 @@ export default function JobDetailsPage() {
   const navigate = useNavigate();
   const [job, setJob] = useState(null);
   const [coverNote, setCoverNote] = useState("");
+  const [resumeFile, setResumeFile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -33,12 +35,22 @@ export default function JobDetailsPage() {
 
   const apply = async () => {
     setSaving(true);
+    setError("");
     try {
-      const res = await client.post(`/student/jobs/${id}/apply`, {
-        cover_note: coverNote || null,
-      });
+      let res;
+      if (resumeFile) {
+        const formData = new FormData();
+        if (coverNote) formData.append("cover_note", coverNote);
+        formData.append("resume", resumeFile);
+        res = await client.post(`/student/jobs/${id}/apply`, formData);
+      } else {
+        res = await client.post(`/student/jobs/${id}/apply`, {
+          cover_note: coverNote || null,
+        });
+      }
       setJob((current) => ({ ...current, has_applied: true }));
       setOpen(false);
+      setResumeFile(null);
       setNotice(res.data.message || "Application submitted successfully.");
     } catch (err) {
       setError(parseApiError(err).message);
@@ -93,7 +105,7 @@ export default function JobDetailsPage() {
           rows={job.assessment_modules || []}
           emptyText="No assessment modules required"
         />
-        <div className="form-actions">
+        <div className="form-actions" style={{ display: 'flex', gap: '10px' }}>
           <Button
             variant="primary"
             disabled={job.has_applied}
@@ -101,6 +113,14 @@ export default function JobDetailsPage() {
           >
             {job.has_applied ? "Applied" : "Apply"}
           </Button>
+          {job.has_applied && (
+            <Button
+              variant="secondary"
+              onClick={() => navigate("/student/applications")}
+            >
+              View in My Applications
+            </Button>
+          )}
         </div>
       </Card>
       {open && (
@@ -108,7 +128,10 @@ export default function JobDetailsPage() {
           title="Apply for this job"
           confirmText="Submit application"
           busy={saving}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            setResumeFile(null);
+          }}
           onConfirm={apply}
         >
           <Input
@@ -116,6 +139,7 @@ export default function JobDetailsPage() {
             value={coverNote}
             onChange={(event) => setCoverNote(event.target.value)}
           />
+          <ResumePicker onChange={setResumeFile} />
         </Modal>
       )}
     </>

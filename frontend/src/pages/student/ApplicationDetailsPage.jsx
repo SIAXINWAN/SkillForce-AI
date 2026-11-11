@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import client from "../../api/client";
 import { parseApiError } from "../../utils/apiError";
+import { ResumeFileActions } from "../../components/resume";
 import {
   Alert,
   Badge,
@@ -61,7 +62,22 @@ export default function ApplicationDetailsPage() {
           <strong>Cover note:</strong>{" "}
           {application.cover_note || "No cover note."}
         </p>
-        <div className="form-actions">
+
+        <h2 style={{ marginTop: '24px', marginBottom: '8px' }}>Resume</h2>
+        {application.resume ? (
+          <div style={{ maxWidth: 450, marginBottom: '16px' }}>
+            <ResumeFileActions
+              url={`/student/applications/${id}/resume`}
+              name={application.resume.name}
+            />
+          </div>
+        ) : (
+          <p className="text-muted" style={{ marginBottom: '12px' }}>
+            No resume uploaded.
+          </p>
+        )}
+
+        <div className="form-actions" style={{ display: 'flex', gap: '10px' }}>
           <Button
             variant="primary"
             onClick={() => navigate(`/student/applications/${id}/assessment`)}
@@ -69,6 +85,12 @@ export default function ApplicationDetailsPage() {
             {hasAssessmentResults
               ? "View / retake assessment"
               : "Start assessment"}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => navigate(`/student/applications/${id}/resume`)}
+          >
+            {application.resume ? "Manage / Replace Resume" : "Upload Resume"}
           </Button>
         </div>
         <h2>Assessment results</h2>

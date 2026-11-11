@@ -98,6 +98,53 @@ export default function ApplicationListPage() {
                 render: (row) => <Badge status={row.status} />,
               },
               {
+                key: "resume",
+                header: "Resume",
+                render: (row) =>
+                  row.resume ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/student/applications/${row.id}/resume`);
+                      }}
+                      style={{
+                        border: "1px solid #bbf7d0",
+                        padding: "3px 8px",
+                        borderRadius: "4px",
+                        background: "#f0fdf4",
+                        color: "#16a34a",
+                        cursor: "pointer",
+                        fontWeight: 600,
+                        fontSize: "12px",
+                      }}
+                      title="Manage or download resume"
+                    >
+                      Uploaded ↗
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/student/applications/${row.id}/resume`);
+                      }}
+                      style={{
+                        border: "1px dashed #cbd5e1",
+                        padding: "3px 8px",
+                        borderRadius: "4px",
+                        background: "#f8fafc",
+                        color: "#64748b",
+                        cursor: "pointer",
+                        fontSize: "12px",
+                      }}
+                      title="Upload a resume"
+                    >
+                      + Upload
+                    </button>
+                  ),
+              },
+              {
                 key: "created_at",
                 header: "Applied",
                 render: (row) =>
