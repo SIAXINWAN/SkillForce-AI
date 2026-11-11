@@ -19,7 +19,7 @@ class AssessmentModuleRequest extends FormRequest
             'instruction' => ['required', 'string'],
             'evaluation_scope' => ['nullable', 'string'],
             'ai_model_id' => ['required', 'integer', 'exists:ai_models,id'],
-            'duration_seconds' => ['required', 'integer', 'between:5,60'],
+            'duration_seconds' => ['required', 'integer', 'between:5,300'],
             'pass_threshold' => ['required', 'numeric', 'between:0,100'],
             'status' => ['required', 'in:active,inactive'],
             'sop_sequence' => ['nullable', 'array'],

@@ -12,11 +12,20 @@ class AiModelResource extends JsonResource
     {
         $disk = Storage::disk('local');
 
+        $labels = [];
+        if (!empty($this->metadata_path) && $disk->exists($this->metadata_path)) {
+            $meta = json_decode($disk->get($this->metadata_path), true);
+            if (isset($meta['labels']) && is_array($meta['labels'])) {
+                $labels = $meta['labels'];
+            }
+        }
+
         return [
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
             'target_label' => $this->target_label,
+            'labels' => $labels,
             'status' => $this->status,
             'owner_company_id' => $this->owner_company_id,
             'source' => $this->source ?? 'uploaded',

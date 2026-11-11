@@ -205,7 +205,7 @@ export default function CompanyAssessmentModuleListPage() {
             </div>
             {detailModule.created_at && (
               <div>
-                <strong>Created At:</strong> {new Date(detailModule.created_at).toLocaleString()}
+                <strong>Created At:</strong> {new Date(detailModule.created_at).toLocaleString('en-US')}
               </div>
             )}
           </div>
