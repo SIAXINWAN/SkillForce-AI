@@ -216,23 +216,25 @@ export default function AppLayout() {
         <div className="topbar-right">
           {isStudent && <NotificationBell />}
 
-          {/* Clickable Profile Badge / Pill */}
+          {/* Clean Modern Frameless Profile Entry */}
           {profilePath ? (
-            <Link to={profilePath} className="topbar-user-pill" title="Click to view My Profile">
+            <Link to={profilePath} className="topbar-user-profile" title="Click to view My Profile">
               <span className="topbar-avatar-circle">
                 {user.name.charAt(0).toUpperCase()}
               </span>
-              <span className="topbar-user-name">
-                {user.name} <span className="text-muted">({user.role})</span>
+              <span className="topbar-user-info">
+                <span className="topbar-user-name">{user.name}</span>
+                <span className="topbar-user-role">({user.role})</span>
               </span>
             </Link>
           ) : (
-            <div className="topbar-user-pill static">
+            <div className="topbar-user-profile static">
               <span className="topbar-avatar-circle">
                 {user.name.charAt(0).toUpperCase()}
               </span>
-              <span className="topbar-user-name">
-                {user.name} <span className="text-muted">({user.role})</span>
+              <span className="topbar-user-info">
+                <span className="topbar-user-name">{user.name}</span>
+                <span className="topbar-user-role">({user.role})</span>
               </span>
             </div>
           )}
@@ -292,6 +294,11 @@ export default function AppLayout() {
             <LogoutIcon />
             <span className="sidebar-link-label">Logout</span>
           </button>
+
+          {/* Unobtrusive Italic Brand Slogan */}
+          <div className="sidebar-footer-brand">
+            <span className="sidebar-footer-slogan">Show Your Skills. Land the Role.</span>
+          </div>
         </div>
       </aside>
 
