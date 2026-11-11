@@ -16,12 +16,20 @@ class AiModelController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $models = AiModel::where('owner_company_id', $request->user()->id)
-            ->withCount('assessmentModules')
-            ->latest('id')
-            ->get();
+        $query = AiModel::query()->withCount('assessmentModules')->latest('id');
 
-        return $this->success(AiModelResource::collection($models));
+        if ($request->boolean('include_global')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('owner_company_id', $request->user()->id)
+                    ->orWhere(function ($sub) {
+                        $sub->whereNull('owner_company_id')->where('status', 'active');
+                    });
+            });
+        } else {
+            $query->where('owner_company_id', $request->user()->id);
+        }
+
+        return $this->success(AiModelResource::collection($query->get()));
     }
 
     public function store(AiModelRequest $request): JsonResponse
@@ -36,7 +44,7 @@ class AiModelController extends Controller
                 'name' => $data['name'],
                 'description' => $data['description'] ?? null,
                 'target_label' => $data['target_label'],
-                'status' => 'inactive',
+                'status' => $data['status'] ?? 'active',
                 'source' => 'trained',
                 'model_path' => '',
                 'metadata_path' => '',

@@ -27,15 +27,30 @@ export default function SkillCamRunner({
   const cameraSupported = Boolean(navigator.mediaDevices?.getUserMedia);
 
   const videoRef = useRef(null);
+  const streamRef = useRef(null);
   const modelRef = useRef(null);
   const targetIndexRef = useRef(-1);
   const busyRef = useRef(false);
   const recordingRef = useRef(false);
   const recordStartRef = useRef(0);
   const framesRef = useRef([]);
+  const timelineRef = useRef([]);
   const submitTimerRef = useRef(null);
   const mountedRef = useRef(false);
+  const peakConfidenceRef = useRef(-1);
+  const peakFrameRef = useRef(null);
+  const keyframesRef = useRef([]);
+  const capturedStagesRef = useRef({ start: false, middle: false, end: false });
 
+  const sopSteps = Array.isArray(assessment.sop_sequence) ? assessment.sop_sequence : [];
+  const [currentSopStep, setCurrentSopStep] = useState(0);
+  const [completedSopSteps, setCompletedSopSteps] = useState([]);
+  const [sopViolation, setSopViolation] = useState('');
+  const sopStepRef = useRef(0);
+  const sopCompletedRef = useRef([]);
+  const sopStepFramesRef = useRef(0);
+
+  const [isCameraOn, setIsCameraOn] = useState(false);
   // phase: loading | ready | countdown | recording | submitting
   const [phase, setPhase] = useState('loading');
   const [fatalError, setFatalError] = useState(
@@ -45,24 +60,71 @@ export default function SkillCamRunner({
   );
   const [submitError, setSubmitError] = useState('');
   const [liveConfidence, setLiveConfidence] = useState(0);
+  const [liveDetectedLabel, setLiveDetectedLabel] = useState('');
   const [countdown, setCountdown] = useState(0);
   const [remaining, setRemaining] = useState(assessment.duration_seconds);
   const [frameCount, setFrameCount] = useState(0);
 
-  // Start the camera, load the model, then analyse a frame every SAMPLE_INTERVAL_MS
+  const captureFrame = (video) => {
+    try {
+      if (!video) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.85);
+    } catch {
+      return null;
+    }
+  };
+
+  const startCamera = async () => {
+    try {
+      setFatalError('');
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setIsCameraOn(true);
+      return true;
+    } catch (err) {
+      setFatalError(friendlyError(err));
+      setIsCameraOn(false);
+      return false;
+    }
+  };
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraOn(false);
+    setLiveConfidence(0);
+    setLiveDetectedLabel('');
+  };
+
+  // Lifecycle: load model & start initial camera stream
   useEffect(() => {
     if (!cameraSupported) return undefined;
-
     mountedRef.current = true;
-    let cancelled = false;
-    let stream = null;
     let timer = null;
+    let cancelled = false;
     const durationMs = assessment.duration_seconds * 1000;
 
     const tick = async () => {
       const video = videoRef.current;
       const loaded = modelRef.current;
-      if (busyRef.current || !video || !loaded || video.readyState < 2) return;
+      if (busyRef.current || !video || !loaded || video.readyState < 2 || !streamRef.current) return;
 
       busyRef.current = true;
       try {
@@ -70,11 +132,86 @@ export default function SkillCamRunner({
         const confidence = probs[targetIndexRef.current] * 100;
         setLiveConfidence(confidence);
 
+        const bestClassIdx = probs.reduce((maxI, p, i, arr) => (p > arr[maxI] ? i : maxI), 0);
+        const bestLabel = loaded.labels[bestClassIdx] || 'Detecting';
+        setLiveDetectedLabel(bestLabel);
+
         if (recordingRef.current) {
           framesRef.current.push(confidence);
+          timelineRef.current.push({
+            t: Math.round((performance.now() - recordStartRef.current) / 100) / 10,
+            label: bestLabel,
+            confidence: Math.round(confidence * 10) / 10,
+          });
           setFrameCount(framesRef.current.length);
           const left = durationMs - (performance.now() - recordStartRef.current);
           setRemaining(Math.max(0, Math.ceil(left / 1000)));
+
+          // State Machine: sequence validation
+          if (sopSteps.length > 0) {
+            const expectedLabel = sopSteps[sopStepRef.current];
+            if (bestLabel === expectedLabel) {
+              sopStepFramesRef.current += 1;
+              if (sopStepFramesRef.current >= 3 && !sopCompletedRef.current.includes(sopStepRef.current)) {
+                sopCompletedRef.current.push(sopStepRef.current);
+                setCompletedSopSteps([...sopCompletedRef.current]);
+                if (sopStepRef.current < sopSteps.length - 1) {
+                  sopStepRef.current += 1;
+                  setCurrentSopStep(sopStepRef.current);
+                  sopStepFramesRef.current = 0;
+                }
+              }
+            } else {
+              const futureIndex = sopSteps.indexOf(bestLabel);
+              if (futureIndex > sopStepRef.current) {
+                const skippedStep = sopSteps[sopStepRef.current];
+                setSopViolation(`Sequence warning: detected "${bestLabel}" before finishing "${skippedStep}"`);
+              }
+            }
+          }
+
+          // Phase 2 VLM: Capture keyframes (Start, Middle, Ending)
+          const elapsed = performance.now() - recordStartRef.current;
+          const progressPct = elapsed / durationMs;
+          if (!capturedStagesRef.current.start && progressPct >= 0.15) {
+            capturedStagesRef.current.start = true;
+            const img = captureFrame(video);
+            if (img) {
+              keyframesRef.current.push({
+                stage: 'Beginning Stage',
+                time: Math.round((elapsed / 1000) * 10) / 10,
+                image: img,
+              });
+            }
+          }
+          if (!capturedStagesRef.current.middle && progressPct >= 0.5) {
+            capturedStagesRef.current.middle = true;
+            const img = captureFrame(video);
+            if (img) {
+              keyframesRef.current.push({
+                stage: 'Operation Stage',
+                time: Math.round((elapsed / 1000) * 10) / 10,
+                image: img,
+              });
+            }
+          }
+          if (!capturedStagesRef.current.end && progressPct >= 0.85) {
+            capturedStagesRef.current.end = true;
+            const img = captureFrame(video);
+            if (img) {
+              keyframesRef.current.push({
+                stage: 'Ending Stage',
+                time: Math.round((elapsed / 1000) * 10) / 10,
+                image: img,
+              });
+            }
+          }
+
+          // Capture peak confidence frame as proof of work
+          if (confidence > peakConfidenceRef.current) {
+            peakConfidenceRef.current = confidence;
+            peakFrameRef.current = captureFrame(video);
+          }
         }
       } catch (err) {
         console.error('SkillCam frame analysis failed', err);
@@ -85,17 +222,8 @@ export default function SkillCamRunner({
 
     const init = async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480 },
-          audio: false,
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        const ok = await startCamera();
+        if (cancelled || !ok) return;
 
         const loaded = await loadSkillCamModel(
           assessment.ai_model.model_url,
@@ -114,21 +242,20 @@ export default function SkillCamRunner({
         timer = setInterval(tick, SAMPLE_INTERVAL_MS);
       } catch (err) {
         if (cancelled) return;
-        stream?.getTracks().forEach((t) => t.stop());
+        stopCamera();
         setFatalError(friendlyError(err));
       }
     };
 
     init();
 
-    // Always release the camera when leaving the page
     return () => {
       cancelled = true;
       mountedRef.current = false;
       recordingRef.current = false;
       clearInterval(timer);
       clearTimeout(submitTimerRef.current);
-      stream?.getTracks().forEach((t) => t.stop());
+      stopCamera();
     };
   }, [assessment, cameraSupported]);
 
@@ -146,10 +273,18 @@ export default function SkillCamRunner({
 
     setPhase('submitting');
     try {
-      const res = await client.post(`/student/applications/${applicationId}/assessment-results`, {
-        assessment_module_id: assessment.id,
-        frame_confidences: frames,
-      });
+      const evidenceImage = peakFrameRef.current || captureFrame(videoRef.current);
+      const res = await client.post(
+        `/student/applications/${applicationId}/assessment-results`,
+        {
+          assessment_module_id: assessment.id,
+          frame_confidences: frames,
+          evidence_image: evidenceImage,
+          timeline: timelineRef.current,
+          keyframes: keyframesRef.current,
+        },
+        { timeout: 60000 }
+      );
       onCompleted(res.data.data);
     } catch (err) {
       if (!mountedRef.current) return;
@@ -160,6 +295,10 @@ export default function SkillCamRunner({
 
   const startRecording = async () => {
     setSubmitError('');
+    if (!isCameraOn) {
+      const ok = await startCamera();
+      if (!ok) return;
+    }
 
     for (let n = 3; n >= 1; n -= 1) {
       setPhase('countdown');
@@ -169,6 +308,17 @@ export default function SkillCamRunner({
     }
 
     framesRef.current = [];
+    timelineRef.current = [];
+    keyframesRef.current = [];
+    capturedStagesRef.current = { start: false, middle: false, end: false };
+    peakConfidenceRef.current = -1;
+    peakFrameRef.current = null;
+    sopStepRef.current = 0;
+    sopCompletedRef.current = [];
+    sopStepFramesRef.current = 0;
+    setCurrentSopStep(0);
+    setCompletedSopSteps([]);
+    setSopViolation('');
     setFrameCount(0);
     setRemaining(assessment.duration_seconds);
     recordStartRef.current = performance.now();
@@ -177,67 +327,245 @@ export default function SkillCamRunner({
     submitTimerRef.current = setTimeout(submit, assessment.duration_seconds * 1000);
   };
 
-  const meterClass = 'meter-bar' + (liveConfidence >= framePassConfidence ? ' ok' : '');
   const timeProgress =
     phase === 'recording'
       ? ((assessment.duration_seconds - remaining) / assessment.duration_seconds) * 100
       : 0;
 
-  return (
-    <Card title={assessment.name}>
-      <Alert>{fatalError}</Alert>
+  const isHighConfidence = liveConfidence >= framePassConfidence;
+  const isMedConfidence = liveConfidence >= 50 && liveConfidence < framePassConfidence;
 
-      <div className="skillcam">
-        <div className="skillcam-video">
-          <video ref={videoRef} muted playsInline />
-          {phase === 'countdown' && <div className="skillcam-overlay">{countdown}</div>}
-          {phase === 'loading' && !fatalError && (
-            <div className="skillcam-overlay small">Starting camera and loading AI model...</div>
-          )}
-          {phase === 'submitting' && <div className="skillcam-overlay small">Submitting...</div>}
+  return (
+    <Card>
+      {fatalError && <Alert>{fatalError}</Alert>}
+
+      <div className="skillcam-layout">
+        {/* LEFT COLUMN: Camera Stage & Hardware Controls (Matching Trainer Style) */}
+        <div className="skillcam-stage-column">
+          <div className="skillcam-camera-wrap">
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              className="skillcam-camera-video"
+              style={{ display: isCameraOn ? 'block' : 'none' }}
+            />
+
+            {!isCameraOn && (
+              <div className="skillcam-camera-placeholder">
+                <div style={{ fontSize: '18px', fontWeight: 600, color: '#f8fafc', marginBottom: 6 }}>
+                  Camera Inactive
+                </div>
+                <div style={{ fontSize: '13px', color: '#94a3b8' }}>
+                  Click &quot;Start camera&quot; below to enable camera feed
+                </div>
+              </div>
+            )}
+
+            {phase === 'countdown' && (
+              <div className="skillcam-overlay">
+                <span className="skillcam-countdown-num">{countdown}</span>
+              </div>
+            )}
+
+            {phase === 'loading' && !fatalError && (
+              <div className="skillcam-overlay small">
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                  <div className="skillcam-pulse-dot" />
+                  <span>Initializing camera & loading TensorFlow AI model...</span>
+                </div>
+              </div>
+            )}
+
+            {phase === 'recording' && (
+              <div className="skillcam-recording-badge">
+                <span className="skillcam-rec-dot" /> REC · {remaining}s left
+              </div>
+            )}
+
+            {phase === 'submitting' && (
+              <div className="skillcam-overlay small">
+                <span>Submitting assessment & generating AI evaluation...</span>
+              </div>
+            )}
+          </div>
+
+          {/* Camera Stage Toolbar (Aligned with Trainer) */}
+          <div className="skillcam-camera-toolbar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: isCameraOn ? '#22c55e' : '#94a3b8',
+                  boxShadow: isCameraOn ? '0 0 8px #22c55e' : 'none',
+                }}
+              />
+              <span style={{ fontSize: '13px', fontWeight: 500, color: '#475569' }}>
+                {isCameraOn ? 'Live Camera Feed Active' : 'Camera Inactive'}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {!isCameraOn ? (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={startCamera}
+                  disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
+                >
+                  ▶ Start camera
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={stopCamera}
+                  disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
+                >
+                  ⏹ Stop camera
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="skillcam-panel">
-          <p>
-            <strong>Task:</strong> {assessment.instruction}
-          </p>
-          <p className="text-muted">
-            Target: {assessment.ai_model.target_label} | Duration: {assessment.duration_seconds}s | Pass score:{' '}
-            {assessment.pass_threshold}%
-          </p>
+        {/* RIGHT COLUMN: Real-Time TVET Assessment HUD */}
+        <div className="skillcam-hud-column">
+          {/* Target & Task Spec Card */}
+          <div className="skillcam-spec-card">
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Assessment Task
+            </div>
+            <div style={{ fontSize: '15px', fontWeight: 600, color: '#0f172a', marginTop: 2 }}>
+              {assessment.instruction}
+            </div>
 
-          <div>
-            Live confidence: <strong>{liveConfidence.toFixed(1)}%</strong>
-          </div>
-          <div className="meter">
-            <div className={meterClass} style={{ width: `${Math.min(100, liveConfidence)}%` }} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 8, fontSize: '12.5px', color: '#64748b' }}>
+              <span>Target Action: <strong style={{ color: '#0f172a' }}>{assessment.ai_model?.target_label || 'Standard'}</strong></span>
+              <span>•</span>
+              <span>Duration: <strong style={{ color: '#0f172a' }}>{assessment.duration_seconds}s</strong></span>
+              <span>•</span>
+              <span>Pass Score: <strong style={{ color: '#0f172a' }}>{assessment.pass_threshold}%</strong></span>
+            </div>
           </div>
 
+          {/* Real-Time Target Confidence Meter */}
+          <div className="skillcam-meter-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+                Target Confidence
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {liveDetectedLabel && (
+                  <span className="badge" style={{ fontSize: '11px', background: '#f1f5f9', color: '#334155' }}>
+                    Class: {liveDetectedLabel}
+                  </span>
+                )}
+                <span
+                  style={{
+                    fontSize: '22px',
+                    fontWeight: 700,
+                    color: isHighConfidence ? '#16a34a' : isMedConfidence ? '#d97706' : '#dc2626',
+                  }}
+                >
+                  {liveConfidence.toFixed(1)}%
+                </span>
+              </div>
+            </div>
+
+            <div className="skillcam-progress-track">
+              <div
+                className="skillcam-progress-fill"
+                style={{
+                  width: `${Math.min(100, liveConfidence)}%`,
+                  background: isHighConfidence
+                    ? 'linear-gradient(90deg, #22c55e, #16a34a)'
+                    : isMedConfidence
+                    ? 'linear-gradient(90deg, #f59e0b, #d97706)'
+                    : 'linear-gradient(90deg, #ef4444, #dc2626)',
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#94a3b8', marginTop: 4 }}>
+              <span>0%</span>
+              <span style={{ color: '#64748b' }}>Pass Benchmark: {framePassConfidence}%</span>
+              <span>100%</span>
+            </div>
+          </div>
+
+          {/* Phase 1 SOP Sequence State Machine */}
+          {sopSteps.length > 0 && (
+            <div className="skillcam-sop-card">
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: 6 }}>
+                Required SOP Sequence (State Machine):
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {sopSteps.map((step, idx) => {
+                  const isDone = completedSopSteps.includes(idx);
+                  const isCurrent = currentSopStep === idx;
+                  return (
+                    <span
+                      key={idx}
+                      className={`badge ${isDone ? 'badge-green' : isCurrent ? 'badge-blue' : 'badge-gray'}`}
+                      style={{ fontSize: '11.5px', padding: '4px 8px' }}
+                    >
+                      {isDone ? '✓ ' : `${idx + 1}. `}{step}
+                    </span>
+                  );
+                })}
+              </div>
+              {sopViolation && (
+                <div style={{ color: 'var(--color-danger)', fontSize: '12px', fontWeight: 600, marginTop: 6 }}>
+                  ⚠ {sopViolation}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Recording Timer Meter */}
           {phase === 'recording' && (
-            <>
-              <div>
-                Recording... <strong>{remaining}s</strong> left (frames: {frameCount})
+            <div className="skillcam-recording-panel">
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600 }}>
+                <span>Recording in progress...</span>
+                <span>{remaining}s left (Frames: {frameCount})</span>
               </div>
-              <div className="meter">
-                <div className="meter-bar" style={{ width: `${timeProgress}%` }} />
+              <div className="skillcam-progress-track" style={{ marginTop: 6 }}>
+                <div
+                  className="skillcam-progress-fill"
+                  style={{ width: `${timeProgress}%`, background: '#2563eb' }}
+                />
               </div>
-            </>
+            </div>
           )}
 
           {phase === 'ready' && (
-            <p className="text-muted">
-              Position yourself in the frame, then press Start. A 3-second countdown begins, then perform the
-              task for {assessment.duration_seconds} seconds.
-            </p>
+            <div style={{ fontSize: '13px', color: '#64748b', lineHeight: 1.5 }}>
+              Position yourself in front of the camera, ensure good lighting, and click <strong>&quot;Start Assessment&quot;</strong>.
+              A 3-second countdown will start before the official recording begins.
+            </div>
           )}
 
-          <Alert>{submitError}</Alert>
+          {submitError && <Alert>{submitError}</Alert>}
 
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button variant="primary" onClick={startRecording} disabled={phase !== 'ready'}>
-              Start Assessment
+          {/* Action Buttons */}
+          <div style={{ display: 'flex', gap: 12, marginTop: 4 }}>
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={startRecording}
+              disabled={phase !== 'ready' || !isCameraOn}
+              style={{ flex: 2, justifyContent: 'center' }}
+            >
+              {phase === 'recording' ? 'Assessment in Progress...' : '▶ Start Assessment'}
             </Button>
-            <Button onClick={onCancel} disabled={phase === 'submitting'}>
+            <Button
+              size="lg"
+              onClick={onCancel}
+              disabled={phase === 'submitting'}
+              style={{ flex: 1, justifyContent: 'center' }}
+            >
               Cancel
             </Button>
           </div>

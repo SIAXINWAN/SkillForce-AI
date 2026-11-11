@@ -8,6 +8,12 @@ class AssessmentModule extends Model
 {
     protected $guarded = [];
 
+    protected $casts = [
+        'sop_sequence' => 'array',
+        'duration_seconds' => 'integer',
+        'pass_threshold' => 'float',
+    ];
+
     public function ownerCompany()
     {
         return $this->belongsTo(User::class, 'owner_company_id');

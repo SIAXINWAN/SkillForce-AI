@@ -8,4 +8,10 @@ return [
     'features' => [
         'model_trainer' => env('FEATURE_MODEL_TRAINER', false),
     ],
+
+    // Google Gemini API for Phase 2 Multimodal VLM Evaluation
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash'),
+    ],
 ];

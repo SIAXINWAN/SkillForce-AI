@@ -14,6 +14,12 @@ export default class ErrorBoundary extends React.Component {
     console.error('[ErrorBoundary caught error]', error, errorInfo);
   }
 
+  componentDidUpdate(prevProps) {
+    if (this.props.resetKey !== undefined && this.props.resetKey !== prevProps.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, error: null });
+    }
+  }
+
   resetError = () => {
     this.setState({ hasError: false, error: null });
   };

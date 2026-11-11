@@ -51,6 +51,22 @@ export default function CompanyAiModelListPage() {
     }
   };
 
+  const toggleStatus = async (model) => {
+    try {
+      const nextStatus = model.status === 'active' ? 'inactive' : 'active';
+      await client.post(`/company/ai-models/${model.id}`, {
+        name: model.name,
+        target_label: model.target_label,
+        status: nextStatus,
+      });
+      setNotice(`AI model status updated to ${nextStatus}.`);
+      setError('');
+      loadModels();
+    } catch (err) {
+      setError(parseApiError(err).message);
+    }
+  };
+
   const columns = [
     {
       key: 'name',
@@ -86,6 +102,13 @@ export default function CompanyAiModelListPage() {
       header: 'Actions',
       render: (r) => (
         <div style={{ display: 'flex', gap: 8 }} onClick={(e) => e.stopPropagation()}>
+          <Button
+            size="sm"
+            variant={r.status === 'active' ? 'default' : 'primary'}
+            onClick={() => toggleStatus(r)}
+          >
+            {r.status === 'active' ? 'Deactivate' : 'Activate'}
+          </Button>
           <Button size="sm" variant="danger" onClick={() => setToDelete(r)}>
             Delete
           </Button>
@@ -111,7 +134,7 @@ export default function CompanyAiModelListPage() {
       <Card>
         <div style={{ marginBottom: 16 }}>
           <p className="text-muted" style={{ margin: 0 }}>
-            These models are exclusively owned and visible to your company. You can train up to 5 models using the SkillCam trainer.
+            These models are exclusively owned and visible to your company. You can train up to 5 models using the SkillCam trainer. Click any row to view complete details.
           </p>
         </div>
 

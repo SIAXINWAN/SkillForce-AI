@@ -58,7 +58,10 @@ export default function AssessmentPage() {
   if (active) {
     return (
       <>
-        <PageHeader title="SkillCam Assessment" />
+        <PageHeader
+          title={`SkillCam Assessment: ${active.name}`}
+          action={<Button onClick={() => setActive(null)}>Cancel & Back</Button>}
+        />
         <SkillCamRunner
           key={active.id}
           applicationId={data.application_id}

@@ -17,13 +17,14 @@ class AiModelFileController extends Controller
         $isGlobal = $model->owner_company_id === null;
         $isOwner = $user?->isCompany() && $model->owner_company_id === $user->id;
         $isAdmin = $user?->isSuperadmin();
+        $isUsedInAssessment = $model->assessmentModules()->where('status', 'active')->exists();
         $isStudentApplicant = $user?->isStudent()
             && $user->applications()
                 ->whereHas('jobVacancy.assessmentModules', fn ($query) => $query
-                    ->where('ai_models.id', $model->id))
+                    ->where('assessment_modules.ai_model_id', $model->id))
                 ->exists();
 
-        abort_unless($isGlobal || $isOwner || $isAdmin || $isStudentApplicant, 404);
+        abort_unless($isGlobal || $isOwner || $isAdmin || $isUsedInAssessment || $isStudentApplicant, 404);
         $path = "ai_models/{$model->id}/{$file}";
 
         abort_unless(Storage::disk('local')->exists($path), 404);

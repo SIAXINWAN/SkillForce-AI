@@ -60,7 +60,7 @@ class OwnedAssessmentModuleController extends Controller
     private function assertModelAccess(Request $request, int $modelId): void
     {
         abort_unless(
-            $request->user()->ownedAiModels()->whereKey($modelId)->where('status', 'active')->exists()
+            $request->user()->ownedAiModels()->whereKey($modelId)->exists()
                 || \App\Models\AiModel::whereKey($modelId)->whereNull('owner_company_id')->where('status', 'active')->exists(),
             404
         );

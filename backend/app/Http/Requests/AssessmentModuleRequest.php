@@ -17,10 +17,15 @@ class AssessmentModuleRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'instruction' => ['required', 'string'],
+            'evaluation_scope' => ['nullable', 'string'],
             'ai_model_id' => ['required', 'integer', 'exists:ai_models,id'],
             'duration_seconds' => ['required', 'integer', 'between:5,60'],
             'pass_threshold' => ['required', 'numeric', 'between:0,100'],
             'status' => ['required', 'in:active,inactive'],
+            'sop_sequence' => ['nullable', 'array'],
+            'sop_sequence.*' => ['string', 'max:100'],
+            'attempt_limit' => ['nullable', 'string', 'in:one,many,two,three'],
+            'result_policy' => ['nullable', 'string', 'in:highest,last,latest'],
         ];
     }
 }

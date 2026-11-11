@@ -9,6 +9,8 @@ import ProfilePage from '../pages/company/ProfilePage';
 import ReviewQueuePage from '../pages/company/ReviewQueuePage.jsx';
 import TrainerPage from '../pages/company/TrainerPage';
 import CompanyAiModelListPage from '../pages/company/AiModelListPage';
+import CompanyAssessmentModuleListPage from '../pages/company/AssessmentModuleListPage';
+import CompanyAssessmentModuleFormPage from '../pages/company/AssessmentModuleFormPage';
 import WorkerListPage from '../pages/company/WorkerListPage';
 import WorkerDetailPage from '../pages/company/WorkerDetailPage';
 import OrderDetailPage from '../pages/company/OrderDetailPage';
@@ -39,4 +41,7 @@ export default [
   <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage />} />,
   <Route key="company-trainer" path="ai-models/train" element={<TrainerPage />} />,
   <Route key="company-ai-models" path="ai-models" element={<CompanyAiModelListPage />} />,
+  <Route key="company-modules" path="assessment-modules" element={<CompanyAssessmentModuleListPage />} />,
+  <Route key="company-modules-new" path="assessment-modules/new" element={<CompanyAssessmentModuleFormPage />} />,
+  <Route key="company-modules-edit" path="assessment-modules/:id/edit" element={<CompanyAssessmentModuleFormPage />} />,
 ];

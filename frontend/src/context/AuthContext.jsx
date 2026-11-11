@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import client from '../api/client';
+import client, { clearGetCache } from '../api/client';
 
 const AuthContext = createContext(null);
 
@@ -55,6 +55,7 @@ export function AuthProvider({ children }) {
       /* token may inactive，ignore */
     }
     localStorage.removeItem('token');
+    clearGetCache();
     setUser(null);
   };
 

@@ -57,6 +57,10 @@ class ApplicationResource extends JsonResource
                     'prediction_confidence' => (float) $r->prediction_confidence,
                     'skillcam_score' => (float) $r->skillcam_score,
                     'passed' => (bool) $r->passed,
+                    'evidence_url' => $r->evidence_path ? url('storage/' . $r->evidence_path) : null,
+                    'timeline' => $r->raw_result['timeline'] ?? [],
+                    'sop' => $r->raw_result['sop'] ?? null,
+                    'ai_evaluation' => $r->raw_result['ai_evaluation'] ?? null,
                     'completed_at' => $r->completed_at?->toISOString(),
                 ])->values()
             ),

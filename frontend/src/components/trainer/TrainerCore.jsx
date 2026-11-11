@@ -6,6 +6,7 @@
  * `saveEndpoint` prop and the page title.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import * as tf from '@tensorflow/tfjs';
 import client from '../../api/client';
 import { Alert, Button, Card, Input, PageHeader, Select } from '../ui';
@@ -92,7 +93,7 @@ function ClassCard({
   const progress = Math.round((item.images.length / MAX_IMAGES_PER_CLASS) * 100);
 
   const getCaptureTitle = () => {
-    if (isLocked) return 'Click "Edit classes & samples" on the right to make changes';
+    if (isLocked) return 'Click "Edit classes" on the right to make changes';
     if (!cameraActive) return 'Please start camera first';
     if (!hasName) return 'Enter a class name first';
     if (isFull) return 'Maximum images reached';
@@ -214,6 +215,7 @@ function ClassCard({
 
 // ── TrainerCore ───────────────────────────────────────────────────────────────
 export default function TrainerCore({ saveEndpoint, title, trainerTag, successMessage }) {
+  const navigate        = useNavigate();
   const videoRef        = useRef(null);
   const streamRef       = useRef(null);
   const backboneRef     = useRef(null);
@@ -241,6 +243,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const [targetLabel,   setTargetLabel]   = useState('');
   const [draftVersion,  setDraftVersion]  = useState(0);
   const [saved,         setSaved]         = useState(false);
+  const [savedModel,    setSavedModel]    = useState(null);
   const [liveTest,      setLiveTest]      = useState({ active: false, label: '', confidence: 0, frames: 0 });
   
   // Training & Saving progress state
@@ -316,36 +319,20 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
         cdownRef.current = null;
       }
 
-      // 3. Dispose models safely without throwing
+      // 3. Dispose models safely
+      // Note: Only dispose liveModelRef (independent standalone model). Do NOT double-dispose
+      // trainedModelRef / baseRef / backboneRef because they share layer references and will throw.
       try {
         if (liveModelRef.current && !liveModelRef.current.isDisposed) {
           liveModelRef.current.dispose();
         }
       } catch {}
       liveModelRef.current = null;
-
-      try {
-        if (trainedModelRef.current && !trainedModelRef.current.isDisposed) {
-          trainedModelRef.current.dispose();
-        }
-      } catch {}
       trainedModelRef.current = null;
-
-      try {
-        if (baseRef.current && !baseRef.current.isDisposed) {
-          baseRef.current.dispose();
-        }
-      } catch {}
       baseRef.current = null;
-
-      try {
-        if (backboneRef.current && !backboneRef.current.isDisposed) {
-          backboneRef.current.dispose();
-        }
-      } catch {}
       backboneRef.current = null;
 
-      // 4. Dispose embeddings
+      // 4. Dispose embeddings safely
       try {
         classesRef.current?.forEach((c) => {
           c.embeddings?.forEach((e) => {
@@ -739,7 +726,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   };
 
   const runLiveTestLoop = async (model, frameCount = 0) => {
-    if (!liveActiveRef.current || !videoRef.current || unmountedRef.current) return;
+    if (!liveActiveRef.current || !videoRef.current || unmountedRef.current || !model || model.isDisposed) return;
     try {
       const probs = await predictFrame({ model, imageSize: IMAGE_SIZE }, videoRef.current);
       if (!liveActiveRef.current || unmountedRef.current) return;
@@ -806,7 +793,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     body.append('name',         `Trainer v${draftVersion + 1}: ${activeClasses.map((c) => c.name.trim()).join(', ')}`);
     body.append('description',  `Trained in-browser: ${activeClasses.length} classes, ${totalImages} images, val_acc ${(metrics.validationAccuracy * 100).toFixed(0)}%.`);
     body.append('target_label', targetLabel);
-    body.append('status',       'inactive');
+    body.append('status',       'active');
     body.append('model_json',   exportedRef.current.model);
     body.append('metadata_json', exportedRef.current.metadata);
     body.append('weights_bin',  exportedRef.current.weights);
@@ -816,7 +803,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     setSavingProgress({ active: true, progress: 15, text: 'Packaging model weights & metadata…' });
 
     try {
-      await client.post(saveEndpoint, body, {
+      const res = await client.post(saveEndpoint, body, {
         onUploadProgress: (progressEvent) => {
           if (progressEvent.total) {
             const pct = Math.round((progressEvent.loaded / progressEvent.total) * 85) + 10;
@@ -828,6 +815,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       });
 
       setSavingProgress({ active: true, progress: 100, text: 'Model saved successfully!' });
+      setSavedModel(res.data?.data || null);
       setSaved(true);
       setStatus(successMessage);
     } catch (err) {
@@ -884,7 +872,39 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       <PageHeader title={title} />
 
       {error && <Alert>{error}</Alert>}
-      {saved && <Alert type="success">{successMessage}</Alert>}
+      {saved && (
+        <div style={{
+          marginBottom: 'var(--space-3)',
+          padding: '14px 18px',
+          borderRadius: 'var(--radius)',
+          background: '#f0fdf4',
+          border: '1px solid #86efac',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12
+        }}>
+          <div>
+            <div style={{ fontWeight: 700, color: '#166534', fontSize: '14.5px' }}>
+              ✓ AI Model Saved to Your Library!
+            </div>
+            <div style={{ fontSize: '13px', color: '#15803d', marginTop: 2 }}>
+              Step 1 complete. Turn this model into an Assessment Module with pass scores & SOP rules to attach to job vacancies.
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            onClick={() => navigate(
+              saveEndpoint.includes('/admin')
+                ? `/admin/assessment-modules/new?model_id=${savedModel?.id || ''}`
+                : `/company/assessment-modules/new?model_id=${savedModel?.id || ''}`
+            )}
+          >
+            👉 Next: Create Assessment Module →
+          </Button>
+        </div>
+      )}
 
       <Card>
         {/* ── ROW 1: Centered Camera Stage with Inline Start/Stop ── */}
@@ -973,7 +993,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
               {/* Step 2: Target Label Selection */}
               <div>
                 <Select
-                  label="Step 2: Choose Target Label *"
+                  label="Step 2: Choose Target Label "
                   value={targetLabel}
                   required
                   onChange={(e) => { setSaved(false); setError(''); setTargetLabel(e.target.value); }}
@@ -1066,24 +1086,47 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
                   </div>
                 )}
 
-                {/* Helpful hints (only show non-empty reason when relevant and not busy) */}
-                {!isTrained && trainDisabled && !trainingProgress.active && !busy && getTrainBlockReason() && (
-                  <div className="trainer-hint">
-                    ℹ {getTrainBlockReason()}
-                  </div>
-                )}
-                {isTrained && saveDisabled && !saved && !busy && getSaveBlockReason() && (
-                  <div className="trainer-hint">
-                    ℹ {getSaveBlockReason()}
-                  </div>
-                )}
+                {/* Helpful hints (single unified hint, never renders an empty hint) */}
+                {(() => {
+                  if (busy || trainingProgress.active) return null;
+                  const hintText = !isTrained
+                    ? (trainDisabled ? getTrainBlockReason() : '')
+                    : (saveDisabled && !saved ? getSaveBlockReason() : '');
+                  if (!hintText || !hintText.trim()) return null;
+                  return (
+                    <div className="trainer-hint">
+                      ℹ {hintText}
+                    </div>
+                  );
+                })()}
               </div>
 
-              {/* Live test results */}
+              {/* Live test results (prominently visible) */}
               {liveTest.frames > 0 && (
-                <div className="trainer-live-result">
-                  Live: <strong>{liveTest.label}</strong> ({(liveTest.confidence * 100).toFixed(1)}%) —
-                  {' '}{liveTest.frames} frames tested
+                <div
+                  className="trainer-live-result"
+                  style={{
+                    fontSize: '16px',
+                    padding: '12px 16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span style={{ fontWeight: 600, color: 'var(--color-primary)' }}>Live Detection:</span>
+                  <span style={{ fontSize: '18px', fontWeight: 700, color: '#1e3a8a' }}>
+                    {liveTest.label}
+                  </span>
+                  <span
+                    className="badge badge-green"
+                    style={{ fontSize: '14px', padding: '3px 10px', fontWeight: 700 }}
+                  >
+                    {(liveTest.confidence * 100).toFixed(1)}%
+                  </span>
+                  <span className="text-muted" style={{ fontSize: '12px', marginLeft: 'auto' }}>
+                    {liveTest.frames} frames tested
+                  </span>
                 </div>
               )}
 

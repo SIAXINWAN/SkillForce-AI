@@ -86,57 +86,141 @@ class AssessmentController extends Controller
         $scored = SkillCamScorer::score($data['frame_confidences'], $threshold);
         $passed = $scored['skillcam_score'] >= (float) $module->pass_threshold;
 
+        // SOP sequence verification (Phase 1 State Machine)
+        $sopResult = null;
+        if (!empty($module->sop_sequence) && is_array($module->sop_sequence) && count($module->sop_sequence) > 1 && !empty($data['timeline'])) {
+            $expected = $module->sop_sequence;
+            $timeline = $data['timeline'];
+
+            $observed = [];
+            foreach ($timeline as $entry) {
+                $label = $entry['label'] ?? null;
+                if ($label && (empty($observed) || end($observed) !== $label)) {
+                    $observed[] = $label;
+                }
+            }
+
+            $stepIdx = 0;
+            $violations = [];
+            $completedSteps = [];
+            foreach ($observed as $act) {
+                if ($stepIdx < count($expected) && $act === $expected[$stepIdx]) {
+                    $completedSteps[] = $act;
+                    $stepIdx++;
+                } elseif (in_array($act, array_slice($expected, $stepIdx + 1), true)) {
+                    $skippedStep = $expected[$stepIdx];
+                    $violations[] = "Skipped expected step '{$skippedStep}' directly to '{$act}'";
+                    $stepIdx = array_search($act, $expected, true) + 1;
+                    $completedSteps[] = $act;
+                }
+            }
+
+            $isCompliant = empty($violations) && count($completedSteps) >= count($expected);
+            if (!$isCompliant && empty($violations) && count($completedSteps) < count($expected)) {
+                $missing = array_slice($expected, count($completedSteps));
+                $violations[] = 'Incomplete SOP: missing step(s) ' . implode(', ', $missing);
+            }
+
+            $sopResult = [
+                'expected' => $expected,
+                'observed' => $observed,
+                'completed' => $completedSteps,
+                'compliant' => $isCompliant,
+                'violations' => $violations,
+            ];
+        }
+
+        // Process screenshot evidence if provided
+        $evidencePath = null;
+        if (!empty($data['evidence_image'])) {
+            $imageData = $data['evidence_image'];
+            if (preg_match('/^data:image\/(\w+);base64,/', $imageData, $type)) {
+                $imageData = substr($imageData, strpos($imageData, ',') + 1);
+                $ext = strtolower($type[1]) === 'png' ? 'png' : 'jpg';
+                $binary = base64_decode($imageData);
+                if ($binary !== false) {
+                    $evidencePath = "evidence/app_{$application->id}_mod_{$module->id}_" . time() . ".{$ext}";
+                    \Illuminate\Support\Facades\Storage::disk('public')->put($evidencePath, $binary);
+                }
+            }
+        }
+
+        // Phase 2 VLM Keyframes processing & Gemini Multimodal evaluation
+        $keyframes = $data['keyframes'] ?? [];
+        $keyframeUrls = [];
+        $nowTime = time();
+        foreach ($keyframes as $i => $kf) {
+            $rawImg = $kf['image'] ?? null;
+            if ($rawImg && preg_match('/^data:image\/(\w+);base64,/', $rawImg, $type)) {
+                $rawImg = substr($rawImg, strpos($rawImg, ',') + 1);
+                $ext = strtolower($type[1]) === 'png' ? 'png' : 'jpg';
+                $binary = base64_decode($rawImg);
+                if ($binary !== false) {
+                    $kfPath = "evidence/app_{$application->id}_mod_{$module->id}_kf_{$i}_{$nowTime}.{$ext}";
+                    \Illuminate\Support\Facades\Storage::disk('public')->put($kfPath, $binary);
+                    $keyframeUrls[] = [
+                        'stage' => $kf['stage'] ?? ('Frame ' . ($i + 1)),
+                        'time' => $kf['time'] ?? null,
+                        'url' => url("storage/{$kfPath}"),
+                    ];
+                }
+            }
+        }
+
+        $metrics = [
+            'score' => $scored['skillcam_score'],
+            'passed' => $passed,
+            'sop' => $sopResult,
+        ];
+        $aiEvaluation = \App\Services\GeminiEvaluationService::evaluate($module, $keyframes, $metrics);
+        if (!empty($keyframeUrls)) {
+            $aiEvaluation['keyframe_urls'] = $keyframeUrls;
+        }
+
         try {
-            $result = DB::transaction(function () use ($application, $module, $data, $scored, $passed, $threshold) {
+            $result = DB::transaction(function () use ($application, $module, $data, $scored, $passed, $threshold, $evidencePath, $sopResult, $aiEvaluation) {
                 $existingResult = ApplicationAssessmentResult::where('application_id', $application->id)
                     ->where('assessment_module_id', $module->id)
                     ->first();
 
-                if ($module->attempt_limit === 'one' && $existingResult) {
+                $attemptLimit = $module->pivot->attempt_limit ?? $module->attempt_limit ?? 'one';
+                $resultPolicy = $module->pivot->result_policy ?? $module->result_policy ?? 'last';
+
+                if ($attemptLimit === 'one' && $existingResult) {
                     throw new \RuntimeException('This assessment allows only one attempt.');
                 }
 
+                $updateData = [
+                    'prediction_confidence' => $scored['prediction_confidence'],
+                    'skillcam_score' => $scored['skillcam_score'],
+                    'passed' => $passed,
+                    'raw_result' => [
+                        'frame_count' => $scored['frame_count'],
+                        'frame_threshold' => $threshold,
+                        'frame_confidences' => $data['frame_confidences'],
+                        'timeline' => $data['timeline'] ?? [],
+                        'sop' => $sopResult,
+                        'ai_evaluation' => $aiEvaluation,
+                    ],
+                    'completed_at' => now(),
+                ];
+                if ($evidencePath) {
+                    $updateData['evidence_path'] = $evidencePath;
+                }
+
                 if (! $existingResult) {
-                    $result = ApplicationAssessmentResult::create([
+                    $result = ApplicationAssessmentResult::create(array_merge([
                         'application_id' => $application->id,
                         'assessment_module_id' => $module->id,
-                        'prediction_confidence' => $scored['prediction_confidence'],
-                        'skillcam_score' => $scored['skillcam_score'],
-                        'passed' => $passed,
-                        'raw_result' => [
-                            'frame_count' => $scored['frame_count'],
-                            'frame_threshold' => $threshold,
-                            'frame_confidences' => $data['frame_confidences'],
-                        ],
-                        'completed_at' => now(),
-                    ]);
-                } elseif ($module->result_policy === 'last') {
-                    $existingResult->update([
-                        'prediction_confidence' => $scored['prediction_confidence'],
-                        'skillcam_score' => $scored['skillcam_score'],
-                        'passed' => $passed,
-                        'raw_result' => [
-                            'frame_count' => $scored['frame_count'],
-                            'frame_threshold' => $threshold,
-                            'frame_confidences' => $data['frame_confidences'],
-                        ],
-                        'completed_at' => now(),
-                    ]);
+                        'evidence_path' => $evidencePath,
+                    ], $updateData));
+                } elseif ($resultPolicy === 'last') {
+                    $existingResult->update($updateData);
                     $result = $existingResult->fresh();
                 } else {
                     $result = $existingResult;
                     if ((float) $scored['skillcam_score'] > (float) $existingResult->skillcam_score) {
-                        $existingResult->update([
-                            'prediction_confidence' => $scored['prediction_confidence'],
-                            'skillcam_score' => $scored['skillcam_score'],
-                            'passed' => $passed,
-                            'raw_result' => [
-                                'frame_count' => $scored['frame_count'],
-                                'frame_threshold' => $threshold,
-                                'frame_confidences' => $data['frame_confidences'],
-                            ],
-                            'completed_at' => now(),
-                        ]);
+                        $existingResult->update($updateData);
                         $result = $existingResult->fresh();
                     }
                 }
@@ -172,6 +256,7 @@ class AssessmentController extends Controller
             'prediction_confidence' => (float) $r->prediction_confidence,
             'skillcam_score' => (float) $r->skillcam_score,
             'passed' => (bool) $r->passed,
+            'evidence_url' => $r->evidence_path ? url('storage/' . $r->evidence_path) : null,
             'completed_at' => $r->completed_at?->toISOString(),
         ];
     }

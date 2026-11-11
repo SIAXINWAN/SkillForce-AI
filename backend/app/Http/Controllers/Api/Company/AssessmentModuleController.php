@@ -17,7 +17,12 @@ class AssessmentModuleController extends Controller
                 $query->whereNull('owner_company_id')
                     ->orWhere('owner_company_id', $request->user()->id);
             })
-            ->whereHas('aiModel', fn ($query) => $query->where('status', 'active'))
+            ->whereHas('aiModel', function ($query) use ($request) {
+                $query->where(function ($q) use ($request) {
+                    $q->where('status', 'active')
+                        ->orWhere('owner_company_id', $request->user()->id);
+                });
+            })
             ->orderBy('name')
             ->get()
             ->map(fn ($m) => [
@@ -27,6 +32,7 @@ class AssessmentModuleController extends Controller
                 'instruction' => $m->instruction,
                 'duration_seconds' => $m->duration_seconds,
                 'pass_threshold' => (float) $m->pass_threshold,
+                'sop_sequence' => $m->sop_sequence ?? [],
                 'attempt_limit' => $m->attempt_limit ?? 'one',
                 'result_policy' => $m->attempt_limit === 'many' ? ($m->result_policy ?? 'last') : null,
                 'notify_student_before_retake' => (bool) ($m->notify_student_before_retake ?? false),
