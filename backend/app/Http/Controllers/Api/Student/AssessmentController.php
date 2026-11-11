@@ -32,6 +32,7 @@ class AssessmentController extends Controller
                 'instruction' => $m->instruction,
                 'duration_seconds' => $m->duration_seconds,
                 'pass_threshold' => (float) $m->pass_threshold,
+                'sop_sequence' => $m->sop_sequence,
                 'weight' => (int) $m->pivot->weight,
                 'is_required' => (bool) $m->pivot->is_required,
                 'attempt_limit' => $m->pivot->attempt_limit ?? 'one',
@@ -81,11 +82,6 @@ class AssessmentController extends Controller
             return $this->error('This assessment module is not part of the job.', 422);
         }
 
-        // The backend calculates all metrics, the browser only sends the raw frame confidences
-        $threshold = (float) config('skillforce.frame_pass_confidence');
-        $scored = SkillCamScorer::score($data['frame_confidences'], $threshold);
-        $passed = $scored['skillcam_score'] >= (float) $module->pass_threshold;
-
         // SOP sequence verification (Phase 1 State Machine)
         $sopResult = null;
         if (!empty($module->sop_sequence) && is_array($module->sop_sequence) && count($module->sop_sequence) > 1 && !empty($data['timeline'])) {
@@ -129,6 +125,11 @@ class AssessmentController extends Controller
                 'violations' => $violations,
             ];
         }
+
+        // The backend calculates all metrics, passing SOP result for fair holistic scoring
+        $threshold = (float) config('skillforce.frame_pass_confidence');
+        $scored = SkillCamScorer::score($data['frame_confidences'], $threshold, $sopResult);
+        $passed = $scored['skillcam_score'] >= (float) $module->pass_threshold;
 
         // Process screenshot evidence if provided
         $evidencePath = null;

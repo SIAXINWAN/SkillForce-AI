@@ -41,6 +41,7 @@ export default function SkillCamRunner({
   const peakFrameRef = useRef(null);
   const keyframesRef = useRef([]);
   const capturedStagesRef = useRef({ start: false, middle: false, end: false });
+  const smoothedConfidenceRef = useRef(null);
 
   const sopSteps = Array.isArray(assessment.sop_sequence) ? assessment.sop_sequence : [];
   const [currentSopStep, setCurrentSopStep] = useState(0);
@@ -49,6 +50,7 @@ export default function SkillCamRunner({
   const sopStepRef = useRef(0);
   const sopCompletedRef = useRef([]);
   const sopStepFramesRef = useRef(0);
+  const sopViolationFramesRef = useRef(0);
 
   const [isCameraOn, setIsCameraOn] = useState(false);
   // phase: loading | ready | countdown | recording | submitting
@@ -89,7 +91,13 @@ export default function SkillCamRunner({
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        try {
+          await videoRef.current.play();
+        } catch (playErr) {
+          if (playErr.name !== 'AbortError') {
+            throw playErr;
+          }
+        }
       }
       setIsCameraOn(true);
       return true;
@@ -129,7 +137,20 @@ export default function SkillCamRunner({
       busyRef.current = true;
       try {
         const probs = await predictFrame(loaded, video);
-        const confidence = probs[targetIndexRef.current] * 100;
+
+        // In multi-step SOP mode, dynamically track confidence of the current active SOP step
+        let activeIdx = targetIndexRef.current;
+        if (sopSteps.length > 0 && sopStepRef.current < sopSteps.length) {
+          const stepLabel = sopSteps[sopStepRef.current];
+          const idx = loaded.labels.indexOf(stepLabel);
+          if (idx !== -1) activeIdx = idx;
+        }
+
+        const rawConfidence = probs[activeIdx] * 100;
+        smoothedConfidenceRef.current = smoothedConfidenceRef.current === null
+          ? rawConfidence
+          : (smoothedConfidenceRef.current * 0.35 + rawConfidence * 0.65);
+        const confidence = Math.round(smoothedConfidenceRef.current * 10) / 10;
         setLiveConfidence(confidence);
 
         const bestClassIdx = probs.reduce((maxI, p, i, arr) => (p > arr[maxI] ? i : maxI), 0);
@@ -152,58 +173,79 @@ export default function SkillCamRunner({
             const expectedLabel = sopSteps[sopStepRef.current];
             if (bestLabel === expectedLabel) {
               sopStepFramesRef.current += 1;
+              sopViolationFramesRef.current = 0;
               if (sopStepFramesRef.current >= 3 && !sopCompletedRef.current.includes(sopStepRef.current)) {
-                sopCompletedRef.current.push(sopStepRef.current);
+                const completedIdx = sopStepRef.current;
+                sopCompletedRef.current.push(completedIdx);
                 setCompletedSopSteps([...sopCompletedRef.current]);
+
+                // Keyframe Capture: capture crystal-clear image while student is demonstrating this exact SOP step!
+                const stepImg = captureFrame(video);
+                if (stepImg) {
+                  keyframesRef.current.push({
+                    stage: `Step ${completedIdx + 1} (${expectedLabel})`,
+                    time: Math.round(((performance.now() - recordStartRef.current) / 1000) * 10) / 10,
+                    image: stepImg,
+                  });
+                }
+
                 if (sopStepRef.current < sopSteps.length - 1) {
                   sopStepRef.current += 1;
                   setCurrentSopStep(sopStepRef.current);
                   sopStepFramesRef.current = 0;
+                  // reset smoothed confidence when switching steps to reflect new target immediately
+                  smoothedConfidenceRef.current = null;
                 }
               }
             } else {
+              // Debounce sequence violation: only trigger when a future step is recognized with high confidence for 3 frames
               const futureIndex = sopSteps.indexOf(bestLabel);
-              if (futureIndex > sopStepRef.current) {
-                const skippedStep = sopSteps[sopStepRef.current];
-                setSopViolation(`Sequence warning: detected "${bestLabel}" before finishing "${skippedStep}"`);
+              if (futureIndex > sopStepRef.current && confidence >= 70) {
+                sopViolationFramesRef.current += 1;
+                if (sopViolationFramesRef.current >= 3) {
+                  const skippedStep = sopSteps[sopStepRef.current];
+                  setSopViolation(`Sequence warning: detected "${bestLabel}" before finishing "${skippedStep}"`);
+                }
+              } else {
+                sopViolationFramesRef.current = 0;
               }
             }
-          }
-
-          // Phase 2 VLM: Capture keyframes (Start, Middle, Ending)
-          const elapsed = performance.now() - recordStartRef.current;
-          const progressPct = elapsed / durationMs;
-          if (!capturedStagesRef.current.start && progressPct >= 0.15) {
-            capturedStagesRef.current.start = true;
-            const img = captureFrame(video);
-            if (img) {
-              keyframesRef.current.push({
-                stage: 'Beginning Stage',
-                time: Math.round((elapsed / 1000) * 10) / 10,
-                image: img,
-              });
+          } else {
+            // Single Action Mode (No SOP): Capture Beginning, Operation, and Ending stages
+            const elapsed = performance.now() - recordStartRef.current;
+            const progressPct = elapsed / durationMs;
+            if (!capturedStagesRef.current.start && progressPct >= 0.15) {
+              capturedStagesRef.current.start = true;
+              const img = captureFrame(video);
+              if (img) {
+                keyframesRef.current.push({
+                  stage: 'Beginning Stage',
+                  time: Math.round((elapsed / 1000) * 10) / 10,
+                  image: img,
+                });
+              }
             }
-          }
-          if (!capturedStagesRef.current.middle && progressPct >= 0.5) {
-            capturedStagesRef.current.middle = true;
-            const img = captureFrame(video);
-            if (img) {
-              keyframesRef.current.push({
-                stage: 'Operation Stage',
-                time: Math.round((elapsed / 1000) * 10) / 10,
-                image: img,
-              });
+            if (!capturedStagesRef.current.middle && (confidence >= 75 || progressPct >= 0.5)) {
+              capturedStagesRef.current.middle = true;
+              const img = captureFrame(video);
+              if (img) {
+                keyframesRef.current.push({
+                  stage: 'Operation Stage',
+                  time: Math.round((elapsed / 1000) * 10) / 10,
+                  image: img,
+                });
+              }
             }
-          }
-          if (!capturedStagesRef.current.end && progressPct >= 0.85) {
-            capturedStagesRef.current.end = true;
-            const img = captureFrame(video);
-            if (img) {
-              keyframesRef.current.push({
-                stage: 'Ending Stage',
-                time: Math.round((elapsed / 1000) * 10) / 10,
-                image: img,
-              });
+            if (!capturedStagesRef.current.end && progressPct >= 0.85) {
+              capturedStagesRef.current.end = true;
+              const img = captureFrame(video);
+              if (img) {
+                keyframesRef.current.push({
+                  stage: 'Ending Stage',
+                  time: Math.round((elapsed / 1000) * 10) / 10,
+                  image: img,
+                });
+              }
             }
           }
 
@@ -273,6 +315,16 @@ export default function SkillCamRunner({
 
     setPhase('submitting');
     try {
+      if (keyframesRef.current.length === 0 && videoRef.current) {
+        const fallbackImg = captureFrame(videoRef.current);
+        if (fallbackImg) {
+          keyframesRef.current.push({
+            stage: 'Completion Stage',
+            time: Math.round(((performance.now() - recordStartRef.current) / 1000) * 10) / 10,
+            image: fallbackImg,
+          });
+        }
+      }
       const evidenceImage = peakFrameRef.current || captureFrame(videoRef.current);
       const res = await client.post(
         `/student/applications/${applicationId}/assessment-results`,
@@ -295,6 +347,7 @@ export default function SkillCamRunner({
 
   const startRecording = async () => {
     setSubmitError('');
+    smoothedConfidenceRef.current = null;
     if (!isCameraOn) {
       const ok = await startCamera();
       if (!ok) return;
@@ -325,6 +378,12 @@ export default function SkillCamRunner({
     recordingRef.current = true;
     setPhase('recording');
     submitTimerRef.current = setTimeout(submit, assessment.duration_seconds * 1000);
+  };
+
+  const handleEarlyFinish = () => {
+    if (phase !== 'recording') return;
+    clearTimeout(submitTimerRef.current);
+    submit();
   };
 
   const timeProgress =
@@ -443,7 +502,7 @@ export default function SkillCamRunner({
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 8, fontSize: '12.5px', color: '#64748b' }}>
-              <span>Target Action: <strong style={{ color: '#0f172a' }}>{assessment.ai_model?.target_label || 'Standard'}</strong></span>
+              <span>Target: <strong style={{ color: '#0f172a' }}>{sopSteps.length > 0 && currentSopStep < sopSteps.length ? `Step ${currentSopStep + 1} (${sopSteps[currentSopStep]})` : (assessment.ai_model?.target_label || 'Standard')}</strong></span>
               <span>•</span>
               <span>Duration: <strong style={{ color: '#0f172a' }}>{assessment.duration_seconds}s</strong></span>
               <span>•</span>
@@ -455,7 +514,7 @@ export default function SkillCamRunner({
           <div className="skillcam-meter-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
-                Target Confidence
+                {sopSteps.length > 0 && currentSopStep < sopSteps.length ? `Step Confidence (${sopSteps[currentSopStep]})` : 'Target Confidence'}
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {liveDetectedLabel && (
@@ -551,15 +610,34 @@ export default function SkillCamRunner({
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', gap: 12, marginTop: 4 }}>
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={startRecording}
-              disabled={phase !== 'ready' || !isCameraOn}
-              style={{ flex: 2, justifyContent: 'center' }}
-            >
-              {phase === 'recording' ? 'Assessment in Progress...' : '▶ Start Assessment'}
-            </Button>
+            {phase === 'recording' ? (
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={handleEarlyFinish}
+                style={{
+                  flex: 2,
+                  justifyContent: 'center',
+                  background: 'linear-gradient(135deg, #16a34a, #15803d)',
+                  borderColor: '#15803d',
+                  color: '#ffffff',
+                  fontWeight: 700,
+                  boxShadow: '0 2px 4px rgba(22, 163, 74, 0.25)',
+                }}
+              >
+                ✓ I&apos;ve Finished — Submit Now
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={startRecording}
+                disabled={phase !== 'ready' || !isCameraOn}
+                style={{ flex: 2, justifyContent: 'center' }}
+              >
+                ▶ Start Assessment
+              </Button>
+            )}
             <Button
               size="lg"
               onClick={onCancel}

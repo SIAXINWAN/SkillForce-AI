@@ -52,35 +52,32 @@ class GeminiEvaluationService
     ): ?array {
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent?key={$apiKey}";
 
-        $prompt = "You are a professional industrial safety and TVET skill inspector evaluating a student's practical demonstration.\n"
-            . "Assessment Task: {$module->name}\n"
-            . "Instruction: {$module->instruction}\n"
-            . "Target Action: " . ($module->aiModel?->target_label ?? 'Standard Posture') . "\n"
-            . "Required SOP Sequence: " . implode(' -> ', $module->sop_sequence ?? ['Standard']) . "\n"
-            . "Measured Confidence Score: {$metrics['score']}%\n"
-            . "Passed Threshold ({$module->pass_threshold}%): " . ($metrics['passed'] ? 'Yes' : 'No') . "\n";
+        $targetAction = $module->aiModel?->target_label ?? 'Standard Posture';
+        $prompt = "You are an expert practical skill evaluator reviewing a candidate's webcam demonstration for an employer.\n"
+            . "CRITICAL INSTRUCTION: You MUST write your response strictly in English only. Never output Chinese or any other language.\n"
+            . "Task Name: {$module->name}\n"
+            . "Task Instruction: {$module->instruction}\n"
+            . "Target Action: {$targetAction}\n"
+            . "Expected SOP Sequence: " . implode(' -> ', $module->sop_sequence ?? [$targetAction]) . "\n"
+            . "Measured Score: {$metrics['score']}%\n"
+            . "Passing Threshold ({$module->pass_threshold}%): " . ($metrics['passed'] ? 'Passed' : 'Failed') . "\n";
 
         if (!empty($module->evaluation_scope)) {
-            $prompt .= "Employer Inspection Scope & Checklist: {$module->evaluation_scope}\n";
+            $prompt .= "Employer Inspection Scope: {$module->evaluation_scope}\n";
         }
 
         if (!empty($metrics['sop']['violations'])) {
             $prompt .= "SOP Violations: " . implode('; ', $metrics['sop']['violations']) . "\n";
         }
 
-        $prompt .= "\nExamine the provided sequential keyframe images (beginning, middle, ending). "
-            . "Provide a professional, constructive evaluation in fluent English for the employer's hiring manager and technical examiner.\n"
-            . "Return ONLY valid JSON with this exact schema (in English):\n"
+        $prompt .= "\nExamine the provided keyframe images. Evaluate whether the candidate demonstrated the required target action ('{$targetAction}'). "
+            . "Do NOT assume industrial PPE (like safety goggles, helmet, or gloves) or factory surroundings are required unless explicitly stated in the Employer Inspection Scope.\n"
+            . "Provide a direct, plain-English summary (1-2 sentences) for a busy hiring manager explaining what the candidate demonstrated and why they passed or need improvement.\n"
+            . "Language Requirement: Strictly English only.\n"
+            . "Return ONLY valid JSON with this exact schema:\n"
             . "{\n"
             . "  \"overall_rating\": \"Excellent\" | \"Good\" | \"Pass\" | \"Needs Improvement\",\n"
-            . "  \"summary\": \"One concise sentence summarizing the candidate's practical performance.\",\n"
-            . "  \"key_observations\": [\n"
-            . "    \"Beginning Phase: Specific observation on readiness and PPE donning\",\n"
-            . "    \"Operation Phase: Specific observation on tool handling, gesture, and procedural compliance\",\n"
-            . "    \"Ending Phase: Specific observation on completion, equipment reset, and safe wrap-up\"\n"
-            . "  ],\n"
-            . "  \"safety_risks\": [\"Specific safety hazard observed, or empty array if none\"],\n"
-            . "  \"suggestions\": [\"Specific actionable practical improvement advice\"]\n"
+            . "  \"summary\": \"Direct 1-2 sentence summary strictly in English.\"\n"
             . "}";
 
         $parts = [['text' => $prompt]];
@@ -138,44 +135,28 @@ class GeminiEvaluationService
 
         if ($score >= 88 && !$hasViolation) {
             $rating = 'Excellent';
-            $summary = 'The candidate demonstrated proficient practical execution, strictly following safety regulations and standard operational postures.';
+            $summary = 'Candidate demonstrated clear, confident execution and followed all standard procedures.';
         } elseif ($score >= 70 && !$hasViolation) {
             $rating = 'Good';
-            $summary = 'The candidate completed the core operations in accordance with standard safety protocols with clear procedural awareness.';
+            $summary = 'Candidate met the required skill threshold and followed the operational sequence.';
         } elseif ($passed) {
             $rating = 'Pass';
-            $summary = 'The candidate achieved the minimum passing benchmark, though finer handling precision and posture stability can be improved.';
+            $summary = 'Candidate reached the passing threshold, though confidence and precision could be higher.';
         } else {
             $rating = 'Needs Improvement';
-            $summary = 'The candidate showed notable deviations from the standard industrial posture and protocol guidelines; remedial practice recommended.';
-        }
-
-        $observations = [
-            'Beginning Phase: The candidate promptly oriented towards the camera and completed initial pre-work setup.',
-            "Operation Phase: The primary skill demonstration aligned with the '{$module->name}' guidelines, maintaining a {$score}% measured confidence level.",
-            'Ending Phase: The practical demonstration concluded steadily, completing the required assessment sequence.',
-        ];
-
-        $risks = [];
-        if ($hasViolation) {
-            foreach ($sop['violations'] as $v) {
-                $risks[] = "SOP Violation: {$v}. Operating out of proper sequence poses potential workplace risk.";
+            if ($hasViolation) {
+                $summary = 'Candidate did not complete the required SOP sequence steps in order.';
+            } else {
+                $summary = "Candidate's measured score ({$score}%) was below the passing threshold of {$module->pass_threshold}%.";
             }
-        } elseif ($score < 60) {
-            $risks[] = 'Posture stability was inconsistent during operation, which may cause handling errors in live work environments.';
         }
-
-        $suggestions = [
-            'Reinforce standard muscle memory regarding grip distance, angles, and camera-facing posture during practical drills.',
-            'Recommended to undergo targeted pre-job onboarding practice before operating in live workshops.',
-        ];
 
         return [
             'overall_rating' => $rating,
             'summary' => $summary,
-            'key_observations' => $observations,
-            'safety_risks' => $risks,
-            'suggestions' => $suggestions,
+            'key_observations' => [],
+            'safety_risks' => $hasViolation ? $sop['violations'] : [],
+            'suggestions' => [],
         ];
     }
 }
