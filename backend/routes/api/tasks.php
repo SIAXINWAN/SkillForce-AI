@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Student\PortfolioController;
+use App\Http\Controllers\Api\Student\ReceiptController;
 use App\Http\Controllers\Api\Student\TaskController;
 use App\Http\Controllers\Api\Student\TaskProgressLogController;
 use Illuminate\Support\Facades\Route;
@@ -16,4 +17,9 @@ Route::prefix('student')->middleware(['auth:sanctum', 'role:student'])->group(fu
     Route::post('tasks/{id}/progress-log', [TaskProgressLogController::class, 'store']);
     Route::get('tasks/{id}/progress-log', [TaskProgressLogController::class, 'index']);
     Route::get('proof-files/{id}', [TaskProgressLogController::class, 'downloadStudent']);
+    Route::post('tasks/{id}/receipts', [ReceiptController::class, 'store']);
+    Route::get('receipts', [ReceiptController::class, 'index']);
+    Route::get('receipts/{id}', [ReceiptController::class, 'show']);
+    Route::get('receipts/{id}/download', [ReceiptController::class, 'download']);
+    Route::delete('receipts/{id}', [ReceiptController::class, 'destroy']);
 });
