@@ -1,13 +1,49 @@
-import client from '../api/client';
+import client from "../api/client";
+
+async function fetchBlob(url) {
+  const res = await client.get(url, { responseType: "blob" });
+  return res.data;
+}
 
 // Download a file from an authenticated endpoint (a plain link cannot send the login token)
-export async function downloadFile(url, fileName = 'download') {
-  const res = await client.get(url, { responseType: 'blob' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(res.data);
+export async function downloadFile(url, fileName = "download") {
+  const blob = await fetchBlob(url);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
   link.download = fileName;
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(link.href);
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// Open a file (for example a PDF) in a new tab.
+// The tab is opened first, synchronously, so that pop-up blockers allow it.
+export async function openFile(url) {
+  const tab = window.open("", "_blank");
+  if (!tab) {
+    throw new Error(
+      "The browser blocked the new tab. Allow pop-ups for this site or use Download.",
+    );
+  }
+
+  try {
+    const blob = await fetchBlob(url);
+    const blobUrl = URL.createObjectURL(blob);
+    tab.location.href = blobUrl;
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (err) {
+    tab.close();
+    throw err;
+  }
+}
+
+// With responseType "blob" an error body is a Blob, so the message has to be read from it
+export async function fileErrorMessage(err) {
+  try {
+    const text = await err.response.data.text();
+    return JSON.parse(text).message || "Failed to open the file.";
+  } catch {
+    return err.message || "Failed to open the file.";
+  }
 }
