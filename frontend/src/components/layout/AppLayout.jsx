@@ -246,62 +246,53 @@ export default function AppLayout() {
       </header>
 
       <aside className="sidebar" aria-label={`${user.role} navigation`}>
-        {/* Scrollable Navigation Menu */}
-        <div className="sidebar-nav">
-          {MENUS[user.role].map((m, idx) => {
-            if (m.section) {
-              return collapsed ? (
-                <div key={`sec-${idx}`} className="sidebar-divider" />
-              ) : (
-                <div key={`sec-${idx}`} className="sidebar-section-title">
-                  {m.section}
-                </div>
+        <div className="sidebar-content">
+          {/* Main Navigation Menu (Includes Account -> My Profile) */}
+          <div className="sidebar-nav">
+            {MENUS[user.role].map((m, idx) => {
+              if (m.section) {
+                return collapsed ? (
+                  <div key={`sec-${idx}`} className="sidebar-divider" />
+                ) : (
+                  <div key={`sec-${idx}`} className="sidebar-section-title">
+                    {m.section}
+                  </div>
+                );
+              }
+              return (
+                <NavLink
+                  key={m.to}
+                  to={m.to}
+                  end={m.end}
+                  title={collapsed ? m.label : undefined}
+                  aria-label={m.label}
+                  className={({ isActive }) => 'sidebar-link' + (isActive ? ' active' : '')}
+                >
+                  <MenuIcon label={m.label} />
+                  <span className="sidebar-link-label">{m.label}</span>
+                </NavLink>
               );
-            }
-            return (
-              <NavLink
-                key={m.to}
-                to={m.to}
-                end={m.end}
-                title={collapsed ? m.label : undefined}
-                aria-label={m.label}
-                className={({ isActive }) => 'sidebar-link' + (isActive ? ' active' : '')}
-              >
-                <MenuIcon label={m.label} />
-                <span className="sidebar-link-label">{m.label}</span>
-              </NavLink>
-            );
-          })}
-        </div>
+            })}
+          </div>
 
-        {/* Pinned Bottom Footer: Profile (if available) & Logout */}
-        <div className="sidebar-footer">
-          {profilePath && (
-            <NavLink
-              to={profilePath}
-              title={collapsed ? 'My Profile' : undefined}
-              aria-label="My Profile"
-              className={({ isActive }) => 'sidebar-link' + (isActive ? ' active' : '')}
+          {/* Simple Bottom: Logout & Slogan with unified background, natural flow */}
+          <div className="sidebar-bottom">
+            <div className="sidebar-divider" />
+            <button
+              type="button"
+              className="sidebar-link sidebar-logout-btn"
+              onClick={logout}
+              title={collapsed ? 'Logout' : undefined}
+              aria-label="Logout"
             >
-              <ProfileIcon />
-              <span className="sidebar-link-label">My Profile</span>
-            </NavLink>
-          )}
+              <LogoutIcon />
+              <span className="sidebar-link-label">Logout</span>
+            </button>
 
-          <button
-            type="button"
-            className="sidebar-link sidebar-logout-btn"
-            onClick={logout}
-            title={collapsed ? 'Logout' : undefined}
-            aria-label="Logout"
-          >
-            <LogoutIcon />
-            <span className="sidebar-link-label">Logout</span>
-          </button>
-
-          {/* Unobtrusive Italic Brand Slogan */}
-          <div className="sidebar-footer-brand">
-            <span className="sidebar-footer-slogan">Show Your Skills. Land the Role.</span>
+            {/* Unobtrusive Italic Brand Slogan */}
+            <div className="sidebar-footer-brand">
+              <span className="sidebar-footer-slogan">Show Your Skills. Land the Role.</span>
+            </div>
           </div>
         </div>
       </aside>

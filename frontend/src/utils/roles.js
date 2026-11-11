@@ -22,6 +22,8 @@ export const MENUS = {
     { to: '/company/workers', label: 'Workers' },
     { to: '/company/orders', label: 'Client Orders' },
     { to: '/company/reviews', label: 'Task Reviews' },
+    { section: 'Account' },
+    { to: '/company/profile', label: 'My Profile' },
   ],
   student: [
     { section: 'Career' },
@@ -31,5 +33,7 @@ export const MENUS = {
     { section: 'Tasks & Portfolio' },
     { to: '/student/tasks', label: 'My Tasks' },
     { to: '/student/portfolio', label: 'Digital Portfolio' },
+    { section: 'Account' },
+    { to: '/student/profile', label: 'My Profile' },
   ],
 };
