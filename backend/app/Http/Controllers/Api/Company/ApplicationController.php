@@ -17,6 +17,33 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApplicationController extends Controller
 {
+    // List all candidates across all company jobs (GET /company/applications)
+    public function candidates(Request $request): JsonResponse
+    {
+        $companyJobIds = $request->user()->jobVacancies()->pluck('id');
+
+        $query = Application::whereIn('job_vacancy_id', $companyJobIds)
+            ->with(['student.studentProfile', 'jobVacancy', 'assessmentResults.assessmentModule']);
+
+        if ($jobId = $request->query('job_id')) {
+            $query->where('job_vacancy_id', $jobId);
+        }
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($search = $request->query('search')) {
+            $query->whereHas('student', fn($q) => $q->where('name', 'like', "%{$search}%"));
+        }
+
+        $applications = $query
+            ->orderByRaw('job_match_percent is null')
+            ->orderByDesc('job_match_percent')
+            ->orderByDesc('id')
+            ->paginate(15);
+
+        return $this->paginated($applications, ApplicationResource::class);
+    }
+
     // List candidates of one job (GET /company/jobs/{id}/applications)
     public function index(Request $request, string $jobId): JsonResponse
     {
@@ -158,6 +185,7 @@ class ApplicationController extends Controller
         return (new ApplicationResource(
             $application->load([
                 'jobVacancy.company.companyProfile',
+                'jobVacancy.assessmentModules',
                 'student.studentProfile',
                 'assessmentResults.assessmentModule',
                 'events' => fn($q) => $q->latest('id'),

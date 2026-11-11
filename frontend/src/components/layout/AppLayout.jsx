@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
@@ -156,6 +156,7 @@ function LogoutIcon({ className = 'sidebar-nav-svg' }) {
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
   const isStudent = user.role === 'student';
   const drawerKey = `talentry-drawer-collapsed-${user.role}`;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(drawerKey) === 'true');
@@ -241,6 +242,16 @@ export default function AppLayout() {
                   </div>
                 );
               }
+              const isCandidatesActive = (m.label === 'Candidates' || m.label === 'My Applications') && (
+                location.pathname.startsWith('/company/applications') ||
+                location.pathname.startsWith('/student/applications') ||
+                location.pathname.includes('/applications')
+              );
+              const isJobVacanciesActive = (m.label === 'Job Vacancies' || m.label === 'Job Board') && (
+                (location.pathname.startsWith('/company/jobs') || location.pathname.startsWith('/student/jobs')) &&
+                !location.pathname.includes('/applications')
+              );
+
               return (
                 <NavLink
                   key={m.to}
@@ -248,7 +259,15 @@ export default function AppLayout() {
                   end={m.end}
                   title={collapsed ? m.label : undefined}
                   aria-label={m.label}
-                  className={({ isActive }) => 'sidebar-link' + (isActive ? ' active' : '')}
+                  className={({ isActive }) => {
+                    let active = isActive;
+                    if (m.label === 'Candidates' || m.label === 'My Applications') {
+                      active = isCandidatesActive;
+                    } else if (m.label === 'Job Vacancies' || m.label === 'Job Board') {
+                      active = isJobVacanciesActive;
+                    }
+                    return 'sidebar-link' + (active ? ' active' : '');
+                  }}
                 >
                   <MenuIcon label={m.label} />
                   <span className="sidebar-link-label">{m.label}</span>

@@ -19,6 +19,7 @@ Route::prefix('student')->middleware(['auth:sanctum', 'role:student'])->group(fu
 });
 
 Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(function () {
+    Route::get('applications', [CompanyApplicationController::class, 'candidates']);
     Route::get('jobs/{id}/applications', [CompanyApplicationController::class, 'index']);
     Route::get('applications/{id}', [CompanyApplicationController::class, 'show']);
     Route::get('applications/{id}/resume', [CompanyApplicationController::class, 'resume']);

@@ -25,8 +25,8 @@ class DashboardController extends Controller
             ],
             'company' => [
                 ['key' => 'open_jobs', 'label' => 'Open Jobs', 'value' => $user->jobVacancies()->where('status', 'open')->count()],
-                ['key' => 'applicants', 'label' => 'Total Applicants', 'value' => $user->jobVacancies()->withCount('applications')->get()->sum('applications_count')],
-                ['key' => 'hired_candidates', 'label' => 'Hired Candidates', 'value' => $user->jobVacancies()->whereHas('applications', fn ($query) => $query->where('status', 'hired'))->withCount(['applications' => fn ($query) => $query->where('status', 'hired')])->get()->sum('applications_count')],
+                ['key' => 'applicants', 'label' => 'Total Applicants', 'value' => Application::whereIn('job_vacancy_id', $user->jobVacancies()->pluck('id'))->count()],
+                ['key' => 'hired_candidates', 'label' => 'Hired Candidates', 'value' => Application::whereIn('job_vacancy_id', $user->jobVacancies()->pluck('id'))->where('status', 'hired')->count()],
             ],
             'student' => [
                 ['key' => 'available_jobs', 'label' => 'Available Jobs', 'value' => JobVacancy::open()->count()],
