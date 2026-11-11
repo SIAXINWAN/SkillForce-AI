@@ -37,7 +37,7 @@ class ApplicationController extends Controller
             ->orderByRaw('job_match_percent is null')
             ->orderByDesc('job_match_percent')
             ->orderByDesc('id')
-            ->paginate(10);
+            ->paginate(15);
 
         return $this->paginated($applications, ApplicationResource::class);
     }

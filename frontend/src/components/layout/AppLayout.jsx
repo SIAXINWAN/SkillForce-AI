@@ -1,9 +1,8 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
 import { MENUS } from '../../utils/roles';
-import { Button } from '../ui';
 import NotificationBell from './NotificationBell';
 import ErrorBoundary from '../common/ErrorBoundary';
 
@@ -83,6 +82,14 @@ function MenuIcon({ label, className = 'sidebar-nav-svg' }) {
           <polyline points="10 9 9 9 8 9" />
         </svg>
       );
+    case 'My Tasks':
+      return (
+        <svg {...props}>
+          <path d="M9 11l3 3L22 4" />
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        </svg>
+      );
     case 'Workers':
       return (
         <svg {...props}>
@@ -127,11 +134,30 @@ function MenuIcon({ label, className = 'sidebar-nav-svg' }) {
   }
 }
 
+function LogoutIcon({ className = 'sidebar-nav-svg' }) {
+  return (
+    <svg
+      className={className}
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
+
 export default function AppLayout() {
   const { user, logout } = useAuth();
-  const location = useLocation();
   const isStudent = user.role === 'student';
-  const drawerKey = `drawer-collapsed-${user.role}`;
+  const drawerKey = `talentry-drawer-collapsed-${user.role}`;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(drawerKey) === 'true');
 
   const toggleDrawer = () => {
@@ -141,84 +167,129 @@ export default function AppLayout() {
     });
   };
 
+  const profilePath =
+    user.role === 'company'
+      ? '/company/profile'
+      : user.role === 'student'
+      ? '/student/profile'
+      : null;
+
   const layout = (
     <div className={`app-shell${collapsed ? ' drawer-collapsed' : ''}`}>
       <header className="topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {/* Claude-style Icon-Only Sidebar Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {/* Brand Logo & Title as the Toggle Button */}
           <button
             type="button"
-            className="sidebar-toggle-btn"
+            className="brand-toggle-btn"
             onClick={toggleDrawer}
-            aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'}
-            title={collapsed ? 'Show sidebar' : 'Hide sidebar'}
+            title={collapsed ? 'Click to expand sidebar' : 'Click to collapse sidebar'}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <svg
-              width="19"
-              height="19"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{
-                transition: 'transform 0.2s ease',
-                transform: collapsed ? 'rotate(180deg)' : 'none',
-              }}
-            >
-              <rect x="3" y="3" width="18" height="18" rx="3" ry="3" />
-              <line x1="9" y1="3" x2="9" y2="21" />
-            </svg>
+            <img
+              src="/favicon.png"
+              alt="Talentry Logo"
+              className="brand-logo-img"
+            />
+            <img
+              src="/talentry-wordmark.png"
+              alt="Talentry"
+              className="brand-wordmark-img"
+            />
           </button>
-
-          <strong className="brand">SkillForce AI</strong>
         </div>
 
         <div className="topbar-right">
           {isStudent && <NotificationBell />}
-          <span>
-            {user.name} <span className="text-muted">({user.role})</span>
-          </span>
-          <Button size="sm" onClick={logout}>Logout</Button>
+
+          {/* Clean Modern Frameless Profile Entry */}
+          {profilePath ? (
+            <Link to={profilePath} className="topbar-user-profile" title="Click to view My Profile">
+              <span className="topbar-avatar-circle">
+                {user.name.charAt(0).toUpperCase()}
+              </span>
+              <span className="topbar-user-info">
+                <span className="topbar-user-name">{user.name}</span>
+                <span className="topbar-user-role">({user.role})</span>
+              </span>
+            </Link>
+          ) : (
+            <div className="topbar-user-profile static">
+              <span className="topbar-avatar-circle">
+                {user.name.charAt(0).toUpperCase()}
+              </span>
+              <span className="topbar-user-info">
+                <span className="topbar-user-name">{user.name}</span>
+                <span className="topbar-user-role">({user.role})</span>
+              </span>
+            </div>
+          )}
         </div>
       </header>
 
       <aside className="sidebar" aria-label={`${user.role} navigation`}>
-        {MENUS[user.role].map((m, idx) => {
-          if (m.section) {
-            return collapsed ? (
-              <div key={`sec-${idx}`} className="sidebar-divider" />
-            ) : (
-              <div key={`sec-${idx}`} className="sidebar-section-title">
-                {m.section}
-              </div>
-            );
-          }
-          return (
-            <NavLink
-              key={m.to}
-              to={m.to}
-              end={m.end}
-              title={collapsed ? m.label : undefined}
-              aria-label={m.label}
-              className={({ isActive }) => 'sidebar-link' + (isActive ? ' active' : '')}
+        <div className="sidebar-content">
+          {/* Main Navigation Menu (Includes Account -> My Profile) */}
+          <div className="sidebar-nav">
+            {MENUS[user.role].map((m, idx) => {
+              if (m.section) {
+                return collapsed ? (
+                  <div key={`sec-${idx}`} className="sidebar-divider" />
+                ) : (
+                  <div key={`sec-${idx}`} className="sidebar-section-title">
+                    {m.section}
+                  </div>
+                );
+              }
+              return (
+                <NavLink
+                  key={m.to}
+                  to={m.to}
+                  end={m.end}
+                  title={collapsed ? m.label : undefined}
+                  aria-label={m.label}
+                  className={({ isActive }) => 'sidebar-link' + (isActive ? ' active' : '')}
+                >
+                  <MenuIcon label={m.label} />
+                  <span className="sidebar-link-label">{m.label}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+
+          {/* Simple Bottom: Logout & Slogan with unified background, natural flow */}
+          <div className="sidebar-bottom">
+            <div className="sidebar-divider" />
+            <button
+              type="button"
+              className="sidebar-link sidebar-logout-btn"
+              onClick={logout}
+              title={collapsed ? 'Logout' : undefined}
+              aria-label="Logout"
             >
-              <MenuIcon label={m.label} />
-              <span className="sidebar-link-label">{m.label}</span>
-            </NavLink>
-          );
-        })}
+              <LogoutIcon />
+              <span className="sidebar-link-label">Logout</span>
+            </button>
+
+            {/* Unobtrusive Italic Brand Slogan */}
+            <div className="sidebar-footer-brand">
+              <span className="sidebar-footer-slogan">Show Your Skills. Land the Role.</span>
+            </div>
+          </div>
+        </div>
       </aside>
 
       <main className="content">
-        <ErrorBoundary resetKey={location.pathname}>
+        <ErrorBoundary>
           <Outlet />
         </ErrorBoundary>
       </main>
     </div>
   );
 
-  // Only students have notifications
-  return isStudent ? <NotificationProvider>{layout}</NotificationProvider> : layout;
+  return isStudent ? (
+    <NotificationProvider>{layout}</NotificationProvider>
+  ) : (
+    layout
+  );
 }

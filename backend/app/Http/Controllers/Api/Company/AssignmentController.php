@@ -31,7 +31,7 @@ class AssignmentController extends Controller
             $query->where('title', 'like', "%{$search}%");
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), AssignmentResource::class);
+        return $this->paginated($query->latest('id')->paginate(15), AssignmentResource::class);
     }
 
     // POST /company/orders/{id}/assignments

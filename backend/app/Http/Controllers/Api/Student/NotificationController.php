@@ -19,7 +19,7 @@ class NotificationController extends Controller
             $query->whereNull('read_at');
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), NotificationResource::class);
+        return $this->paginated($query->latest('id')->paginate(15), NotificationResource::class);
     }
 
     public function unreadCount(Request $request): JsonResponse

@@ -28,7 +28,7 @@ class ClientOrderController extends Controller
                 ->orWhere('client_name', 'like', "%{$search}%"));
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), ClientOrderResource::class);
+        return $this->paginated($query->latest('id')->paginate(15), ClientOrderResource::class);
     }
 
     public function store(ClientOrderRequest $request): JsonResponse

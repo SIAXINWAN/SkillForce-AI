@@ -24,7 +24,7 @@ class AssessmentModuleController extends Controller
             $query->where('status', $status);
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), AssessmentModuleResource::class);
+        return $this->paginated($query->latest('id')->paginate(15), AssessmentModuleResource::class);
     }
 
     public function store(AssessmentModuleRequest $request): JsonResponse

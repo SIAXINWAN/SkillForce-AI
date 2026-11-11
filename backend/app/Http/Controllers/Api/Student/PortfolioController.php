@@ -17,7 +17,7 @@ class PortfolioController extends Controller
             ->with(['company', 'orderAssignment'])
             ->latest('completed_at');
 
-        return $this->paginated($query->paginate(10), PortfolioResource::class);
+        return $this->paginated($query->paginate(15), PortfolioResource::class);
     }
 
     public function show(Request $request, string $id): JsonResponse

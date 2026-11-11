@@ -27,7 +27,7 @@ class AiModelController extends Controller
             $query->where('status', $status);
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), AiModelResource::class);
+        return $this->paginated($query->latest('id')->paginate(15), AiModelResource::class);
     }
 
     public function store(AiModelRequest $request): JsonResponse

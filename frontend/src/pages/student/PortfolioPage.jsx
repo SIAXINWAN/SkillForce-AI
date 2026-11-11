@@ -4,7 +4,7 @@ import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {formatDate} from '../../utils/format';
 import {
-    Alert, Button, Card, PageHeader, Pagination, Table,
+    Alert, Card, PageHeader, Pagination, Table,
 } from '../../components/ui';
 import StarRating from "../../components/ui/StarRating.jsx";
 
@@ -46,13 +46,6 @@ export default function PortfolioPage() {
         {key: 'feedback', header: 'Feedback'},
         {key: 'completed_at', header: 'Completed At', render: (r) => formatDate(r.completed_at)},
         {key: 'company', header: 'Company', render: (r) => r.company?.name ?? '-'},
-        {
-            key: 'actions',
-            header: 'Actions',
-            render: (r) => (
-                <Button size="sm" variant="primary" onClick={() => navigate(`/student/portfolio/${r.id}`)}>View Details</Button>
-            ),
-        },
     ];
 
     return (
@@ -64,7 +57,8 @@ export default function PortfolioPage() {
                 {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (
-                    <Table columns={columns} rows={items} emptyText="No portfolio entries yet."/>
+                    <Table columns={columns} rows={items} emptyText="No portfolio entries yet."
+                           onRowClick={(r) => navigate(`/student/portfolio/${r.id}`)}/>
                 )}
                 <Pagination pagination={pagination} onPageChange={changePage}/>
             </Card>
