@@ -209,7 +209,11 @@ export default function AppLayout() {
               alt="Talentry Logo"
               className="brand-logo-img"
             />
-            <span className="brand-title-text">Talentry</span>
+            <img
+              src="/talentry-wordmark.png"
+              alt="Talentry"
+              className="brand-wordmark-img"
+            />
           </button>
         </div>
 
