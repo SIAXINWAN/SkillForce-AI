@@ -28,7 +28,7 @@ class ReviewController extends Controller
             $query->where('title', 'like', "%{$search}%");
         }
 
-        return $this->paginated($query->paginate(10), AssignmentResource::class);
+        return $this->paginated($query->paginate(15), AssignmentResource::class);
     }
 
     public function storeReview(ReviewRequest $request, string $id): JsonResponse

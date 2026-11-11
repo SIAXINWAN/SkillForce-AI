@@ -26,7 +26,7 @@ class WorkerController extends Controller
             $query->whereHas('student', fn($q) => $q->where('name', 'like', "%{$search}%"));
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), WorkerResource::class);
+        return $this->paginated($query->latest('id')->paginate(15), WorkerResource::class);
     }
 
     public function show(Request $request, string $id): JsonResponse

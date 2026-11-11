@@ -6,6 +6,7 @@ import {
     Alert, Button, Card, PageHeader,
 } from '../../components/ui';
 import StarRating from '../../components/ui/StarRating';
+import { formatDateTime } from '../../utils/format';
 
 export default function PortfolioDetailPage() {
     const { id } = useParams();
@@ -46,9 +47,9 @@ export default function PortfolioDetailPage() {
                 <p><strong>Description:</strong> {entry.description}</p>
                 <p><strong>Rating:</strong> <StarRating rating={entry.rating} size={16} /></p>
                 <p><strong>Feedback:</strong> {entry.feedback}</p>
-                <p><strong>Completed At:</strong> {entry.completed_at}</p>
+                <p><strong>Completed At:</strong> {entry.completed_at ? formatDateTime(entry.completed_at) : '-'}</p>
                 <p><strong>Company:</strong> {entry.company?.name ?? '-'}</p>
-                <p><strong>Task:</strong> {entry.order_assignment_id}</p>
+                <p><strong>Task:</strong> <Button variant="secondary" size="sm" onClick={() => navigate(`/student/tasks/${entry.order_assignment_id}`)}>View Task</Button></p>
             </Card>
         </>
     );
