@@ -1,10 +1,11 @@
 export default function Input({ label, error, required, id, ...props }) {
   const inputId = id || props.name;
+  const cleanLabel = label ? label.replace(/\s*\*+$/, '') : '';
   return (
     <div className="field">
       {label && (
         <label htmlFor={inputId}>
-          {label}
+          {cleanLabel}
           {required && <span className="required"> *</span>}
         </label>
       )}

@@ -11,25 +11,27 @@ export default function Table({ columns, rows, emptyText, onRowClick }) {
   };
 
   return (
-    <table className="table">
-      <thead>
-        <tr>{columns.map((c) => <th key={c.key}>{c.header}</th>)}</tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr
-            key={row.id}
-            onClick={onRowClick ? () => onRowClick(row) : undefined}
-            onKeyDown={onRowClick ? (event) => handleRowKeyDown(event, row) : undefined}
-            tabIndex={onRowClick ? 0 : undefined}
-            style={onRowClick ? { cursor: 'pointer' } : undefined}
-          >
-            {columns.map((c) => (
-              <td key={c.key}>{c.render ? c.render(row) : row[c.key]}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="table-responsive" style={{ width: '100%', overflowX: 'auto' }}>
+      <table className="table">
+        <thead>
+          <tr>{columns.map((c) => <th key={c.key}>{c.header}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={row.id}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              onKeyDown={onRowClick ? (event) => handleRowKeyDown(event, row) : undefined}
+              tabIndex={onRowClick ? 0 : undefined}
+              style={onRowClick ? { cursor: 'pointer' } : undefined}
+            >
+              {columns.map((c) => (
+                <td key={c.key}>{c.render ? c.render(row) : row[c.key]}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

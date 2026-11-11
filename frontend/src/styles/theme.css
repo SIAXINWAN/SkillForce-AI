@@ -128,7 +128,9 @@ h2 { font-size: 16px; margin: 0; }
   padding: 0 var(--space-4);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
-  z-index: 10;
+  position: sticky;
+  top: 0;
+  z-index: 50;
   height: 52px;
 }
 .topbar-right { display: flex; align-items: center; gap: var(--space-3); }
@@ -469,11 +471,16 @@ h2 { font-size: 16px; margin: 0; }
   padding-bottom: 6px;
 }
 
-/* Class grid */
+/* Class grid with inner scroll to keep camera pinned in view */
 .trainer-class-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-2);
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 8px;
+  padding-bottom: 40px;
+  scrollbar-width: thin;
 }
 
 /* Training & Saving Progress Indicator */
@@ -740,13 +747,50 @@ h2 { font-size: 16px; margin: 0; }
   position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4);
   display: flex; align-items: center; justify-content: center; z-index: 100;
 }
-.modal { width: 420px; background: var(--color-surface); border-radius: var(--radius); padding: var(--space-4); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
+.modal {
+  width: 540px;
+  max-width: 95vw;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+.modal.modal-lg {
+  width: 820px;
+}
+.modal.modal-xl {
+  width: 1040px;
+}
 .modal-body { margin: var(--space-3) 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
-.module-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); }
-.module-row .grow { flex: 1; }
-.module-row input[type='number'] { width: 70px; }
+.module-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 16px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+  transition: all 0.15s ease;
+}
+.module-row.selected {
+  border-color: #93c5fd;
+  background: #f8faff;
+}
+.module-row .grow { flex: 1; min-width: 220px; }
+.module-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.module-row input[type='number'] { width: 75px; }
 
 
 .skillcam-layout {
@@ -776,6 +820,10 @@ h2 { font-size: 16px; margin: 0; }
   overflow: hidden;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   border: 1px solid #1e293b;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  caret-color: transparent;
 }
 
 .skillcam-camera-video {
@@ -817,6 +865,10 @@ h2 { font-size: 16px; margin: 0; }
   background: rgba(15, 23, 42, 0.7);
   color: #fff;
   z-index: 5;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  caret-color: transparent;
 }
 .skillcam-countdown-num {
   font-size: 80px;
