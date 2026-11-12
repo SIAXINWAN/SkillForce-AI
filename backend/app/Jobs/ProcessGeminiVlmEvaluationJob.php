@@ -54,9 +54,10 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             $machineScore = (float) ($rawResult['machine_score'] ?? $result->skillcam_score);
 
             $finalScore = $machineScore;
-            if (!empty($module->scoring_rubrics) && isset($aiEvaluation['vlm_quality_score'])) {
+            if (isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])) {
                 $vlmScore = (float) $aiEvaluation['vlm_quality_score'];
-                $finalScore = round(($machineScore * 0.5) + ($vlmScore * 0.5), 1);
+                // Harmonized scoring: 40% machine physical compliance + 60% multimodal AI quality assessment
+                $finalScore = round(($machineScore * 0.4) + ($vlmScore * 0.6), 1);
             }
             $passed = $finalScore >= (float) $module->pass_threshold;
 

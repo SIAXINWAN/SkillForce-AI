@@ -62,6 +62,7 @@ class ApplicationResource extends JsonResource
                         'prediction_confidence' => (float) $r->prediction_confidence,
                         'skillcam_score' => (float) $r->skillcam_score,
                         'machine_score' => isset($r->raw_result['machine_score']) ? (float) $r->raw_result['machine_score'] : null,
+                        'vlm_status' => $r->raw_result['vlm_status'] ?? 'completed',
                         'vlm_quality_score' => isset($r->raw_result['vlm_quality_score']) ? (float) $r->raw_result['vlm_quality_score'] : null,
                         'scoring_rubrics' => $r->raw_result['scoring_rubrics'] ?? ($r->raw_result['ai_evaluation']['rubric_scores'] ?? []),
                         'passed' => (bool) $r->passed,

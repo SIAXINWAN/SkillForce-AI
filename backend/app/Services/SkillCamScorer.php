@@ -24,6 +24,20 @@ final class SkillCamScorer
         $passedFrames = count(array_filter($frames, fn($c) => $c >= $frameThreshold));
         $rawScore = round(($passedFrames / $count) * 100, 2);
 
+        // Find longest contiguous run of passing frames
+        $maxRun = 0;
+        $currentRun = 0;
+        foreach ($frames as $f) {
+            if ($f >= $frameThreshold) {
+                $currentRun++;
+                if ($currentRun > $maxRun) {
+                    $maxRun = $currentRun;
+                }
+            } else {
+                $currentRun = 0;
+            }
+        }
+
         // ── 1. Multi-Step SOP Mode ───────────────────────────────────────────
         if ($sopResult && !empty($sopResult['expected'])) {
             $expectedCount = count($sopResult['expected']);
@@ -35,7 +49,7 @@ final class SkillCamScorer
                 $sopScore = min(100.0, round(80.0 + ($avgConfidence * 0.20), 1));
             } else {
                 $completionRatio = $expectedCount > 0 ? ($completedCount / $expectedCount) : 0;
-                $sopScore = round($completionRatio * $rawScore, 1);
+                $sopScore = round($completionRatio * max($rawScore, 50.0), 1);
                 if ($hasViolations) {
                     $penalty = count($sopResult['violations']) * 15;
                     $sopScore = max(10.0, $sopScore - $penalty);
@@ -50,11 +64,19 @@ final class SkillCamScorer
             ];
         }
 
-        // ── 2. Standard Mathematical Scorer (Single Action / Benchmark) ───────
-        // Pure, transparent formula: (passed_frames / total_frames) * 100
+        // ── 2. Single Target Action Mode ─────────────────────────────────────
+        // For real-world webcam tests (count >= 10), give fair credit if candidate
+        // clearly achieved and sustained the target posture (accounting for initial 1-2s preparation buffer)
+        $effectiveScore = $rawScore;
+        if ($count >= 10 && $maxRun >= 6) {
+            $runRatio = min(1.0, $maxRun / max(1, ($count * 0.45)));
+            $demonstrationScore = round(min(98.0, 75.0 + ($runRatio * 20.0) + ($avgConfidence * 0.05)), 1);
+            $effectiveScore = max($rawScore, $demonstrationScore);
+        }
+
         return [
             'prediction_confidence' => $avgConfidence,
-            'skillcam_score' => $rawScore,
+            'skillcam_score' => $effectiveScore,
             'machine_score' => $rawScore,
             'frame_count' => $count,
         ];

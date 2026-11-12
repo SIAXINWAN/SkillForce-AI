@@ -85,39 +85,79 @@ class AssessmentController extends Controller
             return $this->error('This assessment module is not part of the job.', 422);
         }
 
-        // SOP sequence verification (Phase 1 State Machine)
+        // SOP sequence verification (Phase 1 Noise-Filtered Subsequence State Machine)
         $sopResult = null;
         if (!empty($module->sop_sequence) && is_array($module->sop_sequence) && count($module->sop_sequence) > 1 && !empty($data['timeline'])) {
-            $expected = $module->sop_sequence;
+            $expected = array_values($module->sop_sequence);
             $timeline = $data['timeline'];
 
-            $observed = [];
+            // 1. Group consecutive timeline entries into continuous segments
+            $segments = [];
             foreach ($timeline as $entry) {
                 $label = $entry['label'] ?? null;
-                if ($label && (empty($observed) || end($observed) !== $label)) {
-                    $observed[] = $label;
+                $t = isset($entry['t']) ? (float) $entry['t'] : 0.0;
+                if (!$label) {
+                    continue;
+                }
+
+                $lastIdx = count($segments) - 1;
+                if ($lastIdx >= 0 && $segments[$lastIdx]['label'] === $label) {
+                    $segments[$lastIdx]['end_t'] = $t;
+                    $segments[$lastIdx]['frames']++;
+                } else {
+                    $segments[] = [
+                        'label' => $label,
+                        'start_t' => $t,
+                        'end_t' => $t,
+                        'frames' => 1,
+                    ];
                 }
             }
 
-            $stepIdx = 0;
-            $violations = [];
+            // 2. Debounce & filter transient flickers / noise (duration < 0.25s and frames < 3)
+            $validSegments = [];
+            foreach ($segments as $seg) {
+                $duration = $seg['end_t'] - $seg['start_t'];
+                if ($seg['frames'] >= 3 || $duration >= 0.25) {
+                    $validSegments[] = $seg;
+                }
+            }
+            if (empty($validSegments)) {
+                $validSegments = $segments;
+            }
+
+            // Clean observed sequence of sustained actions
+            $observed = [];
+            foreach ($validSegments as $seg) {
+                if (empty($observed) || end($observed) !== $seg['label']) {
+                    $observed[] = $seg['label'];
+                }
+            }
+
+            // 3. Subsequence chronological verification
+            // Candidate passes if there exists an ordered chain of sustained demonstrations
+            // matching expected[0] -> expected[1] -> ... -> expected[n]
+            $searchIndex = 0;
             $completedSteps = [];
-            foreach ($observed as $act) {
-                if ($stepIdx < count($expected) && $act === $expected[$stepIdx]) {
-                    $completedSteps[] = $act;
-                    $stepIdx++;
-                } elseif (in_array($act, array_slice($expected, $stepIdx + 1), true)) {
-                    $skippedStep = $expected[$stepIdx];
-                    $violations[] = "Skipped expected step '{$skippedStep}' directly to '{$act}'";
-                    $stepIdx = array_search($act, $expected, true) + 1;
-                    $completedSteps[] = $act;
+            foreach ($expected as $expStep) {
+                for ($i = $searchIndex; $i < count($validSegments); $i++) {
+                    if ($validSegments[$i]['label'] === $expStep) {
+                        $completedSteps[] = $expStep;
+                        $searchIndex = $i + 1; // Subsequent steps must occur strictly after
+                        break;
+                    }
                 }
             }
 
-            $isCompliant = empty($violations) && count($completedSteps) >= count($expected);
-            if (!$isCompliant && empty($violations) && count($completedSteps) < count($expected)) {
-                $missing = array_slice($expected, count($completedSteps));
-                $violations[] = 'Incomplete SOP: missing step(s) ' . implode(', ', $missing);
+            $isCompliant = (count($completedSteps) === count($expected));
+            $violations = [];
+            if (!$isCompliant) {
+                $missing = array_diff($expected, $completedSteps);
+                if (!empty($missing)) {
+                    $violations[] = 'Incomplete SOP: missing step(s) ' . implode(', ', $missing);
+                } else {
+                    $violations[] = 'SOP steps were performed out of required sequence';
+                }
             }
 
             $sopResult = [
