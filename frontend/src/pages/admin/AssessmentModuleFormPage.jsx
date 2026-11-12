@@ -5,16 +5,36 @@ import { parseApiError } from '../../utils/apiError';
 import { ACTIVE_STATUSES } from '../../utils/options';
 import { Alert, Button, Card, Input, PageHeader, Select, Textarea } from '../../components/ui';
 
+const DEFAULT_RUBRICS = [
+  {
+    title: 'Posture & Execution Accuracy',
+    weight: 40,
+    criteria: 'Candidate executes the exact required posture, grip or gesture in clear view of camera.',
+  },
+  {
+    title: 'Procedure & Sequence Compliance',
+    weight: 40,
+    criteria: 'Candidate demonstrates procedural steps in proper order with steady transition.',
+  },
+  {
+    title: 'Safety & Work Area Discipline',
+    weight: 20,
+    criteria: 'Candidate demonstrates disciplined handling, steady hands, and clear working area.',
+  },
+];
+
 const EMPTY_FORM = {
   name: '',
   description: '',
   instruction: '',
   evaluation_scope: '',
   ai_model_id: '',
+  assessment_type: 'single_action',
   duration_seconds: 10,
   pass_threshold: 70,
   status: 'active',
   sop_sequence_text: '',
+  scoring_rubrics: [],
 };
 
 export default function AssessmentModuleFormPage() {
@@ -37,28 +57,30 @@ export default function AssessmentModuleFormPage() {
 
     Promise.all(requests)
       .then(([modelRes, moduleRes]) => {
-        const items = modelRes.data.data.items;
+        const items = modelRes.data.data.items || [];
         setModels(items);
 
         if (moduleRes) {
           const m = moduleRes.data.data;
+          const detectedType = m.assessment_type || (Array.isArray(m.sop_sequence) && m.sop_sequence.length > 0 ? 'sop_sequence' : 'single_action');
           setForm({
             name: m.name,
             description: m.description || '',
             instruction: m.instruction,
             evaluation_scope: m.evaluation_scope || '',
             ai_model_id: String(m.ai_model?.id ?? ''),
+            assessment_type: detectedType,
             duration_seconds: m.duration_seconds,
             pass_threshold: m.pass_threshold,
             status: m.status,
             sop_sequence_text: Array.isArray(m.sop_sequence) ? m.sop_sequence.join(', ') : '',
+            scoring_rubrics: Array.isArray(m.scoring_rubrics) ? m.scoring_rubrics : [],
           });
         } else if (items.length > 0) {
           const matched = defaultModelId && items.find((it) => String(it.id) === String(defaultModelId));
           setForm((f) => ({
             ...f,
             ai_model_id: matched ? String(matched.id) : String(items[0].id),
-            name: matched ? `${matched.name} Assessment` : f.name,
           }));
         }
       })
@@ -68,15 +90,75 @@ export default function AssessmentModuleFormPage() {
 
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
+  const selectedModel = models.find((m) => String(m.id) === String(form.ai_model_id));
+  const modelLabels = selectedModel?.labels || [];
+
+  const handleTypeSelect = (type) => {
+    setForm((prev) => ({
+      ...prev,
+      assessment_type: type,
+      sop_sequence_text: type === 'single_action' ? '' : prev.sop_sequence_text,
+    }));
+  };
+
+  const addRubricItem = () => {
+    setForm((prev) => ({
+      ...prev,
+      scoring_rubrics: [
+        ...prev.scoring_rubrics,
+        { title: '', weight: 25, criteria: '' },
+      ],
+    }));
+  };
+
+  const removeRubricItem = (index) => {
+    setForm((prev) => ({
+      ...prev,
+      scoring_rubrics: prev.scoring_rubrics.filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateRubricItem = (index, field, value) => {
+    setForm((prev) => {
+      const updated = [...prev.scoring_rubrics];
+      updated[index] = { ...updated[index], [field]: value };
+      return { ...prev, scoring_rubrics: updated };
+    });
+  };
+
+  const loadDefaultRubrics = () => {
+    setForm((prev) => ({
+      ...prev,
+      scoring_rubrics: DEFAULT_RUBRICS,
+    }));
+  };
+
+  const totalRubricWeight = form.scoring_rubrics.reduce(
+    (sum, item) => sum + (Number(item.weight) || 0),
+    0
+  );
+
   const onSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
     setError({ message: '', errors: {} });
 
-    const sopArray = form.sop_sequence_text
-      .split(/[,，\n]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    let sopArray = null;
+    if (form.assessment_type === 'sop_sequence') {
+      sopArray = form.sop_sequence_text
+        .split(/[,，\n]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      if (sopArray.length < 2) {
+        setError({
+          message: 'SOP Sequence assessment requires at least 2 sequential steps.',
+          errors: {},
+        });
+        setSaving(false);
+        return;
+      }
+    }
 
     const payload = {
       name: form.name,
@@ -84,10 +166,12 @@ export default function AssessmentModuleFormPage() {
       instruction: form.instruction,
       evaluation_scope: form.evaluation_scope || null,
       ai_model_id: Number(form.ai_model_id),
+      assessment_type: form.assessment_type,
       duration_seconds: Number(form.duration_seconds),
       pass_threshold: Number(form.pass_threshold),
       status: form.status,
-      sop_sequence: sopArray.length > 0 ? sopArray : null,
+      sop_sequence: sopArray,
+      scoring_rubrics: form.scoring_rubrics.length > 0 ? form.scoring_rubrics : null,
     };
 
     try {
@@ -96,203 +180,429 @@ export default function AssessmentModuleFormPage() {
       navigate('/admin/assessment-modules');
     } catch (err) {
       setError(parseApiError(err));
+    } finally {
       setSaving(false);
     }
   };
 
-  const fieldError = (name) => error.errors[name]?.[0];
-
   const modelOptions = models.map((m) => ({
     value: String(m.id),
-    label: `${m.name} (Target: ${m.target_label || 'None'})${m.files_uploaded ? '' : ' (no files)'}${m.status === 'inactive' ? ' [inactive]' : ''}`,
+    label: `${m.name} (${m.labels?.length || 0} classes)`,
   }));
 
-  const selectedModel = models.find((m) => String(m.id) === String(form.ai_model_id));
-  const labels = selectedModel?.labels;
-
-  if (loading) return <div className="empty-state">Loading...</div>;
+  const toggleTooltip = (name) => {
+    setActiveTooltip((prev) => (prev === name ? null : name));
+  };
 
   return (
     <>
-      <PageHeader title={isEdit ? 'Edit Assessment Module' : 'New Assessment Module'} />
-      <Alert>{error.message}</Alert>
-      {models.length === 0 && <Alert>Create an AI model first before creating an assessment module.</Alert>}
+      <PageHeader
+        title={isEdit ? `Edit Assessment Module: ${form.name}` : 'Create Assessment Module'}
+        action={<Button onClick={() => navigate('/admin/assessment-modules')}>Cancel</Button>}
+      />
 
       <Card>
-        <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Input
-            label="Module Name"
-            name="name"
-            required
-            value={form.name}
-            onChange={onChange}
-            error={fieldError('name')}
-          />
+        {loading ? (
+          <div className="empty-state">Loading module details...</div>
+        ) : (
+          <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {error.message && <Alert>{error.message}</Alert>}
 
-          <Select
-            label="Bound AI Model"
-            name="ai_model_id"
-            required
-            value={form.ai_model_id}
-            onChange={onChange}
-            options={modelOptions}
-            error={fieldError('ai_model_id')}
-          />
-
-          <Textarea
-            label="Candidate Instruction (Shown to Students)"
-            name="instruction"
-            required
-            rows={3}
-            value={form.instruction}
-            onChange={onChange}
-            error={fieldError('instruction')}
-          />
-
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-              <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
-                AI Multimodal Inspection Criteria (Optional)
+            {/* Assessment Mode Selector */}
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
+                Assessment Mode <span style={{ color: 'var(--color-danger)' }}>*</span>
               </label>
-              <button
-                type="button"
-                onClick={() => setActiveTooltip((prev) => (prev === 'vlm' ? null : 'vlm'))}
-                style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', fontSize: '13px', padding: '0 4px' }}
-                title="Click to view explanation"
-              >
-                ⓘ
-              </button>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div
+                  onClick={() => handleTypeSelect('single_action')}
+                  style={{
+                    border: '2px solid',
+                    borderColor: form.assessment_type === 'single_action' ? '#2563eb' : '#e2e8f0',
+                    background: form.assessment_type === 'single_action' ? '#eff6ff' : '#ffffff',
+                    borderRadius: 10,
+                    padding: '14px 16px',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '20px' }}>🎯</span>
+                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'single_action' ? '#1d4ed8' : '#0f172a' }}>
+                        Single Action Holding
+                      </strong>
+                    </div>
+                    <input
+                      type="radio"
+                      name="assessment_type"
+                      checked={form.assessment_type === 'single_action'}
+                      onChange={() => handleTypeSelect('single_action')}
+                    />
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
+                    Candidate holds a single standard posture or tool grip. Evaluated on sustained stability and confidence over time.
+                  </div>
+                </div>
+
+                <div
+                  onClick={() => handleTypeSelect('sop_sequence')}
+                  style={{
+                    border: '2px solid',
+                    borderColor: form.assessment_type === 'sop_sequence' ? '#2563eb' : '#e2e8f0',
+                    background: form.assessment_type === 'sop_sequence' ? '#eff6ff' : '#ffffff',
+                    borderRadius: 10,
+                    padding: '14px 16px',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '20px' }}>🔄</span>
+                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#0f172a' }}>
+                        Sequential SOP Workflow
+                      </strong>
+                    </div>
+                    <input
+                      type="radio"
+                      name="assessment_type"
+                      checked={form.assessment_type === 'sop_sequence'}
+                      onChange={() => handleTypeSelect('sop_sequence')}
+                    />
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
+                    Candidate performs a multi-step procedure in order (Step 1 ➔ Step 2 ➔ Step 3). Dynamic target tracking per step.
+                  </div>
+                </div>
+              </div>
             </div>
-            {activeTooltip === 'vlm' && (
-              <div style={{ marginBottom: 6, padding: '8px 12px', background: '#eff6ff', borderRadius: 6, fontSize: '12px', color: '#1e40af', border: '1px solid #bfdbfe' }}>
-                Specify safety inspection rules for Google Gemini to verify from candidate keyframe photos.
+
+            <Input
+              label="Module Name"
+              name="name"
+              value={form.name}
+              placeholder="e.g. Workshop Lathe Inspection Checklist"
+              onChange={onChange}
+              required
+              error={error.errors?.name?.[0]}
+            />
+
+            <Select
+              label="Bound AI Vision Model *"
+              name="ai_model_id"
+              value={form.ai_model_id}
+              onChange={onChange}
+              options={modelOptions}
+              required
+              error={error.errors?.ai_model_id?.[0]}
+            />
+
+            {/* Mode-specific configuration: Single Action vs SOP Sequence */}
+            {form.assessment_type === 'single_action' ? (
+              <div style={{ padding: '12px 16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: 6 }}>
+                  Target Skill Action to Detect & Maintain:
+                </div>
+                {modelLabels.length > 0 ? (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {modelLabels.map((lbl) => {
+                      const isDefaultTarget = selectedModel?.target_label === lbl;
+                      return (
+                        <span
+                          key={lbl}
+                          className={`badge ${isDefaultTarget ? 'badge-blue' : 'badge-gray'}`}
+                          style={{ fontSize: '12.5px', padding: '5px 10px' }}
+                        >
+                          {lbl} {isDefaultTarget ? '★ (Model Default Target)' : ''}
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: '12.5px', color: '#64748b' }}>
+                    Model target: <strong>{selectedModel?.target_label || 'Standard'}</strong>
+                  </div>
+                )}
+                <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: 8 }}>
+                  💡 Single Action mode measures candidate holding this target posture in front of the camera.
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
+                    SOP Sequential Workflow Steps <span style={{ color: 'var(--color-danger)' }}>*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => toggleTooltip('sop')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#2563eb',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      padding: '0 4px',
+                    }}
+                    title="Click to view explanation"
+                  >
+                    ⓘ
+                  </button>
+                </div>
+                {activeTooltip === 'sop' && (
+                  <div style={{ marginBottom: 6, padding: '8px 12px', background: '#eff6ff', borderRadius: 6, fontSize: '12px', color: '#1e40af', border: '1px solid #bfdbfe' }}>
+                    In Sequential SOP mode, candidates must complete each step in order. Dynamic target tracking per step; no static target label required.
+                  </div>
+                )}
+                <Input
+                  name="sop_sequence_text"
+                  value={form.sop_sequence_text}
+                  placeholder="e.g. Bare hands ready, Put on safety goggles, Grip tool properly (comma-separated)"
+                  onChange={onChange}
+                  required
+                />
+
+                {modelLabels.length > 0 && (
+                  <div style={{ marginTop: 8, padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: 8 }}>
+                      Available Trained Classes (Click to append into SOP Sequence):
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {modelLabels.map((lbl) => (
+                        <button
+                          key={lbl}
+                          type="button"
+                          onClick={() => {
+                            const existing = form.sop_sequence_text
+                              ? form.sop_sequence_text.split(',').map((s) => s.trim()).filter(Boolean)
+                              : [];
+                            existing.push(lbl);
+                            setForm((prev) => ({ ...prev, sop_sequence_text: existing.join(', ') }));
+                          }}
+                          className="badge badge-blue"
+                          style={{ cursor: 'pointer', border: 'none', padding: '5px 12px', fontSize: '12px' }}
+                          title={`Click to add "${lbl}" as next step`}
+                        >
+                          + {lbl}
+                        </button>
+                      ))}
+                      {form.sop_sequence_text && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((prev) => ({ ...prev, sop_sequence_text: '' }))}
+                          className="btn btn-sm"
+                          style={{ fontSize: '11.5px', padding: '3px 10px', marginLeft: 8 }}
+                        >
+                          Clear Sequence
+                        </button>
+                      )}
+                    </div>
+
+                    {form.sop_sequence_text && (
+                      <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Configured Flow:</span>
+                        {form.sop_sequence_text.split(',').map((s) => s.trim()).filter(Boolean).map((step, idx, arr) => (
+                          <span key={idx} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <span className="badge badge-green" style={{ fontSize: '11.5px' }}>
+                              {idx + 1}. {step}
+                            </span>
+                            {idx < arr.length - 1 && <span style={{ color: '#94a3b8', fontSize: '12px' }}>➔</span>}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
+
             <Textarea
-              name="evaluation_scope"
-              value={form.evaluation_scope}
-              placeholder="Specify custom safety checklist for Gemini AI multimodal inspection..."
+              label="Candidate Instruction (Shown to Students)"
+              name="instruction"
+              value={form.instruction}
+              placeholder="Explain clearly what the candidate must demonstrate in front of SkillCam..."
+              onChange={onChange}
+              required
+              rows={3}
+              error={error.errors?.instruction?.[0]}
+            />
+
+            {/* Quality Rubrics (Gemini AI Evaluation) */}
+            <div style={{ padding: '16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontSize: '16px' }}>✨</span>
+                    <label style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                      Quality Standards & Scoring Rubrics (Gemini VLM)
+                    </label>
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
+                    Define specific evaluation criteria for Google Gemini AI to grade candidate keyframe snapshots.
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={loadDefaultRubrics}
+                    style={{ fontSize: '11.5px' }}
+                  >
+                    Load Standard TVET Rubrics
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={addRubricItem}
+                    style={{ fontSize: '11.5px' }}
+                  >
+                    + Add Rubric Item
+                  </Button>
+                </div>
+              </div>
+
+              {form.scoring_rubrics.length === 0 ? (
+                <div style={{ padding: '14px', background: '#ffffff', borderRadius: 6, border: '1px dashed #cbd5e1', textAlign: 'center', fontSize: '12.5px', color: '#64748b' }}>
+                  No custom rubrics configured. Gemini will perform general execution quality analysis. Click <strong>&quot;Load Standard TVET Rubrics&quot;</strong> or <strong>&quot;+ Add Rubric Item&quot;</strong> above to specify your scoring breakdown.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+                  {form.scoring_rubrics.map((rubric, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '12px',
+                        background: '#ffffff',
+                        borderRadius: 6,
+                        border: '1px solid #e2e8f0',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                        <div style={{ flex: 3 }}>
+                          <Input
+                            placeholder="Criterion Title (e.g. Hand Posture Accuracy)"
+                            value={rubric.title}
+                            onChange={(e) => updateRubricItem(idx, 'title', e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="100"
+                            placeholder="Weight %"
+                            value={rubric.weight}
+                            onChange={(e) => updateRubricItem(idx, 'weight', Number(e.target.value))}
+                            required
+                          />
+                          <span style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>%</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeRubricItem(idx)}
+                          style={{
+                            background: '#fee2e2',
+                            color: '#dc2626',
+                            border: 'none',
+                            borderRadius: 4,
+                            padding: '6px 10px',
+                            cursor: 'pointer',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                          }}
+                          title="Delete rubric criterion"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <Input
+                        placeholder="Detailed standard / instruction for Gemini AI (e.g. Fingers extended straight, centered in video frame)"
+                        value={rubric.criteria}
+                        onChange={(e) => updateRubricItem(idx, 'criteria', e.target.value)}
+                      />
+                    </div>
+                  ))}
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, fontSize: '12.5px', marginTop: 4 }}>
+                    <span style={{ color: totalRubricWeight === 100 ? '#16a34a' : '#d97706', fontWeight: 700 }}>
+                      Total Rubric Weight: {totalRubricWeight}% {totalRubricWeight === 100 ? '✓' : '(Recommended: 100%)'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div>
+                <Input
+                  label="Duration (Seconds, 5-300)"
+                  name="duration_seconds"
+                  type="number"
+                  min="5"
+                  max="300"
+                  value={form.duration_seconds}
+                  onChange={onChange}
+                  onBlur={(e) => {
+                    const val = Number(e.target.value);
+                    if (val && val < 5) setForm((f) => ({ ...f, duration_seconds: 5 }));
+                    else if (val > 300) setForm((f) => ({ ...f, duration_seconds: 300 }));
+                  }}
+                  required
+                  error={error.errors?.duration_seconds?.[0]}
+                />
+              </div>
+
+              <Input
+                label="Passing Score Threshold (%)"
+                name="pass_threshold"
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={form.pass_threshold}
+                onChange={onChange}
+                required
+                error={error.errors?.pass_threshold?.[0]}
+              />
+            </div>
+
+            <Select
+              label="Status *"
+              name="status"
+              value={form.status}
+              onChange={onChange}
+              options={ACTIVE_STATUSES}
+              required
+              error={error.errors?.status?.[0]}
+            />
+
+            <Textarea
+              label="Internal Description / Notes"
+              name="description"
+              value={form.description}
+              placeholder="Optional notes regarding this assessment module..."
               onChange={onChange}
               rows={2}
-              error={fieldError('evaluation_scope')}
+              error={error.errors?.description?.[0]}
             />
-          </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-            <Input
-              label="Duration (Seconds, 5-300)"
-              name="duration_seconds"
-              type="number"
-              min="5"
-              max="300"
-              required
-              value={form.duration_seconds}
-              onChange={onChange}
-              error={fieldError('duration_seconds')}
-            />
-            <Input
-              label="Pass Benchmark (% of correct frames, 0-100)"
-              name="pass_threshold"
-              type="number"
-              min="0"
-              max="100"
-              step="any"
-              required
-              value={form.pass_threshold}
-              onChange={onChange}
-              error={fieldError('pass_threshold')}
-            />
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-              <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
-                Expected SOP State Sequence (Optional)
-              </label>
-              <button
-                type="button"
-                onClick={() => setActiveTooltip((prev) => (prev === 'sop' ? null : 'sop'))}
-                style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', fontSize: '13px', padding: '0 4px' }}
-                title="Click to view explanation"
-              >
-                ⓘ
-              </button>
+            <div className="form-actions" style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving ? 'Saving...' : isEdit ? 'Update Module' : 'Create Module'}
+              </Button>
+              <Button type="button" onClick={() => navigate('/admin/assessment-modules')}>
+                Cancel
+              </Button>
             </div>
-            {activeTooltip === 'sop' && (
-              <div style={{ marginBottom: 6, padding: '8px 12px', background: '#eff6ff', borderRadius: 6, fontSize: '12px', color: '#1e40af', border: '1px solid #bfdbfe' }}>
-                SkillCam verifies that candidates follow this exact sequential order during assessment. If a step is skipped, a compliance warning is recorded.
-              </div>
-            )}
-            <Input
-              name="sop_sequence_text"
-              value={form.sop_sequence_text}
-              placeholder="e.g. Bare hands, Safety gloves on, Proper tool grip (comma-separated)"
-              onChange={onChange}
-            />
-
-            {labels && labels.length > 0 && (
-              <div style={{ marginTop: 8, padding: '10px 14px', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: 6 }}>
-                  Trained Classes in Selected AI Model (Click to add to SOP Sequence):
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {labels.map((lbl) => (
-                    <button
-                      key={lbl}
-                      type="button"
-                      onClick={() => {
-                        const existing = form.sop_sequence_text ? form.sop_sequence_text.split(',').map((s) => s.trim()).filter(Boolean) : [];
-                        existing.push(lbl);
-                        setForm((prev) => ({ ...prev, sop_sequence_text: existing.join(', ') }));
-                      }}
-                      className="badge badge-blue"
-                      style={{ cursor: 'pointer', border: 'none', padding: '4px 10px', fontSize: '12px' }}
-                      title={`Click to add "${lbl}" as next step`}
-                    >
-                      + {lbl}
-                    </button>
-                  ))}
-                  {form.sop_sequence_text && (
-                    <button
-                      type="button"
-                      onClick={() => setForm((prev) => ({ ...prev, sop_sequence_text: '' }))}
-                      className="btn btn-sm"
-                      style={{ fontSize: '11px', padding: '2px 8px', marginLeft: 8 }}
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <Select
-            label="Status"
-            name="status"
-            required
-            value={form.status}
-            onChange={onChange}
-            options={ACTIVE_STATUSES}
-            error={fieldError('status')}
-          />
-
-          <Textarea
-            label="Internal Notes / Description"
-            name="description"
-            rows={2}
-            value={form.description}
-            onChange={onChange}
-            error={fieldError('description')}
-          />
-
-          <div className="form-actions">
-            <Button onClick={() => navigate('/admin/assessment-modules')} disabled={saving}>Cancel</Button>
-            <Button type="submit" variant="primary" disabled={saving || models.length === 0}>
-              {saving ? 'Saving...' : 'Save'}
-            </Button>
-          </div>
-        </form>
+          </form>
+        )}
       </Card>
     </>
   );
