@@ -300,7 +300,8 @@ class GeminiEvaluationService
             . "2. Flag any item that cannot be verified visually (e.g., spoken language, mental thoughts, attitude, unobservable internal factors).\n"
             . "3. For each item, provide a clear 'Do you mean this?' TVET-aligned suggestion with refined title & criteria.\n"
             . "4. If an item is already great, mark status as 'pass' and provide refined wording in suggestion.\n"
-            . "5. If an item contains nonsensical text, keyboard mash (e.g. asdf, qwer, hjkl), repetitive characters, or placeholder words, mark status as 'needs_improvement', set is_ready to false, and in feedback explicitly state: 'Input appears to be placeholder text or unrecognized vocational terminology. Please specify an observable practical skill.'\n\n"
+            . "5. If an item contains nonsensical text, keyboard mash (e.g. asdf, qwer, hjkl), repetitive characters, or placeholder words, mark status as 'needs_improvement', set is_ready to false, and in feedback explicitly state: 'Input appears to be placeholder text or unrecognized vocational terminology. Please specify an observable practical skill.'\n"
+            . "6. If an item is too vague, generic (e.g. 'something else', 'somehtioong else', 'do well'), or lacks physical action cues (posture, hand grip, tool position, movement, safety), mark status as 'needs_improvement', set is_ready to false, and in feedback explain that visual physical cues are required.\n\n"
             . "Return ONLY valid JSON matching this schema:\n"
             . "{\n"
             . "  \"is_ready\": true,\n"
@@ -355,6 +356,34 @@ class GeminiEvaluationService
             'posture & execution accuracy',
         ];
 
+        $standardCriteriaSnippets = [
+            'steady body posture',
+            'executed directly facing the camera',
+            'work area is clean, free of obstructions',
+            'prescribed multi-step sequence',
+            'distinct action step is completed',
+            'smooth transition between steps',
+            'standard tvet competency criteria',
+            'pre-certified for visual evaluation',
+        ];
+
+        $visualActionWords = [
+            'posture', 'position', 'positioning', 'hold', 'holding', 'grip', 'gripping',
+            'hand', 'hands', 'finger', 'fingers', 'wrist', 'wrists', 'arm', 'arms',
+            'body', 'face', 'head', 'eye', 'eyes', 'tool', 'tools', 'equipment',
+            'motion', 'movement', 'angle', 'speed', 'steady', 'stable', 'stability',
+            'shake', 'shaking', 'orient', 'orientation', 'aligned', 'alignment',
+            'distance', 'center', 'centered', 'frame', 'view', 'gesture', 'gestures',
+            'wear', 'wearing', 'glove', 'gloves', 'goggle', 'goggles', 'mask', 'helmet',
+            'ppe', 'clean', 'clear', 'smooth', 'cut', 'cutting', 'weld', 'welding',
+            'solder', 'soldering', 'measure', 'measuring', 'insert', 'inserting',
+            'assemble', 'assembling', 'press', 'pressing', 'turn', 'turning',
+            'rotate', 'rotating', 'lift', 'lifting', 'carry', 'carrying',
+            'safety', 'discipline', 'compliant', 'compliance', 'standard', 'sequence',
+            'step', 'procedure', 'transition', 'ergonomic', 'surface', 'workpiece',
+            'material', 'component', 'switch', 'cable', 'wire', 'pin', 'screw'
+        ];
+
         $nonVisualWords = ['think', 'mind', 'thought', 'heart', 'attitude', 'english', 'speak', 'spoken', 'talk', 'iq', 'listen', 'hear', 'knowledge', 'memorize', 'feeling', 'passion'];
         $items = [];
         $allPass = true;
@@ -365,13 +394,24 @@ class GeminiEvaluationService
             $w = (float)($r['weight'] ?? 0);
             $lowerTitle = strtolower($title);
 
-            // Check if this is an official built-in benchmark
-            $isOfficialBenchmark = in_array($lowerTitle, $standardTitles, true);
+            // A rubric is ONLY an official benchmark if explicitly marked standard AND matches standard criteria text
+            $isExplicitlyStandard = !empty($r['is_standard']);
+            $isRecognizedStandardTitle = in_array($lowerTitle, $standardTitles, true);
+            $matchesStandardCriteria = false;
+            foreach ($standardCriteriaSnippets as $snippet) {
+                if (str_contains($crit, $snippet)) {
+                    $matchesStandardCriteria = true;
+                    break;
+                }
+            }
+
+            $isOfficialBenchmark = $isExplicitlyStandard && $isRecognizedStandardTitle && $matchesStandardCriteria;
 
             if ($isOfficialBenchmark) {
                 $items[] = [
                     'index' => $i,
                     'title' => $title,
+                    'criteria' => $crit,
                     'weight' => $w,
                     'is_standard' => true,
                     'status' => 'pass',
@@ -401,8 +441,19 @@ class GeminiEvaluationService
                 || preg_match('/(.{2,4})\1{2,}/i', $crit)
                 || (strlen($cleanTitle) >= 6 && $uniqueTitleChars <= 4)
                 || (strlen($cleanCrit) >= 6 && $uniqueCritChars <= 4)
-                || !preg_match('/[aeiouy]/i', $cleanTitle)
-                || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $cleanTitle);
+                || (!empty($cleanTitle) && !preg_match('/[aeiouy]/i', $cleanTitle))
+                || (!empty($cleanCrit) && !preg_match('/[aeiouy]/i', $cleanCrit))
+                || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $cleanTitle)
+                || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $cleanCrit);
+
+            // Check if criteria contains at least one observable physical / vocational action keyword
+            $hasVisualAction = false;
+            foreach ($visualActionWords as $vWord) {
+                if (str_contains($crit, $vWord)) {
+                    $hasVisualAction = true;
+                    break;
+                }
+            }
 
             if ($isGibberish) {
                 $allPass = false;
@@ -420,13 +471,16 @@ class GeminiEvaluationService
                     'title' => "Observable Execution: {$title}",
                     'criteria' => "Candidate demonstrates compliant physical posture and clear tool handling directly in camera view without shaking.",
                 ];
-            } elseif (strlen($crit) < 15 || strtolower($crit) === $lowerTitle) {
+            } elseif (strlen($crit) < 15 || strtolower($crit) === $lowerTitle || !$hasVisualAction) {
                 $allPass = false;
                 $status = 'needs_improvement';
-                $feedback = 'Criteria description is too brief or repetitive for reliable visual evaluation.';
+                $feedback = 'Criteria lacks specific observable physical action, hand positioning, or tool alignment cues for webcam AI verification.';
 
-                // Context-aware suggestions
-                if (preg_match('/(thumb|hand|finger|palm|fist|gesture)/i', $lowerTitle)) {
+                // Context-aware TVET suggestions
+                if (preg_match('/(safety|hazard|discipline|clean|ergonomic)/i', $lowerTitle)) {
+                    $sugTitle = "Safety & Work Area Discipline";
+                    $sugCrit = "Work area is clean, free of obstructions, and candidate follows proper ergonomic posture and safe equipment handling in clear view of the camera.";
+                } elseif (preg_match('/(thumb|hand|finger|palm|fist|gesture)/i', $lowerTitle)) {
                     $sugTitle = "Hand & Gesture Precision: {$title}";
                     $sugCrit = "Candidate cleanly performs and holds the {$title} hand gesture in clear central view of the camera with steady fingers and visible wrist stability.";
                 } elseif (preg_match('/(glove|goggle|mask|helmet|ppe|vest|apron)/i', $lowerTitle)) {
@@ -435,8 +489,17 @@ class GeminiEvaluationService
                 } elseif (preg_match('/(tool|pliers|wrench|screwdriver|cutter|cable|wire)/i', $lowerTitle)) {
                     $sugTitle = "Tool Handling & Grip Discipline: {$title}";
                     $sugCrit = "Candidate maintains a secure, ergonomic grip on the {$title}, keeping wrists aligned and working smoothly without sudden jerks.";
+                } elseif (preg_match('/(posture|holding|stability|stance)/i', $lowerTitle)) {
+                    $sugTitle = "Posture & Holding Stability";
+                    $sugCrit = "Candidate maintains steady body posture and keeps hands/tool steadily aligned within the camera focal area without excessive shaking.";
+                } elseif (preg_match('/(clarity|demonstration|alignment|view)/i', $lowerTitle)) {
+                    $sugTitle = "Demonstration Clarity & Alignment";
+                    $sugCrit = "Demonstration is executed directly facing the camera with target hand, tool or equipment oriented correctly and presented cleanly in direct view of camera.";
+                } elseif (preg_match('/(procedure|sequence|compliance|step)/i', $lowerTitle)) {
+                    $sugTitle = "Procedure & Sequence Compliance";
+                    $sugCrit = "Demonstration follows prescribed multi-step sequence in correct order with deliberate transitions between key operational states.";
                 } else {
-                    $sugTitle = "Execution Quality & Posture: {$title}";
+                    $sugTitle = "Standard Execution Quality: {$title}";
                     $sugCrit = "Candidate accurately performs the {$title} procedure in clear view of the camera, maintaining smooth physical motion and stable posture.";
                 }
 
@@ -453,6 +516,7 @@ class GeminiEvaluationService
             $items[] = [
                 'index' => $i,
                 'title' => $title,
+                'criteria' => $crit,
                 'weight' => $w,
                 'is_standard' => false,
                 'status' => $status,

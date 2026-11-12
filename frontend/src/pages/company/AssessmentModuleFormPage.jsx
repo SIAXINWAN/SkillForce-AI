@@ -284,12 +284,24 @@ export default function CompanyAssessmentModuleFormPage() {
     setRubricAiReview((prev) => {
       if (!prev) return null;
       const updatedItems = (prev.items || []).map((it) =>
-        it.index === index ? { ...it, status: 'pass' } : it
+        it.index === index
+          ? {
+              ...it,
+              title: item.suggestion.title || it.title,
+              status: 'pass',
+              is_standard: true,
+              feedback: 'AI refinement applied. Aligned with TVET visual assessment standards.',
+              suggestion: null,
+            }
+          : it
       );
       const allPass = updatedItems.every((it) => it.status === 'pass');
       return {
         ...prev,
         is_ready: allPass,
+        overall_feedback: allPass
+          ? 'All rubric criteria are visually observable and ready for webcam AI evaluation.'
+          : prev.overall_feedback,
         items: updatedItems,
       };
     });
@@ -319,7 +331,14 @@ export default function CompanyAssessmentModuleFormPage() {
       is_ready: true,
       all_pass: true,
       overall_feedback: 'All AI suggestions applied! Rubrics are 100% aligned with TVET visual grading standards.',
-      items: prev.items.map((it) => ({ ...it, status: 'pass' })),
+      items: prev.items.map((it) => ({
+        ...it,
+        title: it.suggestion?.title || it.title,
+        status: 'pass',
+        is_standard: true,
+        feedback: 'AI refinement applied. Aligned with TVET visual assessment standards.',
+        suggestion: null,
+      })),
     } : null));
   };
 
@@ -1050,6 +1069,11 @@ export default function CompanyAssessmentModuleFormPage() {
                                   : '⚠️ Non-Visual / Needs Refinement'}
                               </span>
                             </div>
+                            {!item.is_standard && form.scoring_rubrics[i]?.criteria && (
+                              <div style={{ fontSize: '11.5px', color: '#64748b', fontStyle: 'italic', marginBottom: 4 }}>
+                                Evaluated criteria: &ldquo;{form.scoring_rubrics[i].criteria}&rdquo;
+                              </div>
+                            )}
                             <div style={{ color: '#475569', fontSize: '12px', marginBottom: item.suggestion ? 6 : 0 }}>
                               {item.feedback}
                             </div>
