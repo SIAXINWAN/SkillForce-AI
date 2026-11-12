@@ -10,16 +10,19 @@ const DEFAULT_SINGLE_ACTION_RUBRICS = [
     title: 'Posture & Holding Stability',
     weight: 40,
     criteria: 'Candidate accurately assumes and maintains the target posture steadily without shaking or dropping.',
+    is_standard: true,
   },
   {
     title: 'Demonstration Clarity & Alignment',
     weight: 40,
     criteria: 'Target hand, tool or equipment is oriented correctly and presented clearly in direct view of camera.',
+    is_standard: true,
   },
   {
     title: 'Safety & Work Area Discipline',
     weight: 20,
     criteria: 'Candidate demonstrates disciplined physical control, safe body distance, and tidy workshop environment.',
+    is_standard: true,
   },
 ];
 
@@ -28,16 +31,19 @@ const DEFAULT_SOP_RUBRICS = [
     title: 'Procedure & Sequence Compliance',
     weight: 40,
     criteria: 'Candidate adheres strictly to the operational sequence (Step 1 -> Step 2 -> Step 3) with no skipped steps.',
+    is_standard: true,
   },
   {
     title: 'Step Execution Accuracy',
     weight: 40,
     criteria: 'Each individual procedure step is executed cleanly with correct tool handling and compliant hand gestures.',
+    is_standard: true,
   },
   {
     title: 'Safety & Transition Discipline',
     weight: 20,
     criteria: 'Candidate demonstrates smooth step transitions, steady control, and compliant workshop safety standards.',
+    is_standard: true,
   },
 ];
 
@@ -147,25 +153,39 @@ export default function AssessmentModuleFormPage() {
   };
 
   const updateRubricItem = (index, field, value) => {
-    setRubricAiReview(null);
     setRubricReviewError('');
+    setRubricCardError('');
     setForm((prev) => {
       const updated = [...prev.scoring_rubrics];
-      updated[index] = { ...updated[index], [field]: value };
+      updated[index] = { ...updated[index], [field]: value, is_standard: false };
       return { ...prev, scoring_rubrics: updated };
     });
   };
 
   const loadDefaultRubrics = () => {
-    setRubricAiReview(null);
     setRubricReviewError('');
+    setRubricCardError('');
     const rubricsToLoad = form.assessment_type === 'sop_sequence'
-      ? DEFAULT_SOP_RUBRICS
-      : DEFAULT_SINGLE_ACTION_RUBRICS;
+      ? DEFAULT_SOP_RUBRICS.map((r) => ({ ...r, is_standard: true }))
+      : DEFAULT_SINGLE_ACTION_RUBRICS.map((r) => ({ ...r, is_standard: true }));
     setForm((prev) => ({
       ...prev,
       scoring_rubrics: rubricsToLoad,
     }));
+    // Standard TVET rubrics are pre-certified; mark ready immediately without firing redundant AI review
+    setRubricAiReview({
+      is_ready: true,
+      all_pass: true,
+      overall_feedback: 'Certified Standard TVET Rubrics loaded. Pre-approved for visual webcam evaluation.',
+      items: rubricsToLoad.map((r, i) => ({
+        index: i,
+        title: r.title,
+        weight: r.weight,
+        status: 'pass',
+        is_standard: true,
+        feedback: 'Standard TVET competency criteria pre-certified for visual evaluation.',
+      })),
+    });
   };
 
   const totalRubricWeight = form.scoring_rubrics.reduce(
@@ -198,11 +218,14 @@ export default function AssessmentModuleFormPage() {
   };
 
   // Real-time automatic AI Rubric Audit with Debounce (1200ms)
-  // Only auto-triggers when user has provided meaningful visual criteria details (>= 8 chars)
+  // Only auto-triggers on custom or modified rubrics when user has provided meaningful visual criteria details (>= 8 chars)
   useEffect(() => {
     if (form.scoring_rubrics.length === 0) return;
+    const allStandard = form.scoring_rubrics.every((r) => r.is_standard);
+    if (allStandard) return;
+
     const hasDetailedDraft = form.scoring_rubrics.some(
-      (r) => (r.title?.trim().length ?? 0) >= 2 && (r.criteria?.trim().length ?? 0) >= 8
+      (r) => !r.is_standard && (r.title?.trim().length ?? 0) >= 2 && (r.criteria?.trim().length ?? 0) >= 8
     );
     if (!hasDetailedDraft) return;
 
@@ -223,9 +246,22 @@ export default function AssessmentModuleFormPage() {
           ...updated[index],
           title: item.suggestion.title || updated[index].title,
           criteria: item.suggestion.criteria || updated[index].criteria,
+          is_standard: true,
         };
       }
       return { ...prev, scoring_rubrics: updated };
+    });
+    setRubricAiReview((prev) => {
+      if (!prev) return null;
+      const updatedItems = (prev.items || []).map((it) =>
+        it.index === index ? { ...it, status: 'pass' } : it
+      );
+      const allPass = updatedItems.every((it) => it.status === 'pass');
+      return {
+        ...prev,
+        is_ready: allPass,
+        items: updatedItems,
+      };
     });
   };
 
@@ -239,6 +275,7 @@ export default function AssessmentModuleFormPage() {
             ...updated[it.index],
             title: it.suggestion.title || updated[it.index].title,
             criteria: it.suggestion.criteria || updated[it.index].criteria,
+            is_standard: true,
           };
         }
       });
@@ -247,7 +284,9 @@ export default function AssessmentModuleFormPage() {
     setRubricAiReview((prev) => (prev ? {
       ...prev,
       is_ready: true,
+      all_pass: true,
       overall_feedback: 'All AI suggestions applied! Rubrics are 100% aligned with TVET visual grading standards.',
+      items: prev.items.map((it) => ({ ...it, status: 'pass' })),
     } : null));
   };
 
@@ -297,14 +336,41 @@ export default function AssessmentModuleFormPage() {
         return;
       }
 
-      if (rubricAiReview && !rubricAiReview.is_ready) {
-        const proceed = window.confirm(
-          'AI Rubric Audit detected that some criteria cannot be verified visually from webcam snapshots. Do you still want to proceed without applying AI recommendations?'
-        );
-        if (!proceed) {
-          setSaving(false);
-          return;
-        }
+      // Check if audit is currently actively running
+      if (reviewingRubrics) {
+        const msg = 'AI Visual Audit is currently in progress. Please wait for the analysis to complete before saving.';
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
+        setSaving(false);
+        setTimeout(() => {
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+        return;
+      }
+
+      // Ensure all custom or edited rubrics have been reviewed
+      const allStandard = form.scoring_rubrics.every((r) => r.is_standard);
+      if (!allStandard && !rubricAiReview) {
+        const msg = 'Custom or modified rubrics must undergo AI Visual Audit before saving. Please wait a moment or click "Re-audit Now".';
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
+        setSaving(false);
+        setTimeout(() => {
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+        return;
+      }
+
+      // Check if AI review flagged non-visual / placeholder / gibberish items
+      if (!allStandard && rubricAiReview && !rubricAiReview.is_ready) {
+        const msg = 'All rubric criteria must pass AI Visual Audit. Please resolve the flagged non-visual items or click "Apply All AI Suggestions" before saving.';
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
+        setSaving(false);
+        setTimeout(() => {
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+        return;
       }
     }
 
