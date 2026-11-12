@@ -19,6 +19,7 @@ class AssessmentModuleResource extends JsonResource
             'pass_threshold' => (float) $this->pass_threshold,
             'status' => $this->status,
             'assessment_type' => $this->assessment_type ?? (!empty($this->sop_sequence) ? 'sop_sequence' : 'single_action'),
+            'target_label' => $this->target_label ?: $this->aiModel?->target_label,
             'scoring_rubrics' => $this->scoring_rubrics ?? [],
             'sop_sequence' => $this->sop_sequence ?? [],
             'attempt_limit' => $this->attempt_limit ?? 'one',

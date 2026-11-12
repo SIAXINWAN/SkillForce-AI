@@ -293,12 +293,13 @@ export default function SkillCamRunner({
         );
         if (cancelled) return;
 
+        const effectiveTarget = assessment.target_label || assessment.ai_model?.target_label;
         let index = -1;
         if (isSopMode && sopSteps.length > 0) {
           index = loaded.labels.indexOf(sopSteps[0]);
           if (index === -1) index = 0;
-        } else if (assessment.ai_model?.target_label) {
-          index = loaded.labels.indexOf(assessment.ai_model.target_label);
+        } else if (effectiveTarget) {
+          index = loaded.labels.indexOf(effectiveTarget);
           if (index === -1) index = 0;
         } else {
           index = 0;
@@ -574,7 +575,7 @@ export default function SkillCamRunner({
                 <strong style={{ color: '#0f172a' }}>
                   {isSopMode && currentSopStep < sopSteps.length
                     ? `Step ${currentSopStep + 1}/${sopSteps.length}: ${sopSteps[currentSopStep]}`
-                    : (assessment.ai_model?.target_label || 'Standard')}
+                    : (assessment.target_label || assessment.ai_model?.target_label || 'Standard')}
                 </strong>
               </span>
               <span>•</span>
@@ -702,7 +703,7 @@ export default function SkillCamRunner({
                 fontWeight: 600,
                 marginBottom: 8,
               }}>
-                {submitError ? `⚠ Network Submission Failed: ${submitError}` : '📁 Unsubmitted recorded demonstration found.'}
+                {submitError ? `⚠ Submission error: ${submitError}` : '📁 Unsubmitted recorded demonstration found.'}
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Button

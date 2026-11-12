@@ -51,6 +51,7 @@ class AssessmentController extends Controller
                 'duration_seconds' => $m->duration_seconds,
                 'pass_threshold' => (float) $m->pass_threshold,
                 'assessment_type' => $m->assessment_type ?? (!empty($m->sop_sequence) ? 'sop_sequence' : 'single_action'),
+                'target_label' => $m->target_label ?: $m->aiModel?->target_label,
                 'scoring_rubrics' => $m->scoring_rubrics ?? [],
                 'sop_sequence' => $m->sop_sequence,
                 'weight' => (int) $m->pivot->weight,
@@ -246,7 +247,7 @@ class AssessmentController extends Controller
         ];
 
         try {
-            $result = DB::transaction(function () use ($application, $module, $data, $scored, $machineScore, $passed, $threshold, $evidencePath, $sopResult, $initialAiEvaluation) {
+            $result = DB::transaction(function () use ($application, $module, $data, $scored, $machineScore, $passed, $threshold, $evidencePath, $sopResult, $initialAiEvaluation, $keyframes, $keyframeUrls, $metrics) {
                 $existingResult = ApplicationAssessmentResult::where('application_id', $application->id)
                     ->where('assessment_module_id', $module->id)
                     ->first();

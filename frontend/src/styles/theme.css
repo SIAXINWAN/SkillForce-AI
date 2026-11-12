@@ -474,7 +474,7 @@ h2 { font-size: 16px; margin: 0; }
 /* Class grid with inner scroll to keep camera pinned in view */
 .trainer-class-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--space-2);
   max-height: 280px;
   overflow-y: auto;

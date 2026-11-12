@@ -35,6 +35,7 @@ const EMPTY_FORM = {
   duration_seconds: 10,
   pass_threshold: 70,
   status: 'active',
+  target_label: '',
   sop_sequence_text: '',
   scoring_rubrics: [],
 };
@@ -78,6 +79,7 @@ export default function CompanyAssessmentModuleFormPage() {
             duration_seconds: m.duration_seconds,
             pass_threshold: m.pass_threshold,
             status: m.status,
+            target_label: m.target_label || m.ai_model?.target_label || '',
             sop_sequence_text: Array.isArray(m.sop_sequence) ? m.sop_sequence.join(', ') : '',
             scoring_rubrics: Array.isArray(m.scoring_rubrics) ? m.scoring_rubrics : [],
           });
@@ -176,6 +178,9 @@ export default function CompanyAssessmentModuleFormPage() {
       duration_seconds: Number(form.duration_seconds),
       pass_threshold: Number(form.pass_threshold),
       status: form.status,
+      target_label: form.assessment_type === 'single_action'
+        ? (form.target_label || selectedModel?.target_label || (modelLabels[0] ?? null))
+        : null,
       sop_sequence: sopArray,
       scoring_rubrics: form.scoring_rubrics.length > 0 ? form.scoring_rubrics : null,
     };
@@ -361,6 +366,59 @@ export default function CompanyAssessmentModuleFormPage() {
                 error={error.errors?.ai_model_id?.[0]}
               />
             </div>
+
+            {/* Target Skill Action Selection for Single Action Mode */}
+            {form.assessment_type === 'single_action' && (
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
+                  Target Skill Action to Detect & Maintain <span style={{ color: 'var(--color-danger)' }}>*</span>
+                </label>
+                {modelLabels.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {modelLabels.map((lbl) => {
+                        const isSelected = form.target_label
+                          ? form.target_label === lbl
+                          : (selectedModel?.target_label ? selectedModel.target_label === lbl : modelLabels[0] === lbl);
+                        return (
+                          <button
+                            key={lbl}
+                            type="button"
+                            onClick={() => setForm((prev) => ({ ...prev, target_label: lbl }))}
+                            className={`badge ${isSelected ? 'badge-blue' : 'badge-gray'}`}
+                            style={{
+                              cursor: 'pointer',
+                              border: isSelected ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                              padding: '6px 14px',
+                              fontSize: '13px',
+                              fontWeight: isSelected ? 700 : 500,
+                              background: isSelected ? '#eff6ff' : '#f8fafc',
+                              color: isSelected ? '#1d4ed8' : '#334155',
+                            }}
+                          >
+                            {isSelected ? '🎯 ' : ''}{lbl}
+                            {selectedModel?.target_label === lbl && (
+                              <span style={{ fontSize: '11px', color: '#64748b', marginLeft: 4 }}>(Model Default)</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      Click to choose which trained class the candidate must perform and hold in front of the camera.
+                    </span>
+                  </div>
+                ) : (
+                  <Input
+                    name="target_label"
+                    value={form.target_label || selectedModel?.target_label || ''}
+                    placeholder="e.g. Good, Pen, Glove"
+                    onChange={onChange}
+                    required
+                  />
+                )}
+              </div>
+            )}
 
             {/* SOP Sequence Configuration (Only shown in SOP Workflow mode) */}
             {form.assessment_type === 'sop_sequence' && (

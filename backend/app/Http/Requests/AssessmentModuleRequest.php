@@ -20,6 +20,7 @@ class AssessmentModuleRequest extends FormRequest
             'evaluation_scope' => ['nullable', 'string'],
             'ai_model_id' => ['required', 'integer', 'exists:ai_models,id'],
             'assessment_type' => ['nullable', 'string', 'in:single_action,sop_sequence'],
+            'target_label' => ['nullable', 'string', 'max:100'],
             'scoring_rubrics' => ['nullable', 'array'],
             'scoring_rubrics.*.title' => ['required_with:scoring_rubrics', 'string', 'max:100'],
             'scoring_rubrics.*.weight' => ['required_with:scoring_rubrics', 'numeric', 'min:0', 'max:100'],
