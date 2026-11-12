@@ -13,6 +13,7 @@ const EMPTY_FORM = {
   requirements: '',
   location: '',
   employment_type: 'contract',
+  contract_duration: '',
   status: 'draft',
   closing_date: '',
 };
@@ -45,6 +46,7 @@ export default function JobFormPage() {
             requirements: job.requirements || '',
             location: job.location || '',
             employment_type: job.employment_type,
+            contract_duration: job.contract_duration ? String(job.contract_duration) : '',
             status: job.status,
             closing_date: job.closing_date || '',
           });
@@ -81,6 +83,7 @@ export default function JobFormPage() {
 
     const payload = {
       ...form,
+      contract_duration: form.employment_type === 'contract' && form.contract_duration ? Number(form.contract_duration) : null,
       closing_date: form.closing_date || null,
       assessment_modules: Object.entries(selected).map(([moduleId, v]) => ({
         assessment_module_id: Number(moduleId),
@@ -117,6 +120,10 @@ export default function JobFormPage() {
               onChange={onChange} error={fieldError('location')} />
             <Select label="Employment type" name="employment_type" required value={form.employment_type}
               onChange={onChange} options={EMPLOYMENT_TYPES} error={fieldError('employment_type')} />
+            {form.employment_type === 'contract' && (
+              <Input label="Contract duration (months)" name="contract_duration" type="number" min="1" max="120" required
+                placeholder="e.g. 6 or 12" value={form.contract_duration} onChange={onChange} error={fieldError('contract_duration')} />
+            )}
             <Select label="Status" name="status" required value={form.status}
               onChange={onChange} options={JOB_STATUSES} error={fieldError('status')} />
             <Input label="Closing date" name="closing_date" type="date" value={form.closing_date}

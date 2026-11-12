@@ -10,7 +10,10 @@ class JobVacancy extends Model
 
     protected function casts(): array
     {
-        return ['closing_date' => 'date'];
+        return [
+            'closing_date' => 'date',
+            'contract_duration' => 'integer',
+        ];
     }
 
     public function company()
