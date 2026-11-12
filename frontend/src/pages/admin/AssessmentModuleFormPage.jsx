@@ -298,37 +298,8 @@ export default function AssessmentModuleFormPage() {
               error={error.errors?.ai_model_id?.[0]}
             />
 
-            {/* Mode-specific configuration: Single Action vs SOP Sequence */}
-            {form.assessment_type === 'single_action' ? (
-              <div style={{ padding: '12px 16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: 6 }}>
-                  Target Skill Action to Detect & Maintain:
-                </div>
-                {modelLabels.length > 0 ? (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                    {modelLabels.map((lbl) => {
-                      const isDefaultTarget = selectedModel?.target_label === lbl;
-                      return (
-                        <span
-                          key={lbl}
-                          className={`badge ${isDefaultTarget ? 'badge-blue' : 'badge-gray'}`}
-                          style={{ fontSize: '12.5px', padding: '5px 10px' }}
-                        >
-                          {lbl} {isDefaultTarget ? '★ (Model Default Target)' : ''}
-                        </span>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div style={{ fontSize: '12.5px', color: '#64748b' }}>
-                    Model target: <strong>{selectedModel?.target_label || 'Standard'}</strong>
-                  </div>
-                )}
-                <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: 8 }}>
-                  💡 Single Action mode measures candidate holding this target posture in front of the camera.
-                </div>
-              </div>
-            ) : (
+            {/* SOP Sequence Configuration (Only shown in SOP Workflow mode) */}
+            {form.assessment_type === 'sop_sequence' && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                   <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
