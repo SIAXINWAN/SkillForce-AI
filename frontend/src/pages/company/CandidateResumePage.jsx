@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import client from "../../api/client";
 import { parseApiError } from "../../utils/apiError";
@@ -8,17 +8,11 @@ import { Alert, Badge, Button, Card, PageHeader } from "../../components/ui";
 export default function CandidateResumePage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [application, setApplication] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    client
-      .get(`/company/applications/${id}`)
-      .then((res) => setApplication(res.data.data))
-      .catch((err) => setError(parseApiError(err).message))
-      .finally(() => setLoading(false));
-  }, [id]);
+  const { data: application, isLoading: loading, error: queryError } = useQuery({
+    queryKey: ["company-application", id],
+    queryFn: async () => (await client.get(`/company/applications/${id}`)).data.data,
+  });
+  const error = queryError ? parseApiError(queryError).message : "";
 
   if (loading) return <div className="empty-state">Loading...</div>;
 

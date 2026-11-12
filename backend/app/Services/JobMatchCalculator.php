@@ -11,7 +11,8 @@ final class JobMatchCalculator
     public static function isComplete(array $modules, array $scores): bool
     {
         foreach ($modules as $m) {
-            if ($m['is_required'] && ! array_key_exists($m['assessment_module_id'], $scores)) {
+            $modId = $m['assessment_module_id'] ?? $m['id'] ?? null;
+            if ($m['is_required'] && ! array_key_exists($modId, $scores)) {
                 return false;
             }
         }
@@ -34,9 +35,10 @@ final class JobMatchCalculator
         $weighted = 0.0;
 
         foreach ($modules as $m) {
+            $modId = $m['assessment_module_id'] ?? $m['id'] ?? null;
             $weight = max(1, (int) $m['weight']);
             $totalWeight += $weight;
-            $weighted += $weight * ($scores[$m['assessment_module_id']] ?? 0.0);
+            $weighted += $weight * ($scores[$modId] ?? 0.0);
         }
 
         return round($weighted / $totalWeight, 2);

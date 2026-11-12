@@ -1,0 +1,253 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Application;
+use App\Models\CompanyProfile;
+use App\Models\JobVacancy;
+use App\Models\StudentProfile;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class M2JobApplicationAndReviewTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $company;
+    private User $student;
+    private JobVacancy $job;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->company = User::create([
+            'name' => 'SolarTech Engineering',
+            'email' => 'solartech@skillforce.test',
+            'password' => 'password',
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+        CompanyProfile::create([
+            'user_id' => $this->company->id,
+            'company_name' => 'SolarTech Engineering',
+            'industry' => 'Renewable Energy',
+            'address' => 'Technology Park Malaysia',
+            'phone' => '0388889999',
+            'description' => 'Solar panel installers and maintenance engineers.',
+        ]);
+
+        $this->student = User::create([
+            'name' => 'Alex Wong',
+            'email' => 'alex@skillforce.test',
+            'password' => 'password',
+            'role' => 'student',
+            'status' => 'active',
+        ]);
+        StudentProfile::create([
+            'user_id' => $this->student->id,
+            'phone' => '0123334444',
+            'institution' => 'IKBN TVET College',
+            'programme' => 'Solar PV & Electrical',
+        ]);
+
+        $this->job = JobVacancy::create([
+            'company_id' => $this->company->id,
+            'title' => 'Junior Solar Technician',
+            'description' => 'Install solar panels and perform diagnostic testing.',
+            'requirements' => 'Basic multimeter and wiring understanding.',
+            'employment_type' => 'full_time',
+            'location' => 'Kuala Lumpur',
+            'status' => 'open',
+        ]);
+    }
+
+    public function test_01_student_can_browse_open_jobs_and_filter(): void
+    {
+        Sanctum::actingAs($this->student);
+
+        // Browse all jobs
+        $response = $this->getJson('/api/student/jobs');
+        $response->assertOk()
+            ->assertJsonPath('data.items.0.title', 'Junior Solar Technician')
+            ->assertJsonPath('data.items.0.has_applied', false);
+
+        // Filter with search
+        $searchResponse = $this->getJson('/api/student/jobs?search=Solar');
+        $searchResponse->assertOk()
+            ->assertJsonCount(1, 'data.items');
+
+        // Filter with non-matching search
+        $emptyResponse = $this->getJson('/api/student/jobs?search=Dentist');
+        $emptyResponse->assertOk()
+            ->assertJsonCount(0, 'data.items');
+    }
+
+    public function test_02_student_can_view_job_details(): void
+    {
+        Sanctum::actingAs($this->student);
+
+        $response = $this->getJson("/api/student/jobs/{$this->job->id}");
+        $response->assertOk()
+            ->assertJsonPath('data.title', 'Junior Solar Technician')
+            ->assertJsonPath('data.company.name', 'SolarTech Engineering')
+            ->assertJsonPath('data.has_applied', false);
+    }
+
+    public function test_03_student_can_apply_for_job_with_cover_note(): void
+    {
+        Sanctum::actingAs($this->student);
+
+        $applyResponse = $this->postJson("/api/student/jobs/{$this->job->id}/apply", [
+            'cover_note' => 'I have 6 months experience in solar PV mounting.',
+        ]);
+
+        $applyResponse->assertCreated()
+            ->assertJsonPath('data.status', 'pending');
+
+        $this->assertDatabaseHas('applications', [
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'pending',
+            'cover_note' => 'I have 6 months experience in solar PV mounting.',
+        ]);
+
+        // Duplicate application should be rejected
+        $duplicateResponse = $this->postJson("/api/student/jobs/{$this->job->id}/apply", [
+            'cover_note' => 'Duplicate attempt',
+        ]);
+        $duplicateResponse->assertStatus(422);
+    }
+
+    public function test_04_student_can_list_and_view_their_applications(): void
+    {
+        $application = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'pending',
+            'cover_note' => 'My application note',
+        ]);
+
+        Sanctum::actingAs($this->student);
+
+        // List applications
+        $listResponse = $this->getJson('/api/student/applications');
+        $listResponse->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.id', $application->id)
+            ->assertJsonPath('data.items.0.job.title', 'Junior Solar Technician');
+
+        // View single application detail
+        $detailResponse = $this->getJson("/api/student/applications/{$application->id}");
+        $detailResponse->assertOk()
+            ->assertJsonPath('data.id', $application->id)
+            ->assertJsonPath('data.cover_note', 'My application note')
+            ->assertJsonPath('data.status', 'pending');
+    }
+
+    public function test_05_company_can_view_candidates_pool_across_all_jobs(): void
+    {
+        Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'pending',
+            'job_match_percent' => 88.5,
+            'cover_note' => 'Candidate 1 note',
+        ]);
+
+        Sanctum::actingAs($this->company);
+
+        $response = $this->getJson('/api/company/applications');
+        $response->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.student.name', 'Alex Wong')
+            ->assertJsonPath('data.items.0.job_match_percent', 88.5);
+
+        // Filter by status
+        $filterStatus = $this->getJson('/api/company/applications?status=shortlisted');
+        $filterStatus->assertOk()
+            ->assertJsonCount(0, 'data.items');
+    }
+
+    public function test_06_company_can_view_applicants_of_specific_job(): void
+    {
+        $application = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'pending',
+            'job_match_percent' => 92.0,
+        ]);
+
+        Sanctum::actingAs($this->company);
+
+        $response = $this->getJson("/api/company/jobs/{$this->job->id}/applications");
+        $response->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.id', $application->id)
+            ->assertJsonPath('data.items.0.student.name', 'Alex Wong');
+    }
+
+    public function test_07_company_can_view_applicant_details_and_update_status_with_notes(): void
+    {
+        $application = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'pending',
+            'company_notes' => 'First look candidate.',
+        ]);
+
+        Sanctum::actingAs($this->company);
+
+        // Show details
+        $detailResponse = $this->getJson("/api/company/applications/{$application->id}");
+        $detailResponse->assertOk()
+            ->assertJsonPath('data.id', $application->id)
+            ->assertJsonPath('data.student.email', 'alex@skillforce.test');
+
+        // Change status to shortlisted and add notes
+        $updateResponse = $this->patchJson("/api/company/applications/{$application->id}/status", [
+            'status' => 'shortlisted',
+            'company_notes' => 'Strong practical skills demonstrated, recommend interview.',
+        ]);
+
+        $updateResponse->assertOk()
+            ->assertJsonPath('data.status', 'shortlisted')
+            ->assertJsonPath('data.company_notes', 'Strong practical skills demonstrated, recommend interview.');
+
+        $this->assertDatabaseHas('applications', [
+            'id' => $application->id,
+            'status' => 'shortlisted',
+            'company_notes' => 'Strong practical skills demonstrated, recommend interview.',
+        ]);
+    }
+
+    public function test_08_company_cannot_access_other_companies_applications(): void
+    {
+        $otherCompany = User::create([
+            'name' => 'Other Co',
+            'email' => 'other@skillforce.test',
+            'password' => 'password',
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+
+        $application = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'pending',
+        ]);
+
+        Sanctum::actingAs($otherCompany);
+
+        // Accessing other company application should return 404
+        $response = $this->getJson("/api/company/applications/{$application->id}");
+        $response->assertNotFound();
+
+        $patchResponse = $this->patchJson("/api/company/applications/{$application->id}/status", [
+            'status' => 'shortlisted',
+        ]);
+        $patchResponse->assertNotFound();
+    }
+}

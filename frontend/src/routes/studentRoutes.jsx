@@ -1,6 +1,12 @@
-import {Route} from 'react-router-dom';
+/* eslint-disable react-refresh/only-export-components */
+import { lazy } from 'react';
+import { Route } from 'react-router-dom';
 import DashboardPage from '../pages/common/DashboardPage';
-import AssessmentPage from '../pages/student/AssessmentPage';
+const AssessmentPage = lazy(() => import('../pages/student/AssessmentPage'));
+import JobBoardPage from '../pages/student/JobBoardPage';
+import JobDetailsPage from '../pages/student/JobDetailsPage';
+import ApplicationListPage from '../pages/student/ApplicationListPage';
+import ApplicationDetailsPage from '../pages/student/ApplicationDetailsPage';
 import ProfilePage from '../pages/student/ProfilePage';
 import NotificationsPage from '../pages/student/NotificationsPage';
 import TaskBoardPage from '../pages/student/TaskBoardPage';
@@ -12,6 +18,10 @@ import ApplicationResumePage from '../pages/student/ApplicationResumePage';
 
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,
+    <Route key="jobs" path="jobs" element={<JobBoardPage/>}/>,
+    <Route key="job-details" path="jobs/:id" element={<JobDetailsPage/>}/>,
+    <Route key="applications" path="applications" element={<ApplicationListPage/>}/>,
+    <Route key="application-details" path="applications/:id" element={<ApplicationDetailsPage/>}/>,
     <Route key="assessment" path="applications/:id/assessment" element={<AssessmentPage/>}/>,
     <Route key="profile" path="profile" element={<ProfilePage/>}/>,
     <Route key="notifications" path="notifications" element={<NotificationsPage/>}/>,
