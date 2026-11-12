@@ -44,6 +44,7 @@ export default function SkillCamRunner({
   const smoothedConfidenceRef = useRef(null);
 
   const sopSteps = Array.isArray(assessment.sop_sequence) ? assessment.sop_sequence : [];
+  const isSopMode = assessment.assessment_type === 'sop_sequence' || sopSteps.length > 0;
   const [currentSopStep, setCurrentSopStep] = useState(0);
   const [completedSopSteps, setCompletedSopSteps] = useState([]);
   const [sopViolation, setSopViolation] = useState('');
@@ -273,9 +274,15 @@ export default function SkillCamRunner({
         );
         if (cancelled) return;
 
-        const index = loaded.labels.indexOf(assessment.ai_model.target_label);
-        if (index === -1) {
-          throw new Error('The target label was not found in the AI model. Please contact the administrator.');
+        let index = -1;
+        if (isSopMode && sopSteps.length > 0) {
+          index = loaded.labels.indexOf(sopSteps[0]);
+          if (index === -1) index = 0;
+        } else if (assessment.ai_model?.target_label) {
+          index = loaded.labels.indexOf(assessment.ai_model.target_label);
+          if (index === -1) index = 0;
+        } else {
+          index = 0;
         }
 
         modelRef.current = loaded;
@@ -494,27 +501,47 @@ export default function SkillCamRunner({
         <div className="skillcam-hud-column">
           {/* Target & Task Spec Card */}
           <div className="skillcam-spec-card">
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Assessment Task
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                {isSopMode ? '🔄 Sequential SOP Workflow' : '🎯 Single Action Holding'}
+              </div>
+              <span className="badge" style={{ fontSize: '11px', background: isSopMode ? '#eff6ff' : '#f1f5f9', color: isSopMode ? '#1d4ed8' : '#334155' }}>
+                {isSopMode ? `${sopSteps.length} Steps Sequence` : 'Holding Stability'}
+              </span>
             </div>
-            <div style={{ fontSize: '15px', fontWeight: 600, color: '#0f172a', marginTop: 2 }}>
+            <div style={{ fontSize: '15px', fontWeight: 600, color: '#0f172a', marginTop: 4 }}>
               {assessment.instruction}
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 8, fontSize: '12.5px', color: '#64748b' }}>
-              <span>Target: <strong style={{ color: '#0f172a' }}>{sopSteps.length > 0 && currentSopStep < sopSteps.length ? `Step ${currentSopStep + 1} (${sopSteps[currentSopStep]})` : (assessment.ai_model?.target_label || 'Standard')}</strong></span>
+              <span>
+                {isSopMode ? 'Current Step: ' : 'Target Action: '}
+                <strong style={{ color: '#0f172a' }}>
+                  {isSopMode && currentSopStep < sopSteps.length
+                    ? `Step ${currentSopStep + 1}/${sopSteps.length}: ${sopSteps[currentSopStep]}`
+                    : (assessment.ai_model?.target_label || 'Standard')}
+                </strong>
+              </span>
               <span>•</span>
               <span>Duration: <strong style={{ color: '#0f172a' }}>{assessment.duration_seconds}s</strong></span>
               <span>•</span>
               <span>Pass Score: <strong style={{ color: '#0f172a' }}>{assessment.pass_threshold}%</strong></span>
             </div>
+
+            {Array.isArray(assessment.scoring_rubrics) && assessment.scoring_rubrics.length > 0 && (
+              <div style={{ marginTop: 8, padding: '6px 10px', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0', fontSize: '11.5px', color: '#475569' }}>
+                ✨ <strong>AI Inspection Standards:</strong> {assessment.scoring_rubrics.map((r) => `${r.title} (${r.weight}%)`).join(' • ')}
+              </div>
+            )}
           </div>
 
           {/* Real-Time Target Confidence Meter */}
           <div className="skillcam-meter-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
-                {sopSteps.length > 0 && currentSopStep < sopSteps.length ? `Step Confidence (${sopSteps[currentSopStep]})` : 'Target Confidence'}
+                {isSopMode && currentSopStep < sopSteps.length
+                  ? `Active Step (${currentSopStep + 1}/${sopSteps.length}): ${sopSteps[currentSopStep]}`
+                  : 'Target Confidence'}
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {liveDetectedLabel && (
