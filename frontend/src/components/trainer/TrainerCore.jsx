@@ -249,6 +249,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const captureBusyRef  = useRef(false);
   const liveActiveRef   = useRef(false);
   const classesRef      = useRef([]);
+  const trainedLabelsRef = useRef([]);
   const unmountedRef    = useRef(false);
 
   const [classes,       setClasses]       = useState([emptyClass(), emptyClass()]);
@@ -634,6 +635,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     stopCapture();
     const activeClasses = classes.filter((c) => c.name.trim());
     const labels = activeClasses.map((c) => c.name.trim());
+    trainedLabelsRef.current = labels;
 
     if (activeClasses.length < 2 || new Set(labels).size !== labels.length) {
       setError('Add at least two classes with unique, non-empty names.');
@@ -766,8 +768,21 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
         { value: -1, index: 0 }
       );
       const nextFrame = frameCount + 1;
-      const detectedLabel = classesRef.current[best.index]?.name ?? '?';
-      setLiveTest({ active: true, label: detectedLabel, confidence: best.value, frames: nextFrame });
+      const currentLabels = trainedLabelsRef.current.length > 0
+        ? trainedLabelsRef.current
+        : classesRef.current.filter((c) => c.name.trim()).map((c) => c.name.trim());
+      const detectedLabel = currentLabels[best.index] ?? '?';
+      const classProbabilities = currentLabels.map((name, i) => ({
+        name,
+        prob: probs[i] || 0,
+      }));
+      setLiveTest({
+        active: true,
+        label: detectedLabel,
+        confidence: best.value,
+        frames: nextFrame,
+        classProbabilities,
+      });
       setStatus(`Live: ${detectedLabel} (${(best.value * 100).toFixed(1)}%)`);
       if (liveActiveRef.current && !unmountedRef.current) {
         liveTimerRef.current = window.setTimeout(() => runLiveTestLoop(model, nextFrame), 200);
@@ -1223,27 +1238,74 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
                 <div
                   className="trainer-live-result"
                   style={{
-                    fontSize: '16px',
-                    padding: '12px 16px',
+                    padding: '14px 16px',
                     display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    flexWrap: 'wrap',
+                    flexDirection: 'column',
+                    gap: 12,
+                    background: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: 8,
                   }}
                 >
-                  <span style={{ fontWeight: 600, color: 'var(--color-primary)' }}>Live Detection:</span>
-                  <span style={{ fontSize: '18px', fontWeight: 700, color: '#1e3a8a' }}>
-                    {liveTest.label}
-                  </span>
-                  <span
-                    className="badge badge-green"
-                    style={{ fontSize: '14px', padding: '3px 10px', fontWeight: 700 }}
-                  >
-                    {(liveTest.confidence * 100).toFixed(1)}%
-                  </span>
-                  <span className="text-muted" style={{ fontSize: '12px', marginLeft: 'auto' }}>
-                    {liveTest.frames} frames tested
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--color-primary)' }}>Live Detection:</span>
+                    <span style={{ fontSize: '18px', fontWeight: 700, color: '#1e3a8a' }}>
+                      {liveTest.label}
+                    </span>
+                    <span
+                      className="badge badge-green"
+                      style={{ fontSize: '13px', padding: '3px 10px', fontWeight: 700 }}
+                    >
+                      {(liveTest.confidence * 100).toFixed(1)}%
+                    </span>
+                    <span className="text-muted" style={{ fontSize: '12px', marginLeft: 'auto' }}>
+                      {liveTest.frames} frames tested
+                    </span>
+                  </div>
+
+                  {/* Teachable Machine Style: Real-Time Multi-Class Probabilities Breakdown */}
+                  {Array.isArray(liveTest.classProbabilities) && liveTest.classProbabilities.length > 1 && (
+                    <div style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      paddingTop: 8,
+                      borderTop: '1px solid #e2e8f0',
+                    }}>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                        Class Probabilities Breakdown:
+                      </div>
+                      {liveTest.classProbabilities.map((cp, idx) => {
+                        const isWinner = cp.name === liveTest.label;
+                        const pct = Math.round(cp.prob * 100);
+                        return (
+                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '12.5px' }}>
+                            <span style={{
+                              minWidth: 80,
+                              fontWeight: isWinner ? 700 : 500,
+                              color: isWinner ? '#1d4ed8' : '#334155',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}>
+                              {cp.name}
+                            </span>
+                            <div style={{ flex: 1, height: 7, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
+                              <div style={{
+                                width: `${pct}%`,
+                                height: '100%',
+                                background: isWinner ? '#2563eb' : '#94a3b8',
+                                transition: 'width 0.15s ease',
+                              }} />
+                            </div>
+                            <span style={{ minWidth: 38, textAlign: 'right', fontWeight: isWinner ? 700 : 500, color: isWinner ? '#1d4ed8' : '#64748b' }}>
+                              {pct}%
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 
