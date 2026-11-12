@@ -828,6 +828,9 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
   // ── save ──────────────────────────────────────────────────────────────────
   const save = async () => {
+    if (liveActiveRef.current) {
+      stopLiveTest();
+    }
     if (!exportedRef.current || liveTest.frames === 0 || (modelType === 'single_action' && !targetLabel)) {
       setError('Complete a live test' + (modelType === 'single_action' ? ' and choose a target label' : '') + ' before saving.');
       return;
@@ -908,17 +911,15 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     return '';
   };
 
-  const saveDisabled = busy || saved || liveTest.active || (targetCheckRequired && !targetLabel) || liveTest.frames === 0;
+  const saveDisabled = busy || saved || (targetCheckRequired && !targetLabel) || liveTest.frames === 0;
   const getSaveBlockReason = () => {
-    if (liveTest.active) return 'Stop live test before saving';
     if (targetCheckRequired && !targetLabel) return 'Choose a target label first';
     if (liveTest.frames === 0) return 'Click "Start live test" to test the model before saving';
     if (saved) return 'Model already saved';
     return '';
   };
 
-  const saveBtnLabel = liveTest.active ? 'Stop live test first'
-    : (targetCheckRequired && !targetLabel) ? 'Choose target label to save'
+  const saveBtnLabel = (targetCheckRequired && !targetLabel) ? 'Choose target label to save'
     : liveTest.frames === 0 ? 'Run live test first'
     : saved ? 'Saved ✓'
     : 'Save model';
@@ -963,120 +964,230 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
         </div>
       )}
 
-      <Card className="trainer-card">
-        {/* ── ROW 1: Centered Camera Stage with Inline Start/Stop ── */}
-        <div className="trainer-stage">
-          <div className="trainer-camera-wrap">
-            <video ref={videoRef} muted playsInline className="trainer-camera-video" />
-            {!isCameraOn && (
-              <div className="trainer-camera-placeholder">
-                <div style={{ fontSize: '18px', fontWeight: 600 }}>Camera Inactive</div>
-                <div style={{ fontSize: '13px' }}>Click "Start camera" below to enable camera feed</div>
-              </div>
-            )}
-            {captureState.active && captureState.countdown > 0 && (
-              <div className="trainer-camera-overlay">
-                {captureState.countdown}
-              </div>
-            )}
-            {phase === 'loading' && (
-              <div className="trainer-camera-overlay small">Loading base model…</div>
-            )}
-            {liveTest.active && Boolean(liveTest.label) && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 12,
-                  left: 12,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  background: 'rgba(15, 23, 42, 0.9)',
-                  backdropFilter: 'blur(8px)',
-                  color: '#fff',
-                  padding: '6px 14px',
-                  borderRadius: 24,
-                  border: '1.5px solid rgba(59, 130, 246, 0.7)',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
-                  pointerEvents: 'none',
-                  zIndex: 20,
-                }}
-              >
-                <span style={{ color: '#60a5fa', fontWeight: 600 }}>🎯 Live:</span>
-                <span style={{ color: '#fff', fontWeight: 700, fontSize: '14px' }}>{liveTest.label}</span>
-                <span
+      <Card className={`trainer-card${liveTest.active ? ' is-live-testing' : ''}`}>
+        {/* ── ROW 1: Stage Container (Adaptive: Split Left/Right during live testing) ── */}
+        <div className="trainer-stage-container">
+          {/* CAMERA STAGE (Left during live test, Centered during training) */}
+          <div className="trainer-stage">
+            <div className="trainer-camera-wrap">
+              <video ref={videoRef} muted playsInline className="trainer-camera-video" />
+              {!isCameraOn && (
+                <div className="trainer-camera-placeholder">
+                  <div style={{ fontSize: '18px', fontWeight: 600 }}>Camera Inactive</div>
+                  <div style={{ fontSize: '13px' }}>Click "Start camera" below to enable camera feed</div>
+                </div>
+              )}
+              {captureState.active && captureState.countdown > 0 && (
+                <div className="trainer-camera-overlay">
+                  {captureState.countdown}
+                </div>
+              )}
+              {phase === 'loading' && (
+                <div className="trainer-camera-overlay small">Loading base model…</div>
+              )}
+              {liveTest.active && Boolean(liveTest.label) && (
+                <div
                   style={{
-                    background: '#16a34a',
+                    position: 'absolute',
+                    top: 12,
+                    left: 12,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    background: 'rgba(15, 23, 42, 0.9)',
+                    backdropFilter: 'blur(8px)',
                     color: '#fff',
-                    padding: '2px 8px',
-                    borderRadius: 12,
-                    fontSize: '12px',
-                    fontWeight: 700,
+                    padding: '6px 14px',
+                    borderRadius: 24,
+                    border: '1.5px solid rgba(59, 130, 246, 0.7)',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+                    pointerEvents: 'none',
+                    zIndex: 20,
                   }}
                 >
-                  {(liveTest.confidence * 100).toFixed(0)}%
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="trainer-camera-toolbar">
-            <span className="trainer-status-text">{status}</span>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              {!isCameraOn ? (
-                <Button variant="primary" size="sm" onClick={startCamera} disabled={busy || phase === 'loading'}>
-                  ▶ Start camera
-                </Button>
-              ) : (
-                <Button variant="danger" size="sm" onClick={stopCamera} disabled={busy}>
-                  ⏹ Stop camera
-                </Button>
+                  <span style={{ color: '#60a5fa', fontWeight: 600 }}>🎯 Live:</span>
+                  <span style={{ color: '#fff', fontWeight: 700, fontSize: '14px' }}>{liveTest.label}</span>
+                  <span
+                    style={{
+                      background: '#16a34a',
+                      color: '#fff',
+                      padding: '2px 8px',
+                      borderRadius: 12,
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {(liveTest.confidence * 100).toFixed(0)}%
+                  </span>
+                </div>
               )}
             </div>
+
+            <div className="trainer-camera-toolbar">
+              <span className="trainer-status-text">{status}</span>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {!isCameraOn ? (
+                  <Button variant="primary" size="sm" onClick={startCamera} disabled={busy || phase === 'loading'}>
+                    ▶ Start camera
+                  </Button>
+                ) : (
+                  <Button variant="danger" size="sm" onClick={stopCamera} disabled={busy}>
+                    ⏹ Stop camera
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
+
+          {/* LIVE TEST DASHBOARD (Right side during active live test) */}
+          {liveTest.active && (
+            <div className="trainer-live-dashboard">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingBottom: 8, borderBottom: '1px solid #e2e8f0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
+                    🎯 Live Model Evaluation
+                  </span>
+                  <span style={{ fontSize: '11px', background: '#dbeafe', color: '#1e40af', padding: '2px 8px', borderRadius: 10, fontWeight: 600 }}>
+                    {modelType === 'single_action' ? 'Single Action' : 'SOP Process'}
+                  </span>
+                </div>
+                <Button variant="danger" size="sm" onClick={stopLiveTest} disabled={busy} style={{ fontSize: '12px', height: '28px' }}>
+                  ⏹ Stop Live Test
+                </Button>
+              </div>
+
+              {/* Live Detection Results Card */}
+              <div
+                className="trainer-live-result"
+                style={{
+                  padding: '14px 16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  background: '#f8fafc',
+                  border: '1.5px solid #cbd5e1',
+                  borderRadius: 8,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 600, color: 'var(--color-primary)', fontSize: '13px' }}>Detected Action:</span>
+                  <span style={{ fontSize: '18px', fontWeight: 700, color: '#1e3a8a' }}>
+                    {liveTest.label || 'Detecting...'}
+                  </span>
+                  <span
+                    className="badge badge-green"
+                    style={{ fontSize: '13px', padding: '3px 10px', fontWeight: 700 }}
+                  >
+                    {(liveTest.confidence * 100).toFixed(1)}%
+                  </span>
+                  <span className="text-muted" style={{ fontSize: '12px', marginLeft: 'auto' }}>
+                    {liveTest.frames} frames tested
+                  </span>
+                </div>
+
+                {/* Class Probabilities Breakdown */}
+                {Array.isArray(liveTest.classProbabilities) && liveTest.classProbabilities.length > 1 && (
+                  <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    paddingTop: 8,
+                    borderTop: '1px solid #e2e8f0',
+                  }}>
+                    <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      Class Probabilities Breakdown:
+                    </div>
+                    {liveTest.classProbabilities.map((cp, idx) => {
+                      const isWinner = cp.name === liveTest.label;
+                      const pct = Math.round(cp.prob * 100);
+                      return (
+                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '12.5px' }}>
+                          <span style={{
+                            minWidth: 80,
+                            fontWeight: isWinner ? 700 : 500,
+                            color: isWinner ? '#1d4ed8' : '#334155',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}>
+                            {cp.name}
+                          </span>
+                          <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
+                            <div style={{
+                              width: `${pct}%`,
+                              height: '100%',
+                              background: isWinner ? '#2563eb' : '#94a3b8',
+                              transition: 'width 0.15s ease',
+                            }} />
+                          </div>
+                          <span style={{ minWidth: 38, textAlign: 'right', fontWeight: isWinner ? 700 : 500, color: isWinner ? '#1d4ed8' : '#64748b' }}>
+                            {pct}%
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons: Save & Edit */}
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Button variant="primary" onClick={save} disabled={saveDisabled} title={getSaveBlockReason()} style={{ flex: 1 }}>
+                  {saveBtnLabel}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={unlockAndEdit}
+                  disabled={busy}
+                  title="Stop test and unlock classes to re-train"
+                  style={{ fontSize: '12px' }}
+                >
+                  ✏ Edit Classes & Re-train
+                </Button>
+              </div>
+
+              {/* Model Name Input if not saved */}
+              {!saved && (
+                <div>
+                  <label style={{ fontSize: '11.5px', fontWeight: 600, color: '#475569', display: 'block', marginBottom: 3 }}>
+                    Model Name (Optional):
+                  </label>
+                  <input
+                    className="input"
+                    type="text"
+                    value={customModelName}
+                    placeholder={`SkillCam: ${activeClasses.map((c) => c.name.trim()).join(', ')}`}
+                    onChange={(e) => setCustomModelName(e.target.value)}
+                    style={{ fontSize: '12.5px', padding: '5px 8px' }}
+                  />
+                </div>
+              )}
+
+              {/* Saving progress */}
+              {savingProgress.active && (
+                <div className="trainer-training-progress saving">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: '#1d4ed8' }}>
+                    <span>{savingProgress.text}</span>
+                    <span>{savingProgress.progress}%</span>
+                  </div>
+                  <div className="trainer-training-bar saving">
+                    <div
+                      className="trainer-training-fill saving"
+                      style={{ width: `${savingProgress.progress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* ── ROW 2: Step-by-Step Workflow (From Left to Right) ── */}
-        <div className={`trainer-workflow-row${liveTest.active ? ' live-testing-mode' : ''}`}>
-          
-          {/* STEP 1 (LEFT): Class Definition & Sample Capture (Collapsed during live test) */}
-          {liveTest.active ? (
-            <div
-              style={{
-                padding: '8px 14px',
-                borderRadius: 8,
-                background: '#f1f5f9',
-                border: '1px solid #cbd5e1',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 8,
-                fontSize: '12.5px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontWeight: 700, color: '#166534' }}>
-                  ✓ Step 1: Classes Locked
-                </span>
-                <span style={{ color: '#475569' }}>
-                  ({classes.map((c) => c.name || 'Unnamed').join(', ')})
-                </span>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={unlockAndEdit}
-                disabled={busy}
-                title="Stop test and unlock classes to re-train"
-                style={{ fontSize: '11.5px', height: '26px' }}
-              >
-                ✏ Edit Classes & Re-train
-              </Button>
-            </div>
-          ) : (
+        {/* ── ROW 2: Step-by-Step Workflow (From Left to Right) — Hidden during active live test ── */}
+        {!liveTest.active && (
+          <div className="trainer-workflow-row">
+            {/* STEP 1 (LEFT): Class Definition & Sample Capture */}
             <div className="trainer-step-panel">
               <div className="trainer-step-header">
                 <span>Step 1: Define Classes & Capture Samples {isTrained && <span style={{ color: 'var(--color-success)', fontWeight: 500, fontSize: '12px' }}>[Locked - Model Trained]</span>}</span>
@@ -1112,7 +1223,6 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
                 ))}
               </div>
             </div>
-          )}
 
           {/* STEP 2 & 3 (RIGHT): Select Target & Train/Export */}
           <div className="trainer-step-panel">
@@ -1399,6 +1509,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
           </div>
 
         </div>
+        )}
       </Card>
 
       {showGuideModal && savedModel && (

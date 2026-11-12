@@ -368,6 +368,40 @@ h2 { font-size: 16px; margin: 0; }
   padding: 10px var(--space-3);
 }
 
+/* ── Live Testing Split Mode: Camera Left, Live Dashboard Right ── */
+.trainer-card.is-live-testing .trainer-stage-container {
+  display: grid;
+  grid-template-columns: minmax(380px, 1.15fr) minmax(340px, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+  padding: 4px 0;
+}
+
+.trainer-card.is-live-testing .trainer-stage {
+  align-items: stretch;
+}
+
+.trainer-card.is-live-testing .trainer-camera-wrap {
+  max-width: 100%;
+  max-height: 330px;
+}
+
+.trainer-card.is-live-testing .trainer-camera-toolbar {
+  max-width: 100%;
+}
+
+.trainer-live-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (max-width: 900px) {
+  .trainer-card.is-live-testing .trainer-stage-container {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── ROW 1: Centered Camera Stage with Inline Controls (Adaptive for Laptop & Desktop) ── */
 .trainer-stage {
   display: flex;

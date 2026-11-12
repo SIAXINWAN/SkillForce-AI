@@ -344,18 +344,45 @@ class GeminiEvaluationService
 
     private static function generateRubricReviewFallback(array $rubrics, string $type, float $totalWeight): array
     {
+        $standardTitles = [
+            'posture & holding stability',
+            'demonstration clarity & alignment',
+            'safety & work area discipline',
+            'procedure & sequence compliance',
+            'step execution accuracy',
+            'safety & transition discipline',
+            'posture & execution accuracy',
+        ];
+
         $nonVisualWords = ['think', 'mind', 'thought', 'heart', 'attitude', 'english', 'speak', 'spoken', 'talk', 'iq', 'listen', 'hear', 'knowledge', 'memorize', 'feeling', 'passion'];
         $items = [];
         $allPass = true;
 
         foreach ($rubrics as $i => $r) {
-            $title = $r['title'] ?? "Standard " . ($i + 1);
-            $crit = strtolower($r['criteria'] ?? '');
+            $title = trim($r['title'] ?? "Standard " . ($i + 1));
+            $crit = strtolower(trim($r['criteria'] ?? ''));
             $w = (float)($r['weight'] ?? 0);
+            $lowerTitle = strtolower($title);
+
+            // Check if this is an official built-in benchmark
+            $isOfficialBenchmark = in_array($lowerTitle, $standardTitles, true);
+
+            if ($isOfficialBenchmark) {
+                $items[] = [
+                    'index' => $i,
+                    'title' => $title,
+                    'weight' => $w,
+                    'is_standard' => true,
+                    'status' => 'pass',
+                    'feedback' => 'Official TVET benchmark criterion (pre-verified for webcam VLM evaluation).',
+                    'suggestion' => null,
+                ];
+                continue;
+            }
 
             $matchedNonVisual = null;
             foreach ($nonVisualWords as $word) {
-                if (str_contains($crit, $word) || str_contains(strtolower($title), $word)) {
+                if (str_contains($crit, $word) || str_contains($lowerTitle, $word)) {
                     $matchedNonVisual = $word;
                     break;
                 }
@@ -364,40 +391,41 @@ class GeminiEvaluationService
             if ($matchedNonVisual) {
                 $allPass = false;
                 $status = 'needs_improvement';
-                $feedback = "Keyword '{$matchedNonVisual}' cannot be verified visually through camera snapshots.";
-                $sugTitle = "Observable Posture & Visual Execution";
-                $sugCrit = "Candidate demonstrates compliant physical posture and clear tool handling directly in view of camera.";
-            } elseif (strlen(trim($r['criteria'] ?? '')) < 10) {
+                $feedback = "Term '{$matchedNonVisual}' cannot be verified visually from webcam video snapshots.";
+                $suggestion = [
+                    'title' => "Observable Execution: {$title}",
+                    'criteria' => "Candidate demonstrates compliant physical posture and clear tool handling directly in camera view without shaking.",
+                ];
+            } elseif (strlen($crit) < 15 || strtolower($crit) === $lowerTitle) {
                 $allPass = false;
                 $status = 'needs_improvement';
-                $feedback = "Criteria description is too brief for accurate AI grading.";
-                $sugTitle = $title;
-                $sugCrit = "Candidate executes the required action steadily with proper hand alignment and workshop discipline.";
+                $feedback = 'Criteria description is too brief or repetitive for reliable visual evaluation.';
+                $suggestion = [
+                    'title' => "Compliant Demonstration: {$title}",
+                    'criteria' => "Candidate accurately performs and holds the {$title} action in clear, central view of the camera with steady posture.",
+                ];
             } else {
                 $status = 'pass';
-                $feedback = "Visually observable and aligned with TVET standard.";
-                $sugTitle = $title;
-                $sugCrit = $r['criteria'] ?? '';
+                $feedback = 'Visually observable and aligned with TVET practical skill standards.';
+                $suggestion = null;
             }
 
             $items[] = [
                 'index' => $i,
                 'title' => $title,
                 'weight' => $w,
+                'is_standard' => false,
                 'status' => $status,
                 'feedback' => $feedback,
-                'suggestion' => [
-                    'title' => $sugTitle,
-                    'criteria' => $sugCrit,
-                ],
+                'suggestion' => $suggestion,
             ];
         }
 
         return [
             'is_ready' => $allPass && abs($totalWeight - 100.0) < 0.1,
             'overall_feedback' => $allPass
-                ? 'All rubric items are visually observable and suitable for webcam AI evaluation.'
-                : 'Some criteria contain non-visual terms or need greater detail. Review suggestions below.',
+                ? 'All rubric criteria are visually observable and ready for webcam AI evaluation.'
+                : 'Some criteria need visual clarification. Review the suggestions below.',
             'items' => $items,
             'weight_sum' => $totalWeight,
             'provider' => 'rule_engine',

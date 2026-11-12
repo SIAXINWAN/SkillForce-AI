@@ -131,6 +131,8 @@ export default function CompanyAssessmentModuleFormPage() {
   };
 
   const addRubricItem = () => {
+    setRubricAiReview(null);
+    setRubricReviewError('');
     setForm((prev) => ({
       ...prev,
       scoring_rubrics: [
@@ -141,6 +143,8 @@ export default function CompanyAssessmentModuleFormPage() {
   };
 
   const removeRubricItem = (index) => {
+    setRubricAiReview(null);
+    setRubricReviewError('');
     setForm((prev) => ({
       ...prev,
       scoring_rubrics: prev.scoring_rubrics.filter((_, i) => i !== index),
@@ -148,6 +152,8 @@ export default function CompanyAssessmentModuleFormPage() {
   };
 
   const updateRubricItem = (index, field, value) => {
+    setRubricAiReview(null);
+    setRubricReviewError('');
     setForm((prev) => {
       const updated = [...prev.scoring_rubrics];
       updated[index] = { ...updated[index], [field]: value };
@@ -156,6 +162,8 @@ export default function CompanyAssessmentModuleFormPage() {
   };
 
   const loadDefaultRubrics = () => {
+    setRubricAiReview(null);
+    setRubricReviewError('');
     const rubricsToLoad = form.assessment_type === 'sop_sequence'
       ? DEFAULT_SOP_RUBRICS
       : DEFAULT_SINGLE_ACTION_RUBRICS;
@@ -257,6 +265,9 @@ export default function CompanyAssessmentModuleFormPage() {
           errors: {},
         });
         setSaving(false);
+        setTimeout(() => {
+          document.getElementById('bottom-error-banner')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
         return;
       }
 
@@ -267,6 +278,9 @@ export default function CompanyAssessmentModuleFormPage() {
           errors: {},
         });
         setSaving(false);
+        setTimeout(() => {
+          document.getElementById('bottom-error-banner')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
         return;
       }
 
@@ -845,11 +859,15 @@ export default function CompanyAssessmentModuleFormPage() {
                                   fontWeight: 700,
                                   padding: '2px 8px',
                                   borderRadius: 10,
-                                  background: isPass ? '#dcfce7' : '#ffedd5',
-                                  color: isPass ? '#166534' : '#c2410c',
+                                  background: item.is_standard ? '#e0f2fe' : isPass ? '#dcfce7' : '#ffedd5',
+                                  color: item.is_standard ? '#0369a1' : isPass ? '#166534' : '#c2410c',
                                 }}
                               >
-                                {isPass ? '✓ Visually Verifiable' : '⚠️ Non-Visual / Needs Refinement'}
+                                {item.is_standard
+                                  ? '★ Official TVET Benchmark'
+                                  : isPass
+                                  ? '✓ Visually Verifiable'
+                                  : '⚠️ Non-Visual / Needs Refinement'}
                               </span>
                             </div>
                             <div style={{ color: '#475569', fontSize: '12px', marginBottom: item.suggestion ? 6 : 0 }}>
@@ -947,6 +965,12 @@ export default function CompanyAssessmentModuleFormPage() {
               rows={2}
               error={error.errors?.description?.[0]}
             />
+
+            {error.message && (
+              <div id="bottom-error-banner" style={{ marginTop: 16 }}>
+                <Alert>{error.message}</Alert>
+              </div>
+            )}
 
             <div className="form-actions" style={{ display: 'flex', gap: 10, marginTop: 8 }}>
               <Button type="submit" variant="primary" disabled={saving}>
