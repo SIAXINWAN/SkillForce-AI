@@ -260,6 +260,7 @@ class M2JobApplicationAndReviewTest extends TestCase
             'title' => 'Contract Electrical Assistant',
             'description' => 'Contract role description',
             'employment_type' => 'contract',
+            'closing_date' => now()->addDays(30)->format('Y-m-d'),
             'status' => 'open',
         ]);
         $failResponse->assertStatus(422)
@@ -271,6 +272,7 @@ class M2JobApplicationAndReviewTest extends TestCase
             'description' => 'Contract role description',
             'employment_type' => 'contract',
             'contract_duration' => 6,
+            'closing_date' => now()->addDays(30)->format('Y-m-d'),
             'status' => 'open',
         ]);
         $successResponse->assertCreated()

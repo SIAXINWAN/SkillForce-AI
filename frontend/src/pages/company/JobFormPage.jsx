@@ -126,7 +126,7 @@ export default function JobFormPage() {
             )}
             <Select label="Status" name="status" required value={form.status}
               onChange={onChange} options={JOB_STATUSES} error={fieldError('status')} />
-            <Input label="Closing date" name="closing_date" type="date" value={form.closing_date}
+            <Input label="Closing date" name="closing_date" type="date" required value={form.closing_date}
               onChange={onChange} error={fieldError('closing_date')} />
           </div>
 
