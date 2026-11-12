@@ -104,6 +104,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 
                 $modArrays = $modules->map(fn($m) => [
                     'id' => $m->id,
+                    'assessment_module_id' => $m->id,
                     'weight' => (int) ($m->pivot->weight ?? 1),
                     'is_required' => (bool) ($m->pivot->is_required ?? true),
                 ])->all();

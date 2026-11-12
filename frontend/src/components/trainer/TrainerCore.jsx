@@ -891,6 +891,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const activeLabels = activeClasses.map((c) => c.name.trim());
   const isCameraOn = phase === 'capture' || phase === 'tested';
   const canTrain = isCameraOn && !isTrained;
+  const showSplitMode = liveTest.active || saved;
   
   const hasMinImages = activeClasses.length >= 2 && activeClasses.every((c) => c.embeddings.length >= MIN_IMAGES);
   const targetCheckRequired = modelType === 'single_action';
@@ -964,9 +965,9 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
         </div>
       )}
 
-      <Card className={`trainer-card${liveTest.active ? ' is-live-testing' : ''}`}>
+      <Card className={`trainer-card${showSplitMode ? ' is-live-testing' : ''}`}>
         {/* ── ROW 1: Stage Container (Adaptive: Split Left/Right during live testing) ── */}
-        <div className={`trainer-stage-container${liveTest.active ? ' is-live-testing' : ''}`}>
+        <div className={`trainer-stage-container${showSplitMode ? ' is-live-testing' : ''}`}>
           {/* CAMERA STAGE (Left during live test, Centered during training) */}
           <div className="trainer-stage">
             <div className="trainer-camera-wrap">
@@ -1041,8 +1042,8 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
             </div>
           </div>
 
-          {/* LIVE TEST DASHBOARD (Right side during active live test) */}
-          {liveTest.active && (
+          {/* LIVE TEST DASHBOARD (Right side during active live test or after saving) */}
+          {showSplitMode && (
             <div className="trainer-live-dashboard">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingBottom: 8, borderBottom: '1px solid #e2e8f0' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1184,8 +1185,8 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
           )}
         </div>
 
-        {/* ── ROW 2: Step-by-Step Workflow (From Left to Right) — Hidden during active live test ── */}
-        {!liveTest.active && (
+        {/* ── ROW 2: Step-by-Step Workflow (From Left to Right) — Hidden during active live test / saved state ── */}
+        {!showSplitMode && (
           <div className="trainer-workflow-row">
             {/* STEP 1 (LEFT): Class Definition & Sample Capture */}
             <div className="trainer-step-panel">

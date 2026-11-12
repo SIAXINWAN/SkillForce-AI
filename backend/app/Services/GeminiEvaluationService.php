@@ -251,7 +251,7 @@ class GeminiEvaluationService
         $modelName = config('skillforce.gemini.model', 'gemini-1.5-flash');
 
         if (!empty($apiKey) && !empty($rubrics)) {
-            $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-2.0-flash', 'gemini-1.5-flash'])));
+            $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'])));
             foreach ($candidateModels as $model) {
                 try {
                     $result = self::callGeminiRubricReview($apiKey, $model, $moduleName, $type, $target, $instruction, $rubrics);
@@ -388,7 +388,21 @@ class GeminiEvaluationService
                 }
             }
 
-            if ($matchedNonVisual) {
+            // Detect gibberish / placeholder text (e.g. asdfasdf, sdafjhfladsff, test1234)
+            $isGibberish = preg_match('/^(asdf|qwer|zxcv|1234|test123|abcd|hjkl)/i', $title)
+                || preg_match('/^(asdf|qwer|zxcv|1234|test123|abcd|hjkl)/i', $crit)
+                || !preg_match('/[aeiouy]/i', $title)
+                || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $title);
+
+            if ($isGibberish) {
+                $allPass = false;
+                $status = 'needs_improvement';
+                $feedback = 'Input appears to be placeholder text or unrecognized vocational terminology. Please specify an observable practical skill.';
+                $suggestion = [
+                    'title' => 'Standard Operation Execution',
+                    'criteria' => 'Candidate maintains correct physical body posture and positions hands and workpieces visibly centered in the camera feed.',
+                ];
+            } elseif ($matchedNonVisual) {
                 $allPass = false;
                 $status = 'needs_improvement';
                 $feedback = "Term '{$matchedNonVisual}' cannot be verified visually from webcam video snapshots.";
@@ -400,9 +414,25 @@ class GeminiEvaluationService
                 $allPass = false;
                 $status = 'needs_improvement';
                 $feedback = 'Criteria description is too brief or repetitive for reliable visual evaluation.';
+
+                // Context-aware suggestions
+                if (preg_match('/(thumb|hand|finger|palm|fist|gesture)/i', $lowerTitle)) {
+                    $sugTitle = "Hand & Gesture Precision: {$title}";
+                    $sugCrit = "Candidate cleanly performs and holds the {$title} hand gesture in clear central view of the camera with steady fingers and visible wrist stability.";
+                } elseif (preg_match('/(glove|goggle|mask|helmet|ppe|vest|apron)/i', $lowerTitle)) {
+                    $sugTitle = "Safety Equipment Compliance: {$title}";
+                    $sugCrit = "Candidate properly wears and adjusts {$title} before beginning task, ensuring full coverage and secure fit in camera frame.";
+                } elseif (preg_match('/(tool|pliers|wrench|screwdriver|cutter|cable|wire)/i', $lowerTitle)) {
+                    $sugTitle = "Tool Handling & Grip Discipline: {$title}";
+                    $sugCrit = "Candidate maintains a secure, ergonomic grip on the {$title}, keeping wrists aligned and working smoothly without sudden jerks.";
+                } else {
+                    $sugTitle = "Execution Quality & Posture: {$title}";
+                    $sugCrit = "Candidate accurately performs the {$title} procedure in clear view of the camera, maintaining smooth physical motion and stable posture.";
+                }
+
                 $suggestion = [
-                    'title' => "Compliant Demonstration: {$title}",
-                    'criteria' => "Candidate accurately performs and holds the {$title} action in clear, central view of the camera with steady posture.",
+                    'title' => $sugTitle,
+                    'criteria' => $sugCrit,
                 ];
             } else {
                 $status = 'pass';

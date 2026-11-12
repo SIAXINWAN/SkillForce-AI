@@ -208,11 +208,6 @@ export default function ApplicationDetailsPage() {
               ),
             },
             {
-              key: 'prediction_confidence',
-              header: 'AI Vision Confidence',
-              render: (row) => `${row.prediction_confidence}%`,
-            },
-            {
               key: 'passed',
               header: 'Result',
               render: (row) => <Badge status={row.passed ? 'passed' : 'failed'} />,

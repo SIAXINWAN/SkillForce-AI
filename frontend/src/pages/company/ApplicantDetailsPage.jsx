@@ -1040,9 +1040,8 @@ export default function ApplicantDetailsPage() {
         const results = data.assessment_results || [];
         const totalWeight = results.reduce((s, m) => s + (m.weight ?? 1), 0);
         const totalPoints = results.reduce((s, m) => s + Math.round((m.skillcam_score ?? 0) * (m.weight ?? 1) * 10) / 10, 0);
-        const finalMatch = data.job_match_percent !== null
-          ? data.job_match_percent
-          : (totalWeight > 0 ? (totalPoints / totalWeight).toFixed(1) : 0);
+        const calculatedMatch = totalWeight > 0 ? (totalPoints / totalWeight).toFixed(1) : '0.0';
+        const finalMatch = calculatedMatch;
 
         const numeratorTerms = results.map((m) => `(${m.skillcam_score}% × ${m.weight ?? 1})`).join(' + ');
         const denominatorTerms = results.map((m) => `${m.weight ?? 1}`).join(' + ');
@@ -1127,6 +1126,10 @@ export default function ApplicantDetailsPage() {
                   >
                     {finalMatch}%
                   </div>
+                </div>
+
+                <div style={{ fontSize: '12px', color: '#64748b', textAlign: 'center', maxWidth: 520, lineHeight: 1.5 }}>
+                  ℹ <strong>Formula Explanation:</strong> Each assessment module&apos;s score is multiplied by its assigned module weight, summed together ({totalPoints} pts), and divided by total weights ({totalWeight}) to compute the candidate&apos;s exact practical Job Match %.
                 </div>
               </div>
 

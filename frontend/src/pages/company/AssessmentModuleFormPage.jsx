@@ -77,6 +77,7 @@ export default function CompanyAssessmentModuleFormPage() {
   const [reviewingRubrics, setReviewingRubrics] = useState(false);
   const [rubricAiReview, setRubricAiReview] = useState(null);
   const [rubricReviewError, setRubricReviewError] = useState('');
+  const [rubricCardError, setRubricCardError] = useState('');
 
   useEffect(() => {
     const requests = [client.get('/company/ai-models', { params: { include_global: 1 } })];
@@ -180,8 +181,10 @@ export default function CompanyAssessmentModuleFormPage() {
 
   const reviewRubricsWithAi = async () => {
     if (form.scoring_rubrics.length === 0) return;
-    const hasContent = form.scoring_rubrics.some((r) => r.title?.trim() || r.criteria?.trim());
-    if (!hasContent) return;
+    const hasDetailedDraft = form.scoring_rubrics.some(
+      (r) => (r.title?.trim().length ?? 0) >= 2 && (r.criteria?.trim().length ?? 0) >= 8
+    );
+    if (!hasDetailedDraft) return;
     setReviewingRubrics(true);
     setRubricReviewError('');
     try {
@@ -201,10 +204,13 @@ export default function CompanyAssessmentModuleFormPage() {
   };
 
   // Real-time automatic AI Rubric Audit with Debounce (1200ms)
+  // Only auto-triggers when user has provided meaningful visual criteria details (>= 8 chars)
   useEffect(() => {
     if (form.scoring_rubrics.length === 0) return;
-    const hasContent = form.scoring_rubrics.some((r) => r.title?.trim() || r.criteria?.trim());
-    if (!hasContent) return;
+    const hasDetailedDraft = form.scoring_rubrics.some(
+      (r) => (r.title?.trim().length ?? 0) >= 2 && (r.criteria?.trim().length ?? 0) >= 8
+    );
+    if (!hasDetailedDraft) return;
 
     const timer = setTimeout(() => {
       reviewRubricsWithAi();
@@ -275,10 +281,9 @@ export default function CompanyAssessmentModuleFormPage() {
 
     if (form.scoring_rubrics.length > 0) {
       if (Math.abs(totalRubricWeight - 100) > 0.01) {
-        setError({
-          message: `Total rubric weight must equal exactly 100% (currently ${totalRubricWeight}%). Please adjust weights before saving.`,
-          errors: {},
-        });
+        const msg = `Total rubric weight must equal exactly 100% (currently ${totalRubricWeight}%). Please adjust weights before saving.`;
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
         setSaving(false);
         setTimeout(() => {
           document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -288,10 +293,9 @@ export default function CompanyAssessmentModuleFormPage() {
 
       const hasEmpty = form.scoring_rubrics.some((r) => !r.title?.trim() || !r.criteria?.trim());
       if (hasEmpty) {
-        setError({
-          message: 'All rubric items must have a title and detailed visual criteria.',
-          errors: {},
-        });
+        const msg = 'All rubric items must have a title and detailed visual criteria.';
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
         setSaving(false);
         setTimeout(() => {
           document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -741,6 +745,27 @@ export default function CompanyAssessmentModuleFormPage() {
                   </Button>
                 </div>
               </div>
+
+              {/* Validation error specifically highlighted when viewport scrolls to this card */}
+              {rubricCardError && (
+                <div style={{
+                  marginBottom: 12,
+                  padding: '12px 16px',
+                  borderRadius: 8,
+                  background: '#fef2f2',
+                  border: '2px solid #ef4444',
+                  color: '#991b1b',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  boxShadow: '0 2px 8px rgba(239, 68, 68, 0.15)',
+                }}>
+                  <span style={{ fontSize: '18px' }}>⛔</span>
+                  <span>{rubricCardError}</span>
+                </div>
+              )}
 
               {/* Patient review notice when AI is automatically analyzing */}
               {reviewingRubrics && (
