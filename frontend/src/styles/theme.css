@@ -326,10 +326,21 @@ h2 { font-size: 16px; margin: 0; }
 .sidebar-link:hover .sidebar-nav-svg {
   transform: scale(1.1);
 }
+.drawer-collapsed .sidebar {
+  scrollbar-gutter: auto;
+  overflow-y: hidden;
+}
+.drawer-collapsed .sidebar-section-title {
+  display: none;
+}
 .drawer-collapsed .sidebar-link {
   justify-content: center;
-  padding: 10px 0;
-  margin: 4px 8px;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 4px auto;
+  padding: 0;
+  gap: 0;
 }
 .drawer-collapsed .sidebar-link-label {
   display: none;
@@ -368,6 +379,46 @@ h2 { font-size: 16px; margin: 0; }
 
 .trainer-card {
   padding: 10px var(--space-3);
+}
+
+/* ── Live Testing Split Mode: Camera Left, Live Dashboard Right ── */
+.trainer-card.is-live-testing .trainer-stage-container,
+.trainer-stage-container.is-live-testing {
+  display: grid;
+  grid-template-columns: minmax(340px, 1.25fr) minmax(300px, 1fr);
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: 4px 0;
+}
+
+.trainer-card.is-live-testing .trainer-stage,
+.trainer-stage-container.is-live-testing .trainer-stage {
+  align-items: stretch;
+}
+
+.trainer-card.is-live-testing .trainer-camera-wrap,
+.trainer-stage-container.is-live-testing .trainer-camera-wrap {
+  max-width: 100%;
+  max-height: 440px;
+  aspect-ratio: 16 / 10;
+}
+
+.trainer-card.is-live-testing .trainer-camera-toolbar,
+.trainer-stage-container.is-live-testing .trainer-camera-toolbar {
+  max-width: 100%;
+}
+
+.trainer-live-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (max-width: 800px) {
+  .trainer-card.is-live-testing .trainer-stage-container,
+  .trainer-stage-container.is-live-testing {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ── ROW 1: Centered Camera Stage with Inline Controls (Adaptive for Laptop & Desktop) ── */

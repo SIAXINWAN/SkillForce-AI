@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
@@ -79,6 +79,7 @@ export default function AssessmentModuleFormPage() {
   const [rubricAiReview, setRubricAiReview] = useState(null);
   const [rubricReviewError, setRubricReviewError] = useState('');
   const [rubricCardError, setRubricCardError] = useState('');
+  const isApplyingSuggestionRef = useRef(false);
 
   useEffect(() => {
     const requests = [client.get('/admin/ai-models', { params: { per_page: 100 } })];
@@ -195,10 +196,17 @@ export default function AssessmentModuleFormPage() {
 
   const reviewRubricsWithAi = async () => {
     if (form.scoring_rubrics.length === 0) return;
+    // Don't call backend if any rubric item is incomplete (user is actively typing a new card)
+    const hasIncomplete = form.scoring_rubrics.some(
+      (r) => !r.title?.trim() || !r.criteria?.trim()
+    );
+    if (hasIncomplete) return;
+
     const hasDetailedDraft = form.scoring_rubrics.some(
       (r) => (r.title?.trim().length ?? 0) >= 2 && (r.criteria?.trim().length ?? 0) >= 8
     );
     if (!hasDetailedDraft) return;
+
     setReviewingRubrics(true);
     setRubricReviewError('');
     try {
@@ -210,6 +218,7 @@ export default function AssessmentModuleFormPage() {
         scoring_rubrics: form.scoring_rubrics,
       });
       setRubricAiReview(res.data.data);
+      setRubricCardError('');
     } catch (err) {
       setRubricReviewError(err.response?.data?.message || 'Failed to review rubrics with AI.');
     } finally {
@@ -220,9 +229,18 @@ export default function AssessmentModuleFormPage() {
   // Real-time automatic AI Rubric Audit with Debounce (1200ms)
   // Only auto-triggers on custom or modified rubrics when user has provided meaningful visual criteria details (>= 8 chars)
   useEffect(() => {
+    if (isApplyingSuggestionRef.current) {
+      isApplyingSuggestionRef.current = false;
+      return;
+    }
     if (form.scoring_rubrics.length === 0) return;
     const allStandard = form.scoring_rubrics.every((r) => r.is_standard);
     if (allStandard) return;
+
+    const hasIncomplete = form.scoring_rubrics.some(
+      (r) => !r.title?.trim() || !r.criteria?.trim()
+    );
+    if (hasIncomplete) return;
 
     const hasDetailedDraft = form.scoring_rubrics.some(
       (r) => !r.is_standard && (r.title?.trim().length ?? 0) >= 2 && (r.criteria?.trim().length ?? 0) >= 8
@@ -239,6 +257,9 @@ export default function AssessmentModuleFormPage() {
   const applySingleAiSuggestion = (index) => {
     const item = rubricAiReview?.items?.find((it) => it.index === index);
     if (!item?.suggestion) return;
+    isApplyingSuggestionRef.current = true;
+    setRubricReviewError('');
+    setRubricCardError('');
     setForm((prev) => {
       const updated = [...prev.scoring_rubrics];
       if (updated[index]) {
@@ -267,6 +288,9 @@ export default function AssessmentModuleFormPage() {
 
   const applyAllAiSuggestions = () => {
     if (!rubricAiReview?.items) return;
+    isApplyingSuggestionRef.current = true;
+    setRubricReviewError('');
+    setRubricCardError('');
     setForm((prev) => {
       const updated = [...prev.scoring_rubrics];
       rubricAiReview.items.forEach((it) => {

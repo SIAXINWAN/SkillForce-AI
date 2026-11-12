@@ -389,11 +389,20 @@ class GeminiEvaluationService
                 }
             }
 
-            // Detect gibberish / placeholder text (e.g. asdfasdf, sdafjhfladsff, test1234)
-            $isGibberish = preg_match('/^(asdf|qwer|zxcv|1234|test123|abcd|hjkl)/i', $title)
-                || preg_match('/^(asdf|qwer|zxcv|1234|test123|abcd|hjkl)/i', $crit)
-                || !preg_match('/[aeiouy]/i', $title)
-                || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $title);
+            // Detect gibberish / placeholder text (e.g. adsfadsf, asdf, test1234, random keyboard mash)
+            $cleanTitle = strtolower(preg_replace('/[^a-z]/i', '', $title));
+            $cleanCrit = strtolower(preg_replace('/[^a-z]/i', '', $crit));
+            $uniqueTitleChars = count(array_unique(str_split($cleanTitle)));
+            $uniqueCritChars = count(array_unique(str_split($cleanCrit)));
+
+            $isGibberish = preg_match('/(adsf|asdf|qwer|zxcv|1234|test123|abcd|hjkl)/i', $title)
+                || preg_match('/(adsf|asdf|qwer|zxcv|1234|test123|abcd|hjkl)/i', $crit)
+                || preg_match('/(.{2,4})\1{2,}/i', $title)
+                || preg_match('/(.{2,4})\1{2,}/i', $crit)
+                || (strlen($cleanTitle) >= 6 && $uniqueTitleChars <= 4)
+                || (strlen($cleanCrit) >= 6 && $uniqueCritChars <= 4)
+                || !preg_match('/[aeiouy]/i', $cleanTitle)
+                || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $cleanTitle);
 
             if ($isGibberish) {
                 $allPass = false;
@@ -452,11 +461,16 @@ class GeminiEvaluationService
             ];
         }
 
+        $hasGibberish = collect($items)->contains(fn($it) => str_contains($it['feedback'], 'placeholder text'));
+        $overallFeedback = $allPass
+            ? 'All rubric criteria are visually observable and ready for webcam AI evaluation.'
+            : ($hasGibberish
+                ? 'The provided module details and rubric criteria contain nonsensical placeholder text, making it impossible to verify any visual performance via webcam snapshots.'
+                : 'Some criteria need visual clarification. Review the suggestions below.');
+
         return [
             'is_ready' => $allPass && abs($totalWeight - 100.0) < 0.1,
-            'overall_feedback' => $allPass
-                ? 'All rubric criteria are visually observable and ready for webcam AI evaluation.'
-                : 'Some criteria need visual clarification. Review the suggestions below.',
+            'overall_feedback' => $overallFeedback,
             'items' => $items,
             'weight_sum' => $totalWeight,
             'provider' => 'rule_engine',
