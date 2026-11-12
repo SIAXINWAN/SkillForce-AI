@@ -24,6 +24,13 @@ export default function AssessmentPage() {
       const res = await client.get(`/student/applications/${id}/assessment`);
       return res.data.data;
     },
+    refetchInterval: (query) => {
+      const modules = query.state.data?.modules;
+      const hasProcessing = modules?.some(
+        (m) => m.result?.vlm_status === 'processing' || m.result?.raw_result?.vlm_status === 'processing'
+      );
+      return hasProcessing ? 2500 : false;
+    },
   });
 
   const error = queryError ? parseApiError(queryError).message : '';

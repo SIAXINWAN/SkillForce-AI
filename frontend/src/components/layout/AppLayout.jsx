@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
 import { MENUS } from '../../utils/roles';
@@ -300,7 +300,9 @@ export default function AppLayout() {
 
       <main className="content">
         <ErrorBoundary>
-          <Outlet />
+          <Suspense fallback={<div className="empty-state" style={{ padding: '40px 0', textAlign: 'center' }}>Loading page...</div>}>
+            <Outlet />
+          </Suspense>
         </ErrorBoundary>
       </main>
     </div>

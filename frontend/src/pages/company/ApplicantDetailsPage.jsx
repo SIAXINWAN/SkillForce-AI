@@ -61,6 +61,35 @@ export default function ApplicantDetailsPage() {
       .catch((err) => setError(parseApiError(err).message));
   }, [id]);
 
+  // Auto-poll if any assessment result is currently processing Gemini VLM analysis in the background
+  useEffect(() => {
+    const hasProcessing = data?.assessment_results?.some(
+      (r) => r.vlm_status === 'processing'
+    );
+    if (!hasProcessing) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await client.get(`/company/applications/${id}`);
+        const freshApp = res.data.data;
+        setData(freshApp);
+        // Also update open proof evidence modal live
+        if (proofEvidence) {
+          const freshResult = freshApp.assessment_results?.find(
+            (r) => r.assessment_module_id === proofEvidence.assessment_module_id
+          );
+          if (freshResult) {
+            setProofEvidence(freshResult);
+          }
+        }
+      } catch (err) {
+        console.error('Polling for VLM results failed', err);
+      }
+    }, 2500);
+
+    return () => clearInterval(interval);
+  }, [id, data, proofEvidence]);
+
   const saveNotesOnly = async () => {
     setSaving(true);
     try {
@@ -805,6 +834,24 @@ export default function ApplicantDetailsPage() {
                 )}
               </div>
             </div>
+
+            {/* Background VLM In-Progress Notification */}
+            {proofEvidence.vlm_status === 'processing' && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 14px',
+                background: '#eff6ff',
+                borderRadius: 8,
+                border: '1px solid #bfdbfe',
+                fontSize: '13px',
+                color: '#1d4ed8',
+              }}>
+                <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#2563eb' }} />
+                <span><strong>AI Quality Analysis in progress...</strong> Evaluating demonstration postures and company scoring rubrics. This updates automatically.</span>
+              </div>
+            )}
 
             {/* Concise AI Verdict */}
             {proofEvidence.ai_evaluation?.summary && (
