@@ -197,7 +197,11 @@ export default function ApplicantDetailsPage() {
             data.assessment_results.reduce((s, r) => s + (r.skillcam_score || 0), 0) / totalResults
           );
           const passedCount = data.assessment_results.filter((r) => r.passed).length;
-          const sopCompliantCount = data.assessment_results.filter((r) => r.sop?.compliant).length;
+          const sopResults = data.assessment_results.filter(
+            (r) => r.assessment_module?.assessment_type === 'sop_sequence' || Boolean(r.sop)
+          );
+          const totalSopModules = sopResults.length;
+          const sopCompliantCount = sopResults.filter((r) => r.sop?.compliant).length;
 
           return (
             <div
@@ -230,19 +234,21 @@ export default function ApplicantDetailsPage() {
               </div>
 
               <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-                <div style={{ textAlign: 'center', padding: '0 12px', borderRight: '1px solid #cbd5e1' }}>
+                <div style={{ textAlign: 'center', padding: '0 12px', borderRight: totalSopModules > 0 ? '1px solid #cbd5e1' : 'none' }}>
                   <div style={{ fontSize: '11px', color: '#64748b' }}>Average Score</div>
                   <div style={{ fontSize: '18px', fontWeight: 700, color: avgScore >= 70 ? '#16a34a' : '#d97706' }}>
                     {avgScore}%
                   </div>
                 </div>
 
-                <div style={{ textAlign: 'center', padding: '0 12px' }}>
-                  <div style={{ fontSize: '11px', color: '#64748b' }}>SOP Compliance</div>
-                  <div style={{ fontSize: '18px', fontWeight: 700, color: sopCompliantCount === totalResults ? '#16a34a' : '#dc2626' }}>
-                    {sopCompliantCount}/{totalResults}
+                {totalSopModules > 0 && (
+                  <div style={{ textAlign: 'center', padding: '0 12px' }}>
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>SOP Compliance</div>
+                    <div style={{ fontSize: '18px', fontWeight: 700, color: sopCompliantCount === totalSopModules ? '#16a34a' : '#dc2626' }}>
+                      {sopCompliantCount}/{totalSopModules}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <button
                   type="button"

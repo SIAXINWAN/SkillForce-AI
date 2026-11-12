@@ -1039,44 +1039,80 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
         </div>
 
         {/* ── ROW 2: Step-by-Step Workflow (From Left to Right) ── */}
-        <div className="trainer-workflow-row">
+        <div className={`trainer-workflow-row${liveTest.active ? ' live-testing-mode' : ''}`}>
           
-          {/* STEP 1 (LEFT): Class Definition & Sample Capture */}
-          <div className="trainer-step-panel">
-            <div className="trainer-step-header">
-              <span>Step 1: Define Classes & Capture Samples {isTrained && <span style={{ color: 'var(--color-success)', fontWeight: 500, fontSize: '12px' }}>[Locked - Model Trained]</span>}</span>
-              {classes.length < MAX_CLASSES && !isTrained && (
-                <Button size="sm" onClick={addClass} disabled={busy || captureState.active}>
-                  + Add class ({classes.length}/{MAX_CLASSES})
-                </Button>
-              )}
+          {/* STEP 1 (LEFT): Class Definition & Sample Capture (Collapsed during live test) */}
+          {liveTest.active ? (
+            <div
+              style={{
+                padding: '8px 14px',
+                borderRadius: 8,
+                background: '#f1f5f9',
+                border: '1px solid #cbd5e1',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
+                fontSize: '12.5px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontWeight: 700, color: '#166534' }}>
+                  ✓ Step 1: Classes Locked
+                </span>
+                <span style={{ color: '#475569' }}>
+                  ({classes.map((c) => c.name || 'Unnamed').join(', ')})
+                </span>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={unlockAndEdit}
+                disabled={busy}
+                title="Stop test and unlock classes to re-train"
+                style={{ fontSize: '11.5px', height: '26px' }}
+              >
+                ✏ Edit Classes & Re-train
+              </Button>
             </div>
+          ) : (
+            <div className="trainer-step-panel">
+              <div className="trainer-step-header">
+                <span>Step 1: Define Classes & Capture Samples {isTrained && <span style={{ color: 'var(--color-success)', fontWeight: 500, fontSize: '12px' }}>[Locked - Model Trained]</span>}</span>
+                {classes.length < MAX_CLASSES && !isTrained && (
+                  <Button size="sm" onClick={addClass} disabled={busy || captureState.active}>
+                    + Add class ({classes.length}/{MAX_CLASSES})
+                  </Button>
+                )}
+              </div>
 
-            <div className="trainer-class-grid">
-              {classes.map((item, index) => (
-                <ClassCard
-                  key={index}
-                  index={index}
-                  item={item}
-                  total={classes.length}
-                  captureState={captureState}
-                  busy={busy}
-                  phase={phase}
-                  onNameChange={updateClassName}
-                  onStartCapture={startCapture}
-                  onStartTimedCapture={startTimedCapture}
-                  onStopCapture={stopCapture}
-                  onRemoveLast={removeLastImage}
-                  onClear={clearClassImages}
-                  onRemoveClass={removeClass}
-                  countdownDelay={item.countdownDelay ?? 3}
-                  onCountdownDelayChange={updateCountdownDelay}
-                  classError={classErrors[index]}
-                  isLocked={isTrained}
-                />
-              ))}
+              <div className="trainer-class-grid">
+                {classes.map((item, index) => (
+                  <ClassCard
+                    key={index}
+                    index={index}
+                    item={item}
+                    total={classes.length}
+                    captureState={captureState}
+                    busy={busy}
+                    phase={phase}
+                    onNameChange={updateClassName}
+                    onStartCapture={startCapture}
+                    onStartTimedCapture={startTimedCapture}
+                    onStopCapture={stopCapture}
+                    onRemoveLast={removeLastImage}
+                    onClear={clearClassImages}
+                    onRemoveClass={removeClass}
+                    countdownDelay={item.countdownDelay ?? 3}
+                    onCountdownDelayChange={updateCountdownDelay}
+                    classError={classErrors[index]}
+                    isLocked={isTrained}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* STEP 2 & 3 (RIGHT): Select Target & Train/Export */}
           <div className="trainer-step-panel">

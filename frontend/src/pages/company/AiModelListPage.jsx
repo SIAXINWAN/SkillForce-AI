@@ -140,7 +140,7 @@ export default function CompanyAiModelListPage() {
       <Card>
         <div style={{ marginBottom: 16 }}>
           <p className="text-muted" style={{ margin: 0 }}>
-            These models are exclusively owned and visible to your company. You can train up to 5 models using the SkillCam trainer. Click any row to view complete details.
+            These models are exclusively owned and visible to your company. Train custom vision models using the SkillCam trainer to attach to your job vacancy assessments. Click any row to view complete details.
           </p>
         </div>
 

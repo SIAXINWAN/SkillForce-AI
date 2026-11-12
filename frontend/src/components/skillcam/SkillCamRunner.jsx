@@ -506,8 +506,28 @@ export default function SkillCamRunner({
             )}
 
             {phase === 'submitting' && (
-              <div className="skillcam-overlay small">
-                <span>Submitting assessment & generating AI evaluation...</span>
+              <div
+                className="skillcam-overlay"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 10,
+                  padding: 24,
+                  textAlign: 'center',
+                  background: 'rgba(15, 23, 42, 0.92)',
+                  backdropFilter: 'blur(6px)',
+                  color: '#fff',
+                }}
+              >
+                <div style={{ fontSize: '32px' }}>⏳</div>
+                <div style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc' }}>
+                  Submitting Demonstration...
+                </div>
+                <div style={{ fontSize: '13px', color: '#93c5fd', maxWidth: 360, lineHeight: 1.5 }}>
+                  Please be patient. AI is evaluating your visual performance and calculating your score.
+                </div>
               </div>
             )}
           </div>
@@ -690,20 +710,20 @@ export default function SkillCamRunner({
           )}
 
           {/* Offline Backup & Network Failure Recovery */}
-          {cachedPayload && phase !== 'recording' && (
+          {submitError && cachedPayload && phase !== 'recording' && (
             <div style={{
               padding: '12px 14px',
-              background: submitError ? '#fef2f2' : '#eff6ff',
-              border: `1px solid ${submitError ? '#fecdd3' : '#bfdbfe'}`,
+              background: '#fef2f2',
+              border: '1px solid #fecdd3',
               borderRadius: 8,
               fontSize: '13px',
             }}>
               <div style={{
-                color: submitError ? '#991b1b' : '#1e40af',
+                color: '#991b1b',
                 fontWeight: 600,
                 marginBottom: 8,
               }}>
-                {submitError ? `⚠ Submission error: ${submitError}` : '📁 Unsubmitted recorded demonstration found.'}
+                ⚠ Submission error: {submitError}
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Button
@@ -713,7 +733,7 @@ export default function SkillCamRunner({
                   disabled={phase === 'submitting'}
                   style={{ background: '#2563eb', fontWeight: 600 }}
                 >
-                  🔄 {submitError ? 'Retry Submission' : 'Submit Recovered Recording'}
+                  🔄 Retry Submission
                 </Button>
                 <Button
                   size="sm"

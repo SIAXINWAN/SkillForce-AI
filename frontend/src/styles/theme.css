@@ -470,6 +470,13 @@ h2 { font-size: 16px; margin: 0; }
   margin-top: 6px;
 }
 
+.trainer-workflow-row.live-testing-mode {
+  grid-template-columns: 1fr;
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 @media (max-width: 1024px) {
   .trainer-workflow-row {
     grid-template-columns: 1fr;

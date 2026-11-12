@@ -250,6 +250,37 @@ export default function CompanyAssessmentModuleFormPage() {
       }
     }
 
+    if (form.scoring_rubrics.length > 0) {
+      if (Math.abs(totalRubricWeight - 100) > 0.01) {
+        setError({
+          message: `Total rubric weight must equal exactly 100% (currently ${totalRubricWeight}%). Please adjust weights before saving.`,
+          errors: {},
+        });
+        setSaving(false);
+        return;
+      }
+
+      const hasEmpty = form.scoring_rubrics.some((r) => !r.title?.trim() || !r.criteria?.trim());
+      if (hasEmpty) {
+        setError({
+          message: 'All rubric items must have a title and detailed visual criteria.',
+          errors: {},
+        });
+        setSaving(false);
+        return;
+      }
+
+      if (rubricAiReview && !rubricAiReview.is_ready) {
+        const proceed = window.confirm(
+          'AI Rubric Audit detected that some criteria cannot be verified visually from webcam snapshots. Do you still want to proceed without applying AI recommendations?'
+        );
+        if (!proceed) {
+          setSaving(false);
+          return;
+        }
+      }
+    }
+
     const payload = {
       name: form.name,
       description: form.description || null,

@@ -34,4 +34,20 @@ class AssessmentModuleRequest extends FormRequest
             'result_policy' => ['nullable', 'string', 'in:highest,last,latest'],
         ];
     }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $rubrics = $this->input('scoring_rubrics');
+            if (is_array($rubrics) && count($rubrics) > 0) {
+                $totalWeight = array_reduce($rubrics, fn($sum, $r) => $sum + (float)($r['weight'] ?? 0), 0);
+                if (abs($totalWeight - 100.0) > 0.01) {
+                    $validator->errors()->add(
+                        'scoring_rubrics',
+                        "The total weight of all rubric items must equal exactly 100% (currently {$totalWeight}%)."
+                    );
+                }
+            }
+        });
+    }
 }
