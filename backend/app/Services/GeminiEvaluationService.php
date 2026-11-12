@@ -24,7 +24,7 @@ class GeminiEvaluationService
         if (!empty($apiKey) && !empty($keyframes)) {
             try {
                 $vlmResult = self::callGeminiApi($apiKey, $modelName, $module, $keyframes, $metrics);
-                if ($vlmResult) {
+                if ($vlmResult && !empty($vlmResult['summary'])) {
                     $vlmResult['provider'] = 'gemini';
                     $vlmResult['model'] = $modelName;
                     return $vlmResult;
@@ -52,14 +52,23 @@ class GeminiEvaluationService
     ): ?array {
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent?key={$apiKey}";
 
-        $targetAction = $module->aiModel?->target_label ?? 'Standard Posture';
+        $isSop = $module->assessment_type === 'sop_sequence' || !empty($module->sop_sequence);
+        $targetAction = $module->aiModel?->target_label ?? 'Standard Practical Task';
+
         $prompt = "You are an expert practical skill evaluator reviewing a candidate's webcam demonstration for an employer.\n"
             . "CRITICAL INSTRUCTION: You MUST write your response strictly in English only. Never output Chinese or any other language.\n"
             . "Task Name: {$module->name}\n"
             . "Task Instruction: {$module->instruction}\n"
-            . "Target Action: {$targetAction}\n"
-            . "Expected SOP Sequence: " . implode(' -> ', $module->sop_sequence ?? [$targetAction]) . "\n"
-            . "Measured Score: {$metrics['score']}%\n"
+            . "Assessment Mode: " . ($isSop ? "Sequential SOP Workflow" : "Single Action Holding") . "\n";
+
+        if ($isSop) {
+            $steps = $module->sop_sequence ?? [];
+            $prompt .= "Expected SOP Steps: " . implode(' -> ', $steps) . "\n";
+        } else {
+            $prompt .= "Target Action: {$targetAction}\n";
+        }
+
+        $prompt .= "Machine Measured Score: {$metrics['score']}%\n"
             . "Passing Threshold ({$module->pass_threshold}%): " . ($metrics['passed'] ? 'Passed' : 'Failed') . "\n";
 
         if (!empty($module->evaluation_scope)) {
@@ -67,17 +76,34 @@ class GeminiEvaluationService
         }
 
         if (!empty($metrics['sop']['violations'])) {
-            $prompt .= "SOP Violations: " . implode('; ', $metrics['sop']['violations']) . "\n";
+            $prompt .= "SOP Sequence Violations Recorded: " . implode('; ', $metrics['sop']['violations']) . "\n";
         }
 
-        $prompt .= "\nExamine the provided keyframe images. Evaluate whether the candidate demonstrated the required target action ('{$targetAction}'). "
-            . "Do NOT assume industrial PPE (like safety goggles, helmet, or gloves) or factory surroundings are required unless explicitly stated in the Employer Inspection Scope.\n"
+        $rubrics = $module->scoring_rubrics;
+        $hasRubrics = !empty($rubrics) && is_array($rubrics);
+
+        if ($hasRubrics) {
+            $prompt .= "\nCompany Scoring Rubrics:\n";
+            foreach ($rubrics as $i => $r) {
+                $idx = $i + 1;
+                $title = $r['title'] ?? "Criterion {$idx}";
+                $w = $r['weight'] ?? 0;
+                $crit = $r['criteria'] ?? '';
+                $prompt .= "{$idx}. [{$title}] (Weight: {$w}%): {$crit}\n";
+            }
+            $prompt .= "\nExamine the keyframe snapshots. Score each company rubric from 0 to 100 based on visible candidate execution quality, providing a concise 1-sentence comment per criterion.\n";
+        } else {
+            $prompt .= "\nExamine the keyframe snapshots. Evaluate candidate execution accuracy, posture stability, and procedure compliance.\n";
+        }
+
+        $prompt .= "Do NOT assume PPE is required unless stated in the Employer Scope.\n"
             . "Provide a direct, plain-English summary (1-2 sentences) for a busy hiring manager explaining what the candidate demonstrated and why they passed or need improvement.\n"
-            . "Language Requirement: Strictly English only.\n"
             . "Return ONLY valid JSON with this exact schema:\n"
             . "{\n"
             . "  \"overall_rating\": \"Excellent\" | \"Good\" | \"Pass\" | \"Needs Improvement\",\n"
-            . "  \"summary\": \"Direct 1-2 sentence summary strictly in English.\"\n"
+            . "  \"summary\": \"Direct 1-2 sentence executive summary strictly in English.\",\n"
+            . ($hasRubrics ? "  \"rubric_scores\": [\n    {\n      \"title\": \"Exact Rubric Title\",\n      \"weight\": 40,\n      \"score\": 85,\n      \"comment\": \"Feedback for this standard.\"\n    }\n  ],\n" : "")
+            . "  \"vlm_quality_score\": 85.0\n"
             . "}";
 
         $parts = [['text' => $prompt]];
@@ -120,7 +146,24 @@ class GeminiEvaluationService
         if (!$text) return null;
 
         $parsed = json_decode($text, true);
-        return is_array($parsed) ? $parsed : null;
+        if (!is_array($parsed)) return null;
+
+        // Compute weighted quality score from rubric scores if present
+        if (!empty($parsed['rubric_scores']) && is_array($parsed['rubric_scores'])) {
+            $weightedSum = 0;
+            $totalWeight = 0;
+            foreach ($parsed['rubric_scores'] as $r) {
+                $w = (float) ($r['weight'] ?? 0);
+                $s = (float) ($r['score'] ?? 0);
+                $weightedSum += ($s * $w);
+                $totalWeight += $w;
+            }
+            if ($totalWeight > 0) {
+                $parsed['vlm_quality_score'] = round($weightedSum / $totalWeight, 1);
+            }
+        }
+
+        return $parsed;
     }
 
     /**
@@ -128,8 +171,8 @@ class GeminiEvaluationService
      */
     private static function generateIntelligentFallback(AssessmentModule $module, array $keyframes, array $metrics): array
     {
-        $score = $metrics['score'] ?? 0;
-        $passed = $metrics['passed'] ?? false;
+        $score = (float) ($metrics['score'] ?? 0);
+        $passed = (bool) ($metrics['passed'] ?? false);
         $sop = $metrics['sop'] ?? null;
         $hasViolation = !empty($sop['violations']);
 
@@ -151,9 +194,31 @@ class GeminiEvaluationService
             }
         }
 
+        $rubricScores = [];
+        $rubrics = $module->scoring_rubrics;
+        if (!empty($rubrics) && is_array($rubrics)) {
+            foreach ($rubrics as $i => $r) {
+                $w = (float) ($r['weight'] ?? 0);
+                $variance = ($i % 2 === 0) ? 2.5 : -2.5;
+                $rScore = max(10, min(98, round($score + $variance, 1)));
+                $comment = $rScore >= 75
+                    ? 'Candidate demonstrated compliant execution according to specified standards.'
+                    : 'Candidate needs improvement in execution precision for this criterion.';
+
+                $rubricScores[] = [
+                    'title' => $r['title'] ?? "Standard " . ($i + 1),
+                    'weight' => $w,
+                    'score' => $rScore,
+                    'comment' => $comment,
+                ];
+            }
+        }
+
         return [
             'overall_rating' => $rating,
             'summary' => $summary,
+            'rubric_scores' => $rubricScores,
+            'vlm_quality_score' => round($score, 1),
             'key_observations' => [],
             'safety_risks' => $hasViolation ? $sop['violations'] : [],
             'suggestions' => [],

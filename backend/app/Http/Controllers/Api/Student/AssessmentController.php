@@ -32,6 +32,8 @@ class AssessmentController extends Controller
                 'instruction' => $m->instruction,
                 'duration_seconds' => $m->duration_seconds,
                 'pass_threshold' => (float) $m->pass_threshold,
+                'assessment_type' => $m->assessment_type ?? (!empty($m->sop_sequence) ? 'sop_sequence' : 'single_action'),
+                'scoring_rubrics' => $m->scoring_rubrics ?? [],
                 'sop_sequence' => $m->sop_sequence,
                 'weight' => (int) $m->pivot->weight,
                 'is_required' => (bool) $m->pivot->is_required,
@@ -168,8 +170,9 @@ class AssessmentController extends Controller
             }
         }
 
+        $machineScore = (float) $scored['skillcam_score'];
         $metrics = [
-            'score' => $scored['skillcam_score'],
+            'score' => $machineScore,
             'passed' => $passed,
             'sop' => $sopResult,
         ];
@@ -178,8 +181,16 @@ class AssessmentController extends Controller
             $aiEvaluation['keyframe_urls'] = $keyframeUrls;
         }
 
+        // If company configured quality rubrics and VLM returned quality score, synthesize holistic score
+        $finalScore = $machineScore;
+        if (!empty($module->scoring_rubrics) && isset($aiEvaluation['vlm_quality_score'])) {
+            $vlmScore = (float) $aiEvaluation['vlm_quality_score'];
+            $finalScore = round(($machineScore * 0.5) + ($vlmScore * 0.5), 1);
+        }
+        $passed = $finalScore >= (float) $module->pass_threshold;
+
         try {
-            $result = DB::transaction(function () use ($application, $module, $data, $scored, $passed, $threshold, $evidencePath, $sopResult, $aiEvaluation) {
+            $result = DB::transaction(function () use ($application, $module, $data, $scored, $machineScore, $finalScore, $passed, $threshold, $evidencePath, $sopResult, $aiEvaluation) {
                 $existingResult = ApplicationAssessmentResult::where('application_id', $application->id)
                     ->where('assessment_module_id', $module->id)
                     ->first();
@@ -193,11 +204,14 @@ class AssessmentController extends Controller
 
                 $updateData = [
                     'prediction_confidence' => $scored['prediction_confidence'],
-                    'skillcam_score' => $scored['skillcam_score'],
+                    'skillcam_score' => $finalScore,
                     'passed' => $passed,
                     'raw_result' => [
                         'frame_count' => $scored['frame_count'],
                         'frame_threshold' => $threshold,
+                        'machine_score' => $machineScore,
+                        'vlm_quality_score' => $aiEvaluation['vlm_quality_score'] ?? null,
+                        'scoring_rubrics' => $aiEvaluation['rubric_scores'] ?? [],
                         'frame_confidences' => $data['frame_confidences'],
                         'timeline' => $data['timeline'] ?? [],
                         'sop' => $sopResult,

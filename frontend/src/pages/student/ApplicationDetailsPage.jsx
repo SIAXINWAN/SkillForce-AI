@@ -190,6 +190,15 @@ export default function ApplicationDetailsPage() {
           columns={[
             { key: 'module_name', header: 'Assessment Module' },
             {
+              key: 'assessment_type',
+              header: 'Mode',
+              render: (row) => (
+                <span className="badge" style={{ fontSize: '11px', background: row.assessment_type === 'sop_sequence' ? '#eff6ff' : '#f1f5f9', color: row.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#334155' }}>
+                  {row.assessment_type === 'sop_sequence' ? '🔄 SOP Sequence' : '🎯 Single Action'}
+                </span>
+              ),
+            },
+            {
               key: 'skillcam_score',
               header: 'SkillCam Score',
               render: (row) => (

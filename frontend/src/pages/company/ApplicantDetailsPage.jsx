@@ -323,6 +323,9 @@ export default function ApplicantDetailsPage() {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <strong style={{ fontSize: '15px', color: '#0f172a' }}>{row.module_name}</strong>
+                      <span className="badge" style={{ fontSize: '11px', background: row.assessment_type === 'sop_sequence' ? '#eff6ff' : '#f1f5f9', color: row.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#334155' }}>
+                        {row.assessment_type === 'sop_sequence' ? '🔄 Sequential SOP' : '🎯 Single Action'}
+                      </span>
                       <span
                         style={{
                           fontSize: '12px',
@@ -775,10 +778,18 @@ export default function ApplicantDetailsPage() {
                   Result: {proofEvidence.passed ? 'PASSED ✓' : 'FAILED ✗'}
                 </span>
                 <span style={{ marginLeft: 12, fontSize: '13px', color: '#475569' }}>
-                  Measured Score: <strong>{proofEvidence.skillcam_score}%</strong>
+                  Final Score: <strong>{proofEvidence.skillcam_score}%</strong>
+                  {proofEvidence.machine_score !== null && proofEvidence.vlm_quality_score !== null && (
+                    <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 6 }}>
+                      (Machine: {proofEvidence.machine_score}% • AI Quality: {proofEvidence.vlm_quality_score}%)
+                    </span>
+                  )}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className="badge" style={{ fontSize: '11.5px', background: proofEvidence.assessment_type === 'sop_sequence' ? '#eff6ff' : '#f1f5f9', color: proofEvidence.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#334155' }}>
+                  {proofEvidence.assessment_type === 'sop_sequence' ? '🔄 Sequential SOP' : '🎯 Single Action'}
+                </span>
                 {proofEvidence.sop && (
                   <span
                     style={{
@@ -801,6 +812,56 @@ export default function ApplicantDetailsPage() {
               <div style={{ padding: '10px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', fontSize: '13px', color: '#1e293b' }}>
                 <strong style={{ color: '#0f172a' }}>AI Takeaway: </strong>
                 {proofEvidence.ai_evaluation.summary}
+              </div>
+            )}
+
+            {/* Enterprise Scoring Rubrics Breakdown */}
+            {Array.isArray(proofEvidence.scoring_rubrics) && proofEvidence.scoring_rubrics.length > 0 && (
+              <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <strong style={{ fontSize: '13px', color: '#0f172a' }}>
+                    ✨ Company Quality Standards & Rubric Scores (Gemini VLM):
+                  </strong>
+                  {proofEvidence.vlm_quality_score !== null && (
+                    <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#2563eb' }}>
+                      Overall VLM Rating: {proofEvidence.vlm_quality_score}%
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {proofEvidence.scoring_rubrics.map((r, i) => {
+                    const score = Number(r.score) || 0;
+                    const isGood = score >= 75;
+                    const isFair = score >= 60;
+                    return (
+                      <div key={i} style={{ padding: '8px 12px', background: '#ffffff', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px' }}>
+                          <span style={{ fontWeight: 600, color: '#1e293b' }}>
+                            {r.title} <span style={{ color: '#64748b', fontWeight: 400 }}>({r.weight}%)</span>
+                          </span>
+                          <span style={{ fontWeight: 700, color: isGood ? '#16a34a' : isFair ? '#d97706' : '#dc2626' }}>
+                            {score.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div style={{ height: 6, background: '#f1f5f9', borderRadius: 3, margin: '6px 0 4px', overflow: 'hidden' }}>
+                          <div
+                            style={{
+                              width: `${Math.min(100, score)}%`,
+                              height: '100%',
+                              background: isGood ? '#22c55e' : isFair ? '#f59e0b' : '#ef4444',
+                              borderRadius: 3,
+                            }}
+                          />
+                        </div>
+                        {r.comment && (
+                          <div style={{ fontSize: '11.5px', color: '#475569', fontStyle: 'italic', lineHeight: 1.4 }}>
+                            &quot;{r.comment}&quot;
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
