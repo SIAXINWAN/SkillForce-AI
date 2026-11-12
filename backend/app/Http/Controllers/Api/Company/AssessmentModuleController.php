@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Company;
 
 use App\Http\Controllers\Controller;
 use App\Models\AssessmentModule;
+use App\Services\GeminiEvaluationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -39,5 +40,22 @@ class AssessmentModuleController extends Controller
             ]);
 
         return $this->success($modules);
+    }
+
+    public function reviewRubrics(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => 'nullable|string|max:255',
+            'assessment_type' => 'nullable|string|in:single_action,sop_sequence',
+            'target_label' => 'nullable|string|max:100',
+            'instruction' => 'nullable|string',
+            'scoring_rubrics' => 'required|array',
+            'scoring_rubrics.*.title' => 'required|string|max:100',
+            'scoring_rubrics.*.weight' => 'required|numeric|min:1|max:100',
+            'scoring_rubrics.*.criteria' => 'required|string|max:500',
+        ]);
+
+        $result = GeminiEvaluationService::reviewRubrics($validated);
+        return $this->success($result);
     }
 }

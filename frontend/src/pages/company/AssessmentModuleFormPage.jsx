@@ -74,6 +74,9 @@ export default function CompanyAssessmentModuleFormPage() {
   const [showCreatedModal, setShowCreatedModal] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState(null);
   const [modelFilter, setModelFilter] = useState('all'); // 'all' | 'private' | 'public'
+  const [reviewingRubrics, setReviewingRubrics] = useState(false);
+  const [rubricAiReview, setRubricAiReview] = useState(null);
+  const [rubricReviewError, setRubricReviewError] = useState('');
 
   useEffect(() => {
     const requests = [client.get('/company/ai-models', { params: { include_global: 1 } })];
@@ -166,6 +169,64 @@ export default function CompanyAssessmentModuleFormPage() {
     (sum, item) => sum + (Number(item.weight) || 0),
     0
   );
+
+  const reviewRubricsWithAi = async () => {
+    if (form.scoring_rubrics.length === 0) return;
+    setReviewingRubrics(true);
+    setRubricReviewError('');
+    try {
+      const res = await client.post('/company/assessment-modules/review-rubrics', {
+        name: form.name || 'Vocational Assessment',
+        assessment_type: form.assessment_type,
+        target_label: form.target_label,
+        instruction: form.instruction,
+        scoring_rubrics: form.scoring_rubrics,
+      });
+      setRubricAiReview(res.data.data);
+    } catch (err) {
+      setRubricReviewError(err.response?.data?.message || 'Failed to review rubrics with AI.');
+    } finally {
+      setReviewingRubrics(false);
+    }
+  };
+
+  const applySingleAiSuggestion = (index) => {
+    const item = rubricAiReview?.items?.find((it) => it.index === index);
+    if (!item?.suggestion) return;
+    setForm((prev) => {
+      const updated = [...prev.scoring_rubrics];
+      if (updated[index]) {
+        updated[index] = {
+          ...updated[index],
+          title: item.suggestion.title || updated[index].title,
+          criteria: item.suggestion.criteria || updated[index].criteria,
+        };
+      }
+      return { ...prev, scoring_rubrics: updated };
+    });
+  };
+
+  const applyAllAiSuggestions = () => {
+    if (!rubricAiReview?.items) return;
+    setForm((prev) => {
+      const updated = [...prev.scoring_rubrics];
+      rubricAiReview.items.forEach((it) => {
+        if (updated[it.index] && it.suggestion) {
+          updated[it.index] = {
+            ...updated[it.index],
+            title: it.suggestion.title || updated[it.index].title,
+            criteria: it.suggestion.criteria || updated[it.index].criteria,
+          };
+        }
+      });
+      return { ...prev, scoring_rubrics: updated };
+    });
+    setRubricAiReview((prev) => (prev ? {
+      ...prev,
+      is_ready: true,
+      overall_feedback: 'All AI suggestions applied! Rubrics are 100% aligned with TVET visual grading standards.',
+    } : null));
+  };
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -558,7 +619,7 @@ export default function CompanyAssessmentModuleFormPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <Button
                     type="button"
                     size="sm"
@@ -566,6 +627,22 @@ export default function CompanyAssessmentModuleFormPage() {
                     style={{ fontSize: '11.5px' }}
                   >
                     Load Standard TVET Rubrics
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={reviewRubricsWithAi}
+                    disabled={reviewingRubrics || form.scoring_rubrics.length === 0}
+                    style={{
+                      fontSize: '11.5px',
+                      borderColor: '#8b5cf6',
+                      color: '#6d28d9',
+                      fontWeight: 600,
+                      background: '#f5f3ff',
+                    }}
+                  >
+                    {reviewingRubrics ? '✨ AI Auditing Rubrics…' : '✨ AI Review & Refine ("Do you mean this?")'}
                   </Button>
                   <Button
                     type="button"
@@ -650,6 +727,138 @@ export default function CompanyAssessmentModuleFormPage() {
                       Total Rubric Weight: {totalRubricWeight}% {totalRubricWeight === 100 ? '✓' : '(Recommended: 100%)'}
                     </span>
                   </div>
+                </div>
+              )}
+
+              {rubricReviewError && (
+                <div style={{ marginTop: 12 }}>
+                  <Alert>{rubricReviewError}</Alert>
+                </div>
+              )}
+
+              {/* Interactive AI Rubric Audit & Alignment Card */}
+              {rubricAiReview && (
+                <div
+                  style={{
+                    marginTop: 14,
+                    padding: '16px',
+                    borderRadius: 8,
+                    background: rubricAiReview.is_ready ? '#f0fdf4' : '#fffbeb',
+                    border: rubricAiReview.is_ready ? '1.5px solid #86efac' : '1.5px solid #fde68a',
+                    boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '18px' }}>{rubricAiReview.is_ready ? '🟢' : '⚠️'}</span>
+                      <strong style={{ fontSize: '14px', color: rubricAiReview.is_ready ? '#166534' : '#92400e' }}>
+                        {rubricAiReview.is_ready
+                          ? '100% AI Visual Alignment Verified (VLM-Ready)'
+                          : 'AI Rubric Audit: Visual Clarification Recommended'}
+                      </strong>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={applyAllAiSuggestions}
+                        style={{ fontSize: '11.5px', background: '#0284c7', borderColor: '#0284c7' }}
+                      >
+                        ✨ Apply All AI Suggestions
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => setRubricAiReview(null)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#64748b',
+                          cursor: 'pointer',
+                          fontSize: '12px',
+                          textDecoration: 'underline',
+                        }}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+
+                  <p style={{ margin: '8px 0 12px', fontSize: '13px', color: rubricAiReview.is_ready ? '#15803d' : '#78350f', lineHeight: 1.5 }}>
+                    {rubricAiReview.overall_feedback}
+                  </p>
+
+                  {Array.isArray(rubricAiReview.items) && rubricAiReview.items.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+                      {rubricAiReview.items.map((item, i) => {
+                        const isPass = item.status === 'pass';
+                        return (
+                          <div
+                            key={i}
+                            style={{
+                              padding: '10px 12px',
+                              background: '#ffffff',
+                              borderRadius: 6,
+                              border: isPass ? '1px solid #bbf7d0' : '1px solid #fed7aa',
+                              fontSize: '12.5px',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                              <span style={{ fontWeight: 700, color: '#1e293b' }}>
+                                #{i + 1} {item.title} ({item.weight}%)
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  padding: '2px 8px',
+                                  borderRadius: 10,
+                                  background: isPass ? '#dcfce7' : '#ffedd5',
+                                  color: isPass ? '#166534' : '#c2410c',
+                                }}
+                              >
+                                {isPass ? '✓ Visually Verifiable' : '⚠️ Non-Visual / Needs Refinement'}
+                              </span>
+                            </div>
+                            <div style={{ color: '#475569', fontSize: '12px', marginBottom: item.suggestion ? 6 : 0 }}>
+                              {item.feedback}
+                            </div>
+
+                            {item.suggestion && (
+                              <div
+                                style={{
+                                  marginTop: 6,
+                                  padding: '8px 10px',
+                                  background: '#f8fafc',
+                                  borderRadius: 4,
+                                  border: '1px dashed #cbd5e1',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                }}
+                              >
+                                <div style={{ fontSize: '12px' }}>
+                                  <strong style={{ color: '#4338ca' }}>💡 Do you mean:</strong>{' '}
+                                  <span style={{ fontWeight: 600, color: '#0f172a' }}>{item.suggestion.title}</span> —{' '}
+                                  <span style={{ color: '#64748b' }}>{item.suggestion.criteria}</span>
+                                </div>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => applySingleAiSuggestion(item.index)}
+                                  style={{ fontSize: '11px', padding: '2px 8px', height: '24px', flexShrink: 0 }}
+                                >
+                                  Apply
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

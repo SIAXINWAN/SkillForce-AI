@@ -17,6 +17,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:superadmin'])->group(f
     // Multipart update must use POST
     Route::post('ai-models/{id}', [AdminAiModelController::class, 'update']);
 
+    Route::post('assessment-modules/review-rubrics', [AdminAssessmentModuleController::class, 'reviewRubrics']);
     Route::apiResource('assessment-modules', AdminAssessmentModuleController::class);
     Route::get('users', [AdminUserController::class, 'index']);
     Route::patch('users/{id}/status', [AdminUserController::class, 'updateStatus']);

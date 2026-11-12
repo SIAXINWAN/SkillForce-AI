@@ -228,4 +228,179 @@ class GeminiEvaluationService
             'suggestions' => [],
         ];
     }
+
+    /**
+     * AI Review & Align Rubrics for employer assessment module creation.
+     * Evaluates whether each rubric item can be verified visually through webcam snapshots,
+     * checks weight balancing, and provides "Do you mean this?" TVET visual suggestions.
+     *
+     * @param array $payload
+     * @return array
+     */
+    public static function reviewRubrics(array $payload): array
+    {
+        $rubrics = $payload['scoring_rubrics'] ?? [];
+        $moduleName = $payload['name'] ?? 'Practical Assessment';
+        $type = $payload['assessment_type'] ?? 'single_action';
+        $instruction = $payload['instruction'] ?? '';
+        $target = $payload['target_label'] ?? '';
+
+        $totalWeight = array_reduce($rubrics, fn($sum, $r) => $sum + (float)($r['weight'] ?? 0), 0);
+
+        $apiKey = config('skillforce.gemini.api_key');
+        $modelName = config('skillforce.gemini.model', 'gemini-1.5-flash');
+
+        if (!empty($apiKey) && !empty($rubrics)) {
+            $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-2.0-flash', 'gemini-1.5-flash'])));
+            foreach ($candidateModels as $model) {
+                try {
+                    $result = self::callGeminiRubricReview($apiKey, $model, $moduleName, $type, $target, $instruction, $rubrics);
+                    if ($result && isset($result['items'])) {
+                        $result['provider'] = 'gemini';
+                        $result['weight_sum'] = $totalWeight;
+                        return $result;
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning("Gemini rubric review failed on {$model}: " . $e->getMessage());
+                }
+            }
+        }
+
+        // Rule-based fallback verification
+        return self::generateRubricReviewFallback($rubrics, $type, $totalWeight);
+    }
+
+    private static function callGeminiRubricReview(
+        string $apiKey,
+        string $modelName,
+        string $moduleName,
+        string $type,
+        string $target,
+        string $instruction,
+        array $rubrics
+    ): ?array {
+        $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent?key={$apiKey}";
+
+        $modeDescription = $type === 'sop_sequence'
+            ? 'Sequential SOP Process (multi-step operational sequence)'
+            : 'Single Action Holding (holding a steady posture, gesture, or tool grip)';
+
+        $prompt = "You are a TVET Vocational Training Specialist and Google Gemini Computer Vision Auditor.\n"
+            . "A vocational employer is authoring scoring rubrics for a webcam assessment on SkillForce AI.\n"
+            . "During assessment, Gemini VLM will inspect 3 webcam keyframe snapshots (beginning, operation, end) to score candidate performance.\n\n"
+            . "Assessment Details:\n"
+            . "- Module Name: {$moduleName}\n"
+            . "- Mode: {$modeDescription}\n"
+            . "- Target Skill / Step: {$target}\n"
+            . "- Candidate Instruction: {$instruction}\n\n"
+            . "Employer Scoring Rubrics to Audit:\n"
+            . json_encode($rubrics, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n\n"
+            . "Your Audit Instructions:\n"
+            . "1. Determine if each rubric item is VISUALLY OBSERVABLE via webcam snapshots (hands, fingers, tool grip, posture, PPE, physical step sequence).\n"
+            . "2. Flag any item that cannot be verified visually (e.g., spoken language, mental thoughts, attitude, unobservable internal factors).\n"
+            . "3. For each item, provide a clear 'Do you mean this?' TVET-aligned suggestion with refined title & criteria.\n"
+            . "4. If an item is already great, mark status as 'pass' and provide refined wording in suggestion.\n\n"
+            . "Return ONLY valid JSON matching this schema:\n"
+            . "{\n"
+            . "  \"is_ready\": true,\n"
+            . "  \"overall_feedback\": \"1-2 sentence executive assessment of visual feasibility.\",\n"
+            . "  \"items\": [\n"
+            . "    {\n"
+            . "      \"index\": 0,\n"
+            . "      \"title\": \"Original Title\",\n"
+            . "      \"weight\": 40,\n"
+            . "      \"status\": \"pass\" | \"needs_improvement\" | \"unverifiable\",\n"
+            . "      \"feedback\": \"Why this is visually verifiable or why it needs improvement.\",\n"
+            . "      \"suggestion\": {\n"
+            . "        \"title\": \"Refined Title\",\n"
+            . "        \"criteria\": \"Clear, observable visual criteria (1-2 sentences).\"\n"
+            . "      }\n"
+            . "    }\n"
+            . "  ]\n"
+            . "}";
+
+        $response = Http::timeout(10)->post($endpoint, [
+            'contents' => [
+                ['parts' => [['text' => $prompt]]],
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'temperature' => 0.2,
+            ],
+        ]);
+
+        if (!$response->successful()) {
+            return null;
+        }
+
+        $text = $response->json('candidates.0.content.parts.0.text');
+        if (empty($text)) {
+            return null;
+        }
+
+        $parsed = json_decode($text, true);
+        return is_array($parsed) ? $parsed : null;
+    }
+
+    private static function generateRubricReviewFallback(array $rubrics, string $type, float $totalWeight): array
+    {
+        $nonVisualWords = ['think', 'mind', 'thought', 'heart', 'attitude', 'english', 'speak', 'spoken', 'talk', 'iq', 'listen', 'hear', 'knowledge', 'memorize', 'feeling', 'passion'];
+        $items = [];
+        $allPass = true;
+
+        foreach ($rubrics as $i => $r) {
+            $title = $r['title'] ?? "Standard " . ($i + 1);
+            $crit = strtolower($r['criteria'] ?? '');
+            $w = (float)($r['weight'] ?? 0);
+
+            $matchedNonVisual = null;
+            foreach ($nonVisualWords as $word) {
+                if (str_contains($crit, $word) || str_contains(strtolower($title), $word)) {
+                    $matchedNonVisual = $word;
+                    break;
+                }
+            }
+
+            if ($matchedNonVisual) {
+                $allPass = false;
+                $status = 'needs_improvement';
+                $feedback = "Keyword '{$matchedNonVisual}' cannot be verified visually through camera snapshots.";
+                $sugTitle = "Observable Posture & Visual Execution";
+                $sugCrit = "Candidate demonstrates compliant physical posture and clear tool handling directly in view of camera.";
+            } elseif (strlen(trim($r['criteria'] ?? '')) < 10) {
+                $allPass = false;
+                $status = 'needs_improvement';
+                $feedback = "Criteria description is too brief for accurate AI grading.";
+                $sugTitle = $title;
+                $sugCrit = "Candidate executes the required action steadily with proper hand alignment and workshop discipline.";
+            } else {
+                $status = 'pass';
+                $feedback = "Visually observable and aligned with TVET standard.";
+                $sugTitle = $title;
+                $sugCrit = $r['criteria'] ?? '';
+            }
+
+            $items[] = [
+                'index' => $i,
+                'title' => $title,
+                'weight' => $w,
+                'status' => $status,
+                'feedback' => $feedback,
+                'suggestion' => [
+                    'title' => $sugTitle,
+                    'criteria' => $sugCrit,
+                ],
+            ];
+        }
+
+        return [
+            'is_ready' => $allPass && abs($totalWeight - 100.0) < 0.1,
+            'overall_feedback' => $allPass
+                ? 'All rubric items are visually observable and suitable for webcam AI evaluation.'
+                : 'Some criteria contain non-visual terms or need greater detail. Review suggestions below.',
+            'items' => $items,
+            'weight_sum' => $totalWeight,
+            'provider' => 'rule_engine',
+        ];
+    }
 }

@@ -963,7 +963,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
         </div>
       )}
 
-      <Card>
+      <Card className="trainer-card">
         {/* ── ROW 1: Centered Camera Stage with Inline Start/Stop ── */}
         <div className="trainer-stage">
           <div className="trainer-camera-wrap">
@@ -982,37 +982,37 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
             {phase === 'loading' && (
               <div className="trainer-camera-overlay small">Loading base model…</div>
             )}
-            {phase === 'testing' && liveTest.label && (
+            {liveTest.active && Boolean(liveTest.label) && (
               <div
                 style={{
                   position: 'absolute',
-                  top: 10,
-                  left: 10,
+                  top: 12,
+                  left: 12,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
-                  background: 'rgba(15, 23, 42, 0.85)',
-                  backdropFilter: 'blur(4px)',
+                  background: 'rgba(15, 23, 42, 0.9)',
+                  backdropFilter: 'blur(8px)',
                   color: '#fff',
-                  padding: '5px 12px',
-                  borderRadius: 20,
-                  border: '1px solid rgba(255, 255, 255, 0.25)',
-                  fontSize: '12.5px',
+                  padding: '6px 14px',
+                  borderRadius: 24,
+                  border: '1.5px solid rgba(59, 130, 246, 0.7)',
+                  fontSize: '13px',
                   fontWeight: 600,
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                  boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
                   pointerEvents: 'none',
-                  zIndex: 2,
+                  zIndex: 20,
                 }}
               >
-                <span style={{ color: '#93c5fd' }}>🎯 Live:</span>
-                <span style={{ color: '#fff', fontWeight: 700 }}>{liveTest.label}</span>
+                <span style={{ color: '#60a5fa', fontWeight: 600 }}>🎯 Live:</span>
+                <span style={{ color: '#fff', fontWeight: 700, fontSize: '14px' }}>{liveTest.label}</span>
                 <span
                   style={{
                     background: '#16a34a',
                     color: '#fff',
-                    padding: '1px 6px',
-                    borderRadius: 10,
-                    fontSize: '11px',
+                    padding: '2px 8px',
+                    borderRadius: 12,
+                    fontSize: '12px',
                     fontWeight: 700,
                   }}
                 >
