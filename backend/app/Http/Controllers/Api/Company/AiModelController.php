@@ -35,14 +35,17 @@ class AiModelController extends Controller
     public function store(AiModelRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $this->validateExport($request, $data['target_label']);
+        $modelType = $data['model_type'] ?? 'single_action';
+        $targetLabel = $data['target_label'] ?? null;
+        $this->validateExport($request, $targetLabel, $modelType);
 
-        $model = DB::transaction(function () use ($request, $data) {
+        $model = DB::transaction(function () use ($request, $data, $modelType, $targetLabel) {
             $model = AiModel::create([
                 'owner_company_id' => $request->user()->id,
                 'name' => $data['name'],
+                'model_type' => $modelType,
                 'description' => $data['description'] ?? null,
-                'target_label' => $data['target_label'],
+                'target_label' => $targetLabel,
                 'status' => $data['status'] ?? 'active',
                 'source' => 'trained',
                 'model_path' => '',
@@ -105,7 +108,7 @@ class AiModelController extends Controller
         return $this->success(null, 'AI model deleted');
     }
 
-    private function validateExport(AiModelRequest $request, string $targetLabel): void
+    private function validateExport(AiModelRequest $request, ?string $targetLabel, string $modelType = 'single_action'): void
     {
         $modelJson = json_decode($request->file('model_json')->get(), true);
         $metadata = json_decode($request->file('metadata_json')->get(), true);
@@ -117,9 +120,14 @@ class AiModelController extends Controller
                 'model_json' => ['Invalid model export.'],
             ]);
         }
-        if (!is_array($labels) || $labels === [] || !in_array($targetLabel, $labels, true)) {
+        if (!is_array($labels) || count($labels) < 2) {
             throw ValidationException::withMessages([
-                'target_label' => ['target_label must be one of the metadata labels.'],
+                'metadata_json' => ['Model must contain at least 2 classes.'],
+            ]);
+        }
+        if ($modelType === 'single_action' && (!$targetLabel || !in_array($targetLabel, $labels, true))) {
+            throw ValidationException::withMessages([
+                'target_label' => ['target_label must be one of the metadata labels for single action models.'],
             ]);
         }
     }
@@ -137,7 +145,7 @@ class AiModelController extends Controller
         }
     }
 
-    private function assertComplete(AiModel $model, string $targetLabel): void
+    private function assertComplete(AiModel $model, ?string $targetLabel): void
     {
         if (!Storage::disk('local')->exists($model->model_path)
             || !Storage::disk('local')->exists($model->metadata_path)
@@ -149,7 +157,12 @@ class AiModelController extends Controller
 
         $metadata = json_decode(Storage::disk('local')->get($model->metadata_path), true);
         $labels = is_array($metadata) ? ($metadata['labels'] ?? []) : [];
-        if (!is_array($labels) || !in_array($targetLabel, $labels, true)) {
+        if (!is_array($labels) || empty($labels)) {
+            throw ValidationException::withMessages([
+                'status' => ['AI model cannot be active without trained classes.'],
+            ]);
+        }
+        if ($model->model_type === 'single_action' && (!$targetLabel || !in_array($targetLabel, $labels, true))) {
             throw ValidationException::withMessages([
                 'status' => ['AI model cannot be active until target_label is present in metadata.json.'],
             ]);

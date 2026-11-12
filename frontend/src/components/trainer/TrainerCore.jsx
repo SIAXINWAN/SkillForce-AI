@@ -264,9 +264,9 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const [status,        setStatus]        = useState('Loading base model…');
   const [captureState,  setCaptureState]  = useState({ active: false, classIndex: null, countdown: 0 });
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [modelType,     setModelType]     = useState('single_action'); // 'single_action' | 'sop_sequence'
   const [targetLabel,   setTargetLabel]   = useState('');
   const [customModelName, setCustomModelName] = useState('');
-  const [draftVersion,  setDraftVersion]  = useState(0);
   const [saved,         setSaved]         = useState(false);
   const [savedModel,    setSavedModel]    = useState(null);
   const [liveTest,      setLiveTest]      = useState({ active: false, label: '', confidence: 0, frames: 0 });
@@ -643,7 +643,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       setError('Add at least two classes with unique, non-empty names.');
       return;
     }
-    if (!targetLabel || !labels.includes(targetLabel)) {
+    if (modelType === 'single_action' && (!targetLabel || !labels.includes(targetLabel))) {
       setError('Please select a Target Label in Step 2 before training.');
       return;
     }
@@ -730,7 +730,6 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
         tensorsAfter: tf.memory().numTensors,
         history,
       });
-      setDraftVersion((v) => v + 1);
       setPhase('tested');
       setIsTrained(true);
       setStatus('Training complete! Test the model live, then save it.');
@@ -818,8 +817,8 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
   // ── save ──────────────────────────────────────────────────────────────────
   const save = async () => {
-    if (!exportedRef.current || liveTest.frames === 0 || !targetLabel) {
-      setError('Complete a live test and choose a target label before saving.');
+    if (!exportedRef.current || liveTest.frames === 0 || (modelType === 'single_action' && !targetLabel)) {
+      setError('Complete a live test' + (modelType === 'single_action' ? ' and choose a target label' : '') + ' before saving.');
       return;
     }
     const activeClasses = classes.filter((c) => c.name.trim());
@@ -830,8 +829,11 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
     const body = new FormData();
     body.append('name',         finalModelName);
-    body.append('description',  `Trained in-browser: ${activeClasses.length} classes, ${totalImages} images, val_acc ${(metrics.validationAccuracy * 100).toFixed(0)}%.`);
-    body.append('target_label', targetLabel);
+    body.append('model_type',   modelType);
+    body.append('description',  `Trained in-browser (${modelType === 'sop_sequence' ? 'SOP Process' : 'Single Action'}): ${activeClasses.length} classes, ${totalImages} images, val_acc ${(metrics.validationAccuracy * 100).toFixed(0)}%.`);
+    if (targetLabel) {
+      body.append('target_label', targetLabel);
+    }
     body.append('status',       'active');
     body.append('model_json',   exportedRef.current.model);
     body.append('metadata_json', exportedRef.current.metadata);
@@ -877,7 +879,8 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const canTrain = isCameraOn && !isTrained;
   
   const hasMinImages = activeClasses.length >= 2 && activeClasses.every((c) => c.embeddings.length >= MIN_IMAGES);
-  const trainDisabled = busy || !canTrain || !targetLabel || !hasMinImages || captureState.active;
+  const targetCheckRequired = modelType === 'single_action';
+  const trainDisabled = busy || !canTrain || (targetCheckRequired && !targetLabel) || !hasMinImages || captureState.active;
 
   const getTrainBlockReason = () => {
     if (captureState.active) return 'Stop ongoing image capture before training';
@@ -890,21 +893,21 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       }
       return `Each class must have at least ${MIN_IMAGES} images`;
     }
-    if (!targetLabel) return 'Please choose a Target Label in Step 2 before training';
+    if (targetCheckRequired && !targetLabel) return 'Please choose a Target Label in Step 2 before training';
     return '';
   };
 
-  const saveDisabled = busy || saved || liveTest.active || !targetLabel || liveTest.frames === 0;
+  const saveDisabled = busy || saved || liveTest.active || (targetCheckRequired && !targetLabel) || liveTest.frames === 0;
   const getSaveBlockReason = () => {
     if (liveTest.active) return 'Stop live test before saving';
-    if (!targetLabel) return 'Choose a target label first';
+    if (targetCheckRequired && !targetLabel) return 'Choose a target label first';
     if (liveTest.frames === 0) return 'Click "Start live test" to test the model before saving';
     if (saved) return 'Model already saved';
     return '';
   };
 
   const saveBtnLabel = liveTest.active ? 'Stop live test first'
-    : !targetLabel ? 'Choose target label to save'
+    : (targetCheckRequired && !targetLabel) ? 'Choose target label to save'
     : liveTest.frames === 0 ? 'Run live test first'
     : saved ? 'Saved ✓'
     : 'Save model';
@@ -1033,21 +1036,80 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
             </div>
 
             <div className="trainer-decision-card">
-              {/* Step 2: Target Label Selection */}
+              {/* Step 2: Model Purpose & Target Configuration */}
               <div>
-                <Select
-                  label="Step 2: Choose Target Label "
-                  value={targetLabel}
-                  required
-                  onChange={(e) => { setSaved(false); setError(''); setTargetLabel(e.target.value); }}
-                  options={[
-                    { value: '', label: 'Select which class is the correct skill...' },
-                    ...activeLabels.map((l) => ({ value: l, label: l })),
-                  ]}
-                />
-                <span className="text-muted" style={{ fontSize: '11px', display: 'block', marginTop: 4 }}>
-                  SkillCam checks student confidence against <strong>this target label</strong> during assessments.
-                </span>
+                <label style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
+                  Step 2: Model Purpose & Target Config
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => { setModelType('single_action'); setSaved(false); }}
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: '6px',
+                      border: '1.5px solid',
+                      borderColor: modelType === 'single_action' ? '#2563eb' : '#cbd5e1',
+                      background: modelType === 'single_action' ? '#eff6ff' : '#ffffff',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div style={{ fontSize: '11.5px', fontWeight: 700, color: modelType === 'single_action' ? '#1d4ed8' : '#334155' }}>
+                      🎯 Single Action
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                      1 target skill pose
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setModelType('sop_sequence'); setSaved(false); setTargetLabel(''); }}
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: '6px',
+                      border: '1.5px solid',
+                      borderColor: modelType === 'sop_sequence' ? '#2563eb' : '#cbd5e1',
+                      background: modelType === 'sop_sequence' ? '#eff6ff' : '#ffffff',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div style={{ fontSize: '11.5px', fontWeight: 700, color: modelType === 'sop_sequence' ? '#1d4ed8' : '#334155' }}>
+                      🔄 SOP Process
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                      All classes are steps
+                    </div>
+                  </button>
+                </div>
+
+                {modelType === 'single_action' ? (
+                  <div>
+                    <Select
+                      label="Choose Target Label *"
+                      value={targetLabel}
+                      required
+                      onChange={(e) => { setSaved(false); setError(''); setTargetLabel(e.target.value); }}
+                      options={[
+                        { value: '', label: 'Select which class is the correct skill...' },
+                        ...activeLabels.map((l) => ({ value: l, label: l })),
+                      ]}
+                    />
+                    <span className="text-muted" style={{ fontSize: '11px', display: 'block', marginTop: 4 }}>
+                      SkillCam checks student confidence against <strong>this single target label</strong>.
+                    </span>
+                  </div>
+                ) : (
+                  <div style={{ padding: '8px 10px', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#1e40af' }}>
+                      ✓ Multi-Step Process Model
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: 2, lineHeight: 1.4 }}>
+                      All trained classes will serve as sequential steps. In SOP assessments, every step is dynamically tracked. No static target label needed.
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Step 3: Train, Test & Save */}
@@ -1221,7 +1283,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <p style={{ margin: 0, fontSize: '14.5px', color: '#1e293b' }}>
-              Your AI model <strong>"{savedModel.name}"</strong> with target label <strong>"{savedModel.target_label}"</strong> is saved and ready!
+              Your AI model <strong>&quot;{savedModel.name}&quot;</strong> {savedModel.target_label ? <span>with target label <strong>&quot;{savedModel.target_label}&quot;</strong></span> : <span>(SOP Process Model)</span>} is saved and ready!
             </p>
             <div style={{ padding: '14px 16px', background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, fontSize: '13.5px', color: '#166534', lineHeight: 1.6 }}>
               <strong>Recommended Next Step (2-step workflow):</strong><br />

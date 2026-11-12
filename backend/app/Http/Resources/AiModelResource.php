@@ -23,6 +23,7 @@ class AiModelResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'model_type' => $this->model_type ?? (!empty($this->target_label) ? 'single_action' : 'sop_sequence'),
             'description' => $this->description,
             'target_label' => $this->target_label,
             'labels' => $labels,

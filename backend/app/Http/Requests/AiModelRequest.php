@@ -16,12 +16,16 @@ class AiModelRequest extends FormRequest
         // Files are required when creating, optional when updating
         $isUpdate = (bool) ($this->route('id') ?? $this->route('ai_model'));
         $file = $isUpdate ? 'nullable' : 'required';
-        $targetLabel = $isUpdate ? 'sometimes' : 'required';
+        $modelType = $this->input('model_type', 'single_action');
+        $targetLabelRule = ($modelType === 'sop_sequence')
+            ? ['nullable', 'string', 'max:255']
+            : ($isUpdate ? ['sometimes', 'string', 'max:255'] : ['required', 'string', 'max:255']);
 
         return [
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'target_label' => [$targetLabel, 'string', 'max:255'],
+            'model_type' => ['nullable', 'string', 'in:single_action,sop_sequence'],
+            'target_label' => $targetLabelRule,
             'status' => ['nullable', 'in:active,inactive'],
             'model_json' => [$file, 'file', 'extensions:json', 'max:2048'],
             'metadata_json' => [$file, 'file', 'extensions:json', 'max:512'],

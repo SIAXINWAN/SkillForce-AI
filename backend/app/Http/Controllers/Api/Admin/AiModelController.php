@@ -32,15 +32,18 @@ class AiModelController extends Controller
 
     public function store(AiModelRequest $request): JsonResponse
     {
-        $data = $request->safe()->only(['name', 'description', 'target_label', 'status']);
-        $this->assertValidFiles($request, null, $data['target_label']);
-        $this->assertCanBeActivated($request, null, $data['status'] ?? 'inactive', $data['target_label']);
+        $data = $request->safe()->only(['name', 'description', 'model_type', 'target_label', 'status']);
+        $modelType = $data['model_type'] ?? 'single_action';
+        $targetLabel = $data['target_label'] ?? null;
+        $this->assertValidFiles($request, null, $targetLabel, $modelType);
+        $this->assertCanBeActivated($request, null, $data['status'] ?? 'inactive', $targetLabel, $modelType);
 
-        $model = DB::transaction(function () use ($request, $data) {
+        $model = DB::transaction(function () use ($request, $data, $modelType, $targetLabel) {
             $model = AiModel::create([
                 'name' => $data['name'],
+                'model_type' => $modelType,
                 'description' => $data['description'] ?? null,
-                'target_label' => $data['target_label'],
+                'target_label' => $targetLabel,
                 'status' => $data['status'] ?? 'active',
                 'model_path' => '',
                 'metadata_path' => '',
@@ -153,7 +156,7 @@ class AiModelController extends Controller
     }
 
     // Reject files that are not a Teachable Machine export, and labels that do not exist in the model
-    private function assertValidFiles(Request $request, ?AiModel $existing, string $targetLabel): void
+    private function assertValidFiles(Request $request, ?AiModel $existing, ?string $targetLabel, string $modelType = 'single_action'): void
     {
         $hasNewFiles = $this->hasNewFiles($request);
 
@@ -190,17 +193,23 @@ class AiModelController extends Controller
             ]);
         }
 
-        if (! in_array($targetLabel, $labels, true)) {
+        if ($modelType === 'single_action' && (! $targetLabel || ! in_array($targetLabel, $labels, true))) {
             throw ValidationException::withMessages([
                 'target_label' => ['target_label must be one of: ' . implode(', ', $labels)],
             ]);
         }
     }
 
-    private function assertCanBeActivated(Request $request, ?AiModel $existing, string $nextStatus, string $targetLabel): void
+    private function assertCanBeActivated(Request $request, ?AiModel $existing, string $nextStatus, ?string $targetLabel, string $modelType = 'single_action'): void
     {
         if ($nextStatus !== 'active') {
             return;
+        }
+
+        if ($modelType === 'single_action' && (! $targetLabel || trim($targetLabel) === '')) {
+            throw ValidationException::withMessages([
+                'status' => ['An AI model cannot be activated without a valid target_label for single action mode.'],
+            ]);
         }
 
         $hasNewFiles = $this->hasNewFiles($request);
