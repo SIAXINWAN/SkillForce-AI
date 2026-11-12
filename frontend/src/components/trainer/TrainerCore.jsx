@@ -144,16 +144,12 @@ function ClassCard({
 
       {/* image count + progress bar */}
       <div className="trainer-capture-progress">
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-          <span className="text-muted">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', whiteSpace: 'nowrap', gap: 6 }}>
+          <span className="text-muted" style={{ whiteSpace: 'nowrap' }}>
             {item.images.length} / {MAX_IMAGES_PER_CLASS} images
-            {isCapturingThis && (
-              captureState.countdown > 0
-                ? ` (in ${captureState.countdown}s)`
-                : ' (capturing…)'
-            )}
+            {isCapturingThis && captureState.countdown > 0 && ` (${captureState.countdown}s)`}
           </span>
-          <span style={{ fontWeight: 600, color: item.images.length >= MIN_IMAGES ? 'var(--color-success)' : 'var(--color-warning)' }}>
+          <span style={{ fontWeight: 600, whiteSpace: 'nowrap', color: item.images.length >= MIN_IMAGES ? 'var(--color-success)' : 'var(--color-warning)' }}>
             {item.images.length < MIN_IMAGES ? `Min ${MIN_IMAGES} needed` : 'Ready ✓'}
           </span>
         </div>
