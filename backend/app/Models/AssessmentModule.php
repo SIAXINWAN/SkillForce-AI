@@ -10,6 +10,7 @@ class AssessmentModule extends Model
 
     protected $casts = [
         'sop_sequence' => 'array',
+        'scoring_rubrics' => 'array',
         'duration_seconds' => 'integer',
         'pass_threshold' => 'float',
     ];
