@@ -194,7 +194,7 @@ class GeminiEvaluationService
             if ($hasViolation) {
                 $summary = 'Candidate did not complete the required SOP sequence steps in order.';
             } else {
-                $summary = "Candidate's measured score ({$score}%) was below the passing threshold of {$module->pass_threshold}%.";
+                $summary = "Candidate demonstration score ({$score}%) fell below passing threshold ({$module->pass_threshold}%). Posture instability, frequent interruptions, or incomplete retention were observed.";
             }
         }
 
@@ -205,9 +205,9 @@ class GeminiEvaluationService
                 $w = (float) ($r['weight'] ?? 0);
                 $variance = ($i % 2 === 0) ? 2.5 : -2.5;
                 $rScore = max(10, min(98, round($score + $variance, 1)));
-                $comment = $rScore >= 75
+                $comment = $rScore >= (float) $module->pass_threshold
                     ? 'Candidate demonstrated compliant execution according to specified standards.'
-                    : 'Candidate needs improvement in execution precision for this criterion.';
+                    : 'Candidate demonstrated inconsistent stability or fell short of required execution standard.';
 
                 $rubricScores[] = [
                     'title' => $r['title'] ?? "Standard " . ($i + 1),

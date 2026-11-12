@@ -38,4 +38,37 @@ class SkillCamScorerTest extends TestCase
 
         SkillCamScorer::score([], 80);
     }
+
+    public function test_frequent_posture_oscillation_is_penalized_and_fails(): void
+    {
+        // 5 transitions back and forth: target (14) -> off (2) -> target (8) -> off (3) -> target (8) -> off (18)
+        // Total 53 frames. Target frames = 30 (~56.6%).
+        // Because of multiple posture breaks and ending in wrong action, must be severely penalized and fail (< 50)
+        $frames = array_merge(
+            array_fill(0, 14, 95.0),
+            array_fill(0, 2, 20.0),
+            array_fill(0, 8, 92.0),
+            array_fill(0, 3, 15.0),
+            array_fill(0, 8, 90.0),
+            array_fill(0, 18, 10.0)
+        );
+
+        $r = SkillCamScorer::score($frames, 70.0);
+
+        $this->assertLessThan(50.0, $r['skillcam_score'], 'Oscillating demonstration must fail');
+    }
+
+    public function test_steady_sustained_posture_passes(): void
+    {
+        // Preparation (4 frames) then solid continuous target hold (36 frames)
+        // Total 40 frames. Target frames = 36 (90%).
+        $frames = array_merge(
+            array_fill(0, 4, 30.0),
+            array_fill(0, 36, 95.0)
+        );
+
+        $r = SkillCamScorer::score($frames, 70.0);
+
+        $this->assertGreaterThanOrEqual(80.0, $r['skillcam_score'], 'Steady demonstration must score high');
+    }
 }

@@ -234,15 +234,8 @@ export default function ApplicantDetailsPage() {
               </div>
 
               <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-                <div style={{ textAlign: 'center', padding: '0 12px', borderRight: totalSopModules > 0 ? '1px solid #cbd5e1' : 'none' }}>
-                  <div style={{ fontSize: '11px', color: '#64748b' }}>Average Score</div>
-                  <div style={{ fontSize: '18px', fontWeight: 700, color: avgScore >= 70 ? '#16a34a' : '#d97706' }}>
-                    {avgScore}%
-                  </div>
-                </div>
-
                 {totalSopModules > 0 && (
-                  <div style={{ textAlign: 'center', padding: '0 12px' }}>
+                  <div style={{ textAlign: 'center', padding: '0 12px', borderRight: '1px solid #cbd5e1' }}>
                     <div style={{ fontSize: '11px', color: '#64748b' }}>SOP Compliance</div>
                     <div style={{ fontSize: '18px', fontWeight: 700, color: sopCompliantCount === totalSopModules ? '#16a34a' : '#dc2626' }}>
                       {sopCompliantCount}/{totalSopModules}
@@ -813,9 +806,9 @@ export default function ApplicantDetailsPage() {
                 </span>
                 <span style={{ marginLeft: 12, fontSize: '13px', color: '#475569' }}>
                   Final Score: <strong>{proofEvidence.skillcam_score}%</strong>
-                  {proofEvidence.machine_score !== null && proofEvidence.vlm_quality_score !== null && (
+                  {proofEvidence.machine_score !== null && proofEvidence.vlm_quality_score !== null && Math.abs(proofEvidence.machine_score - proofEvidence.vlm_quality_score) > 0.5 && (
                     <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 6 }}>
-                      (Machine: {proofEvidence.machine_score}% • AI Quality: {proofEvidence.vlm_quality_score}%)
+                      (Physical: {proofEvidence.machine_score}% • AI Quality: {proofEvidence.vlm_quality_score}%)
                     </span>
                   )}
                 </span>
