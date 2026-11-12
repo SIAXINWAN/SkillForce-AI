@@ -27,6 +27,23 @@ class AssessmentController extends Controller
         $modules = $application->jobVacancy->assessmentModules->map(function ($m) use ($results) {
             $result = $results->get($m->id);
 
+            // Self-healing check: if result is pending VLM processing for > 10s, finalize it immediately
+            if ($result && ($result->raw_result['vlm_status'] ?? null) === 'processing') {
+                $completedAt = $result->completed_at ? \Carbon\Carbon::parse($result->completed_at) : null;
+                if ($completedAt && $completedAt->diffInSeconds(now()) >= 10) {
+                    $healed = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+                        $result->id,
+                        $m->id,
+                        $result->raw_result['keyframes_payload'] ?? [],
+                        $result->raw_result['metrics'] ?? ['score' => $result->skillcam_score, 'passed' => $result->passed],
+                        $result->raw_result['keyframe_urls'] ?? []
+                    );
+                    if ($healed) {
+                        $result = $healed;
+                    }
+                }
+            }
+
             return [
                 'id' => $m->id,
                 'name' => $m->name,
@@ -256,6 +273,9 @@ class AssessmentController extends Controller
                         'timeline' => $data['timeline'] ?? [],
                         'sop' => $sopResult,
                         'ai_evaluation' => $initialAiEvaluation,
+                        'keyframes_payload' => $keyframes,
+                        'keyframe_urls' => $keyframeUrls,
+                        'metrics' => $metrics,
                     ],
                     'completed_at' => now(),
                 ];
@@ -319,9 +339,13 @@ class AssessmentController extends Controller
             'assessment_module_id' => $r->assessment_module_id,
             'prediction_confidence' => (float) $r->prediction_confidence,
             'skillcam_score' => (float) $r->skillcam_score,
+            'machine_score' => isset($r->raw_result['machine_score']) ? (float) $r->raw_result['machine_score'] : null,
+            'vlm_status' => $r->raw_result['vlm_status'] ?? 'completed',
+            'vlm_quality_score' => isset($r->raw_result['vlm_quality_score']) ? (float) $r->raw_result['vlm_quality_score'] : null,
             'passed' => (bool) $r->passed,
             'evidence_url' => $r->evidence_path ? url('storage/' . $r->evidence_path) : null,
             'completed_at' => $r->completed_at?->toISOString(),
+            'raw_result' => $r->raw_result ?? null,
         ];
     }
 

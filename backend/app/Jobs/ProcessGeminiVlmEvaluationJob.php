@@ -37,17 +37,36 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 
     public function handle(): void
     {
-        $result = ApplicationAssessmentResult::with('application.jobVacancy.assessmentModules')->find($this->resultId);
-        $module = AssessmentModule::find($this->moduleId);
+        self::executeForAssessmentResult(
+            $this->resultId,
+            $this->moduleId,
+            $this->keyframes,
+            $this->metrics,
+            $this->keyframeUrls
+        );
+    }
+
+    /**
+     * Reusable evaluation processor for queue worker, dispatchAfterResponse, and self-healing requests.
+     */
+    public static function executeForAssessmentResult(
+        int $resultId,
+        int $moduleId,
+        array $keyframes,
+        array $metrics,
+        array $keyframeUrls = []
+    ): ?ApplicationAssessmentResult {
+        $result = ApplicationAssessmentResult::with('application.jobVacancy.assessmentModules')->find($resultId);
+        $module = AssessmentModule::find($moduleId);
 
         if (!$result || !$module) {
-            return;
+            return null;
         }
 
         try {
-            $aiEvaluation = GeminiEvaluationService::evaluate($module, $this->keyframes, $this->metrics);
-            if (!empty($this->keyframeUrls)) {
-                $aiEvaluation['keyframe_urls'] = $this->keyframeUrls;
+            $aiEvaluation = GeminiEvaluationService::evaluate($module, $keyframes, $metrics);
+            if (!empty($keyframeUrls)) {
+                $aiEvaluation['keyframe_urls'] = $keyframeUrls;
             }
 
             $rawResult = $result->raw_result ?? [];
@@ -65,6 +84,9 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             $rawResult['vlm_quality_score'] = $aiEvaluation['vlm_quality_score'] ?? null;
             $rawResult['scoring_rubrics'] = $aiEvaluation['rubric_scores'] ?? [];
             $rawResult['ai_evaluation'] = $aiEvaluation;
+
+            // Remove large raw keyframe payload once completed to keep database lightweight
+            unset($rawResult['keyframes_payload']);
 
             $result->update([
                 'skillcam_score' => $finalScore,
@@ -89,12 +111,15 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                 $match = JobMatchCalculator::calculate($modArrays, $scores);
                 $app->update(['job_match_percent' => $match]);
             }
+
+            return $result->fresh();
         } catch (\Throwable $e) {
-            Log::warning("Gemini VLM background job failed for result {$this->resultId}: " . $e->getMessage());
+            Log::warning("Gemini VLM execution failed for result {$resultId}: " . $e->getMessage());
             $rawResult = $result->raw_result ?? [];
             $rawResult['vlm_status'] = 'fallback';
             $rawResult['vlm_error'] = $e->getMessage();
             $result->update(['raw_result' => $rawResult]);
+            return $result->fresh();
         }
     }
 }

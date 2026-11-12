@@ -22,15 +22,19 @@ class GeminiEvaluationService
         $modelName = config('skillforce.gemini.model', 'gemini-1.5-flash');
 
         if (!empty($apiKey) && !empty($keyframes)) {
-            try {
-                $vlmResult = self::callGeminiApi($apiKey, $modelName, $module, $keyframes, $metrics);
-                if ($vlmResult && !empty($vlmResult['summary'])) {
-                    $vlmResult['provider'] = 'gemini';
-                    $vlmResult['model'] = $modelName;
-                    return $vlmResult;
+            // Support fallback model chain in case configured model is invalid or unavailable
+            $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-2.0-flash', 'gemini-1.5-flash'])));
+            foreach ($candidateModels as $candidateModel) {
+                try {
+                    $vlmResult = self::callGeminiApi($apiKey, $candidateModel, $module, $keyframes, $metrics);
+                    if ($vlmResult && !empty($vlmResult['summary'])) {
+                        $vlmResult['provider'] = 'gemini';
+                        $vlmResult['model'] = $candidateModel;
+                        return $vlmResult;
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning("Gemini multimodal evaluation failed on {$candidateModel}: " . $e->getMessage());
                 }
-            } catch (\Throwable $e) {
-                Log::warning('Gemini multimodal evaluation failed, falling back to rule-based engine: ' . $e->getMessage());
             }
         }
 

@@ -182,14 +182,31 @@ class ApplicationController extends Controller
 
     private function transform(Application $application): array
     {
-        return (new ApplicationResource(
-            $application->load([
-                'jobVacancy.company.companyProfile',
-                'jobVacancy.assessmentModules',
-                'student.studentProfile',
-                'assessmentResults.assessmentModule',
-                'events' => fn($q) => $q->latest('id'),
-            ])
-        ))->resolve();
+        $application->load([
+            'jobVacancy.company.companyProfile',
+            'jobVacancy.assessmentModules',
+            'student.studentProfile',
+            'assessmentResults.assessmentModule',
+            'events' => fn($q) => $q->latest('id'),
+        ]);
+
+        // Self-healing check: if any result is stuck in 'processing' for > 10s, execute and finalize
+        foreach ($application->assessmentResults as $r) {
+            if (($r->raw_result['vlm_status'] ?? null) === 'processing') {
+                $completedAt = $r->completed_at ? \Carbon\Carbon::parse($r->completed_at) : null;
+                if ($completedAt && $completedAt->diffInSeconds(now()) >= 10) {
+                    \App\Jobs\ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+                        $r->id,
+                        $r->assessment_module_id,
+                        $r->raw_result['keyframes_payload'] ?? [],
+                        $r->raw_result['metrics'] ?? ['score' => $r->skillcam_score, 'passed' => $r->passed],
+                        $r->raw_result['keyframe_urls'] ?? []
+                    );
+                }
+            }
+        }
+        $application->refresh();
+
+        return (new ApplicationResource($application))->resolve();
     }
 }
