@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { Alert, Button, Card, Input, Modal, PageHeader, Table } from '../../components/ui';
@@ -7,43 +8,38 @@ import { Alert, Button, Card, Input, Modal, PageHeader, Table } from '../../comp
 export default function JobDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [job, setJob] = useState(null);
   const [coverNote, setCoverNote] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    client.get(`/student/jobs/${id}`)
-      .then((res) => setJob(res.data.data))
-      .catch((err) => setError(parseApiError(err).message))
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  const apply = async () => {
-    setSaving(true);
-    try {
-      const res = await client.post(`/student/jobs/${id}/apply`, { cover_note: coverNote || null });
-      setJob((current) => ({ ...current, has_applied: true }));
+  const queryClient = useQueryClient();
+  const { data: job, isLoading: loading, error: queryError } = useQuery({
+    queryKey: ['student-job', id],
+    queryFn: async () => (await client.get(`/student/jobs/${id}`)).data.data,
+  });
+  const applyMutation = useMutation({
+    mutationFn: async () => (await client.post(`/student/jobs/${id}/apply`, { cover_note: coverNote || null })).data,
+    onSuccess: (response) => {
+      queryClient.setQueryData(['student-job', id], (current) => ({ ...current, has_applied: true }));
+      queryClient.invalidateQueries({ queryKey: ['/student/jobs'] });
       setOpen(false);
-      setNotice(res.data.message || 'Application submitted successfully.');
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setSaving(false);
-    }
-  };
+      setNotice(response.message || 'Application submitted successfully.');
+    },
+    onError: (err) => setError(parseApiError(err).message),
+  });
+
+  const apply = () => applyMutation.mutate();
+  const saving = applyMutation.isPending;
+  const resolvedError = queryError ? parseApiError(queryError).message : error;
 
   if (loading) return <div className="empty-state">Loading...</div>;
-  if (!job) return <><PageHeader title="Job Details" /><Alert>{error}</Alert></>;
+  if (!job) return <><PageHeader title="Job Details" /><Alert>{resolvedError}</Alert></>;
 
   return (
     <>
       <PageHeader title={job.title} action={<Button onClick={() => navigate('/student/jobs')}>Back</Button>} />
       <Alert type="success">{notice}</Alert>
-      <Alert>{error}</Alert>
+      <Alert>{resolvedError}</Alert>
       <Card>
         <p><strong>Company:</strong> {job.company?.name || '-'}</p>
         <p><strong>Location:</strong> {job.location || '-'}</p>

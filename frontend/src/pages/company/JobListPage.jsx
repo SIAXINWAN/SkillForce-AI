@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import usePagedList from '../../hooks/usePagedList';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
@@ -12,52 +13,24 @@ const STATUS_FILTER = [{ value: '', label: 'All statuses' }, ...JOB_STATUSES];
 
 export default function JobListPage() {
   const navigate = useNavigate();
-  const [rows, setRows] = useState([]);
-  const [pagination, setPagination] = useState(null);
   const [searchText, setSearchText] = useState('');
-  const [filters, setFilters] = useState({ search: '', status: '' });
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [mutationError, setMutationError] = useState('');
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await client.get('/company/jobs', { params: { ...filters, page } });
-      setRows(res.data.data.items);
-      setPagination(res.data.data.pagination);
-      setError('');
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, page]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
+  const { items: rows, pagination, filters, loading, error: queryError, updateFilters, changePage, reload } = usePagedList(
+    '/company/jobs',
+    { search: '', status: '' }
+  );
 
   // Set loading in event handlers (not inside the effect)
   const applySearch = (e) => {
     e.preventDefault();
-    setLoading(true);
-    setPage(1);
-    setFilters((f) => ({ ...f, search: searchText }));
+    updateFilters({ search: searchText });
   };
 
   const changeStatus = (e) => {
-    setLoading(true);
-    setPage(1);
-    setFilters((f) => ({ ...f, status: e.target.value }));
-  };
-
-  const changePage = (p) => {
-    setLoading(true);
-    setPage(p);
+    updateFilters({ status: e.target.value });
   };
 
   const confirmDelete = async () => {
@@ -65,11 +38,10 @@ export default function JobListPage() {
     try {
       await client.delete(`/company/jobs/${toDelete.id}`);
       setNotice('Job vacancy deleted.');
-      setError('');
-      load();
+      await reload();
     } catch (err) {
       setNotice('');
-      setError(parseApiError(err).message);
+      setMutationError(parseApiError(err).message);
     } finally {
       setToDelete(null);
       setDeleting(false);
@@ -102,7 +74,7 @@ export default function JobListPage() {
         action={<Button variant="primary" onClick={() => navigate('/company/jobs/new')}>+ New Job</Button>}
       />
       <Alert type="success">{notice}</Alert>
-      <Alert>{error}</Alert>
+      <Alert>{mutationError || queryError}</Alert>
 
       <Card>
         <form className="filter-bar" onSubmit={applySearch}>

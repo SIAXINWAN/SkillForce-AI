@@ -1,32 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import client from '../../api/client';
-import { parseApiError } from '../../utils/apiError';
+import usePagedList from '../../hooks/usePagedList';
 import { APPLICATION_STATUSES } from '../../utils/options';
 import { Alert, Badge, Card, PageHeader, Pagination, Select, Table } from '../../components/ui';
 
 export default function ApplicationListPage() {
   const navigate = useNavigate();
-  const [rows, setRows] = useState([]);
-  const [pagination, setPagination] = useState(null);
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const load = useCallback(async () => {
-    try {
-      const res = await client.get('/student/applications', { params: { status, page } });
-      setRows(res.data.data.items); setPagination(res.data.data.pagination); setError('');
-    } catch (err) { setError(parseApiError(err).message); } finally { setLoading(false); }
-  }, [status, page]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { load(); }, [load]);
+  const { items: rows, pagination, loading, error, updateFilters, changePage } = usePagedList(
+    '/student/applications',
+    { status }
+  );
   return (
     <>
       <PageHeader title="My Applications" />
       <Alert>{error}</Alert>
       <Card>
-        <Select label="Status" value={status} onChange={(event) => { setLoading(true); setPage(1); setStatus(event.target.value); }}
+        <Select label="Status" value={status} onChange={(event) => { setStatus(event.target.value); updateFilters({ status: event.target.value }); }}
           options={[{ value: '', label: 'All statuses' }, ...APPLICATION_STATUSES]} />
         {loading ? <div className="empty-state">Loading...</div> : (
           <Table columns={[
@@ -55,7 +45,7 @@ export default function ApplicationListPage() {
           onRowClick={(row) => navigate(`/student/applications/${row.id}`)}
         />
         )}
-        <Pagination pagination={pagination} onPageChange={(nextPage) => { setLoading(true); setPage(nextPage); }} />
+        <Pagination pagination={pagination} onPageChange={changePage} />
       </Card>
     </>
   );

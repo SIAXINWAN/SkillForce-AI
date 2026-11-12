@@ -1,6 +1,8 @@
-import {Route} from 'react-router-dom';
+/* eslint-disable react-refresh/only-export-components */
+import { lazy } from 'react';
+import { Route } from 'react-router-dom';
 import DashboardPage from '../pages/common/DashboardPage';
-import AssessmentPage from '../pages/student/AssessmentPage';
+const AssessmentPage = lazy(() => import('../pages/student/AssessmentPage'));
 import JobBoardPage from '../pages/student/JobBoardPage';
 import JobDetailsPage from '../pages/student/JobDetailsPage';
 import ApplicationListPage from '../pages/student/ApplicationListPage';

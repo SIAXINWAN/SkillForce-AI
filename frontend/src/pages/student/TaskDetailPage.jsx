@@ -1,5 +1,6 @@
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
@@ -12,43 +13,17 @@ import ProgressLogPopup from "./ProgressLogPopup.jsx";
 export default function TaskDetailPage() {
     const {id} = useParams();
     const navigate = useNavigate();
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [notice] = useState('');
     const [popupOpen, setPopupOpen] = useState(false);
-    const [logsKey, setLogsKey] = useState(0);
-
-    useEffect(() => {
-        let isMounted = true;
-
-        const fetchTask = async () => {
-            try {
-                const res = await client.get(`/student/tasks/${id}`);
-                if (isMounted) {
-                    setData(res.data.data);
-                    setError('');
-                }
-            } catch (err) {
-                if (isMounted) setError(parseApiError(err).message);
-            } finally {
-                if (isMounted) setLoading(false);
-            }
-        };
-
-        fetchTask();
-
-        return () => {
-            isMounted = false;
-        };
-    }, [id]);
+    const {data, isLoading: loading, error: queryError, refetch} = useQuery({
+        queryKey: ['student-task', id],
+        queryFn: async () => (await client.get(`/student/tasks/${id}`)).data.data,
+    });
+    const error = queryError ? parseApiError(queryError).message : '';
 
     const handleLogCreated = () => {
         setPopupOpen(false);
-        setLogsKey((k) => k + 1);
-        client.get(`/student/tasks/${id}`)
-            .then((res) => setData(res.data.data))
-            .catch((err) => setError(parseApiError(err).message));
+        refetch();
     };
 
     if (loading) return <div className="empty-state">Loading...</div>;
@@ -148,7 +123,7 @@ export default function TaskDetailPage() {
 
             <div style={{display: 'flex', gap: 24, flexWrap: 'wrap'}}>
                 <div style={{flex: canSubmitOrLog ? 1 : 1, minWidth: 280, width: canSubmitOrLog ? '50%' : '100%'}}>
-                    <ProgressLogList assignmentId={id} isStudent key={logsKey}/>
+                    <ProgressLogList assignmentId={id} isStudent/>
                 </div>
                 {canSubmitOrLog && (
                     <div style={{flex: 0, minWidth: 200, maxWidth: 260}}>

@@ -1,47 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import client from '../../api/client';
-import { parseApiError } from '../../utils/apiError';
+import usePagedList from '../../hooks/usePagedList';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
 import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
 
 export default function JobBoardPage() {
   const navigate = useNavigate();
-  const [rows, setRows] = useState([]);
-  const [pagination, setPagination] = useState(null);
-  const [filters, setFilters] = useState({ search: '', employment_type: '' });
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      const res = await client.get('/student/jobs', { params: { ...filters, page } });
-      setRows(res.data.data.items);
-      setPagination(res.data.data.pagination);
-      setError('');
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, page]);
-
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { load(); }, [load]);
+  const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
+    '/student/jobs',
+    { search: '', employment_type: '' }
+  );
 
   const submitSearch = (event) => {
     event.preventDefault();
-    setLoading(true);
-    setPage(1);
-    setFilters((current) => ({ ...current, search }));
+    updateFilters({ search });
   };
 
   const changeType = (event) => {
-    setLoading(true);
-    setPage(1);
-    setFilters((current) => ({ ...current, employment_type: event.target.value }));
+    updateFilters({ employment_type: event.target.value });
   };
 
   return (
@@ -95,7 +72,7 @@ export default function JobBoardPage() {
           </div>
         )}
 
-        <Pagination pagination={pagination} onPageChange={(nextPage) => { setLoading(true); setPage(nextPage); }} />
+        <Pagination pagination={pagination} onPageChange={changePage} />
       </Card>
     </>
   );

@@ -1,3 +1,5 @@
+/* eslint-disable react-refresh/only-export-components */
+import { lazy } from 'react';
 import { Route } from 'react-router-dom';
 import DashboardPage from '../pages/common/DashboardPage';
 import JobListPage from '../pages/company/JobListPage';
@@ -7,7 +9,7 @@ import ApplicantDetailsPage from '../pages/company/ApplicantDetailsPage';
 import CandidateJobsPage from '../pages/company/CandidateJobsPage';
 import ProfilePage from '../pages/company/ProfilePage';
 import ReviewQueuePage from '../pages/company/ReviewQueuePage.jsx';
-import TrainerPage from '../pages/company/TrainerPage';
+const TrainerPage = lazy(() => import('../pages/company/TrainerPage'));
 import CompanyAiModelListPage from '../pages/company/AiModelListPage';
 import CompanyAssessmentModuleListPage from '../pages/company/AssessmentModuleListPage';
 import CompanyAssessmentModuleFormPage from '../pages/company/AssessmentModuleFormPage';

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import client from "../../api/client";
 import { parseApiError } from "../../utils/apiError";
 import { ResumeUpload } from "../../components/resume";
@@ -8,17 +8,12 @@ import { Alert, Badge, Button, Card, PageHeader } from "../../components/ui";
 export default function ApplicationResumePage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [application, setApplication] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    client
-      .get(`/student/applications/${id}`)
-      .then((res) => setApplication(res.data.data))
-      .catch((err) => setError(parseApiError(err).message))
-      .finally(() => setLoading(false));
-  }, [id]);
+  const { data: application, isLoading: loading, error: queryError } = useQuery({
+    queryKey: ["student-application", id],
+    queryFn: async () => (await client.get(`/student/applications/${id}`)).data.data,
+  });
+  const queryClient = useQueryClient();
+  const error = queryError ? parseApiError(queryError).message : "";
 
   if (loading) return <div className="empty-state">Loading...</div>;
 
@@ -45,7 +40,7 @@ export default function ApplicationResumePage() {
           applicationId={application.id}
           resume={application.resume}
           canChange={application.status === "pending"}
-          onChanged={setApplication}
+          onChanged={(nextApplication) => queryClient.setQueryData(["student-application", id], nextApplication)}
         />
       </Card>
     </>
