@@ -4,6 +4,7 @@ import AiModelListPage from '../pages/admin/AiModelListPage';
 import AiModelFormPage from '../pages/admin/AiModelFormPage';
 import AssessmentModuleListPage from '../pages/admin/AssessmentModuleListPage';
 import AssessmentModuleFormPage from '../pages/admin/AssessmentModuleFormPage';
+import UserListPage from '../pages/admin/UserListPage';
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
@@ -15,4 +16,7 @@ export default [
   <Route key="modules" path="assessment-modules" element={<AssessmentModuleListPage />} />,
   <Route key="modules-new" path="assessment-modules/new" element={<AssessmentModuleFormPage />} />,
   <Route key="modules-edit" path="assessment-modules/:id/edit" element={<AssessmentModuleFormPage />} />,
+
+  <Route key="users" path="users" element={<UserListPage />} />
 ];
+

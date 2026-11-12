@@ -28,10 +28,11 @@ class JobVacancy extends Model
     {
         return $this->hasMany(Application::class);
     }
-    // Open jobs that have not passed the closing date
+    // Open jobs that have not passed the closing date and belong to an active company
     public function scopeOpen($query)
     {
         return $query->where('status', 'open')
-            ->where(fn($q) => $q->whereNull('closing_date')->orWhereDate('closing_date', '>=', today()));
+            ->where(fn ($q) => $q->whereNull('closing_date')->orWhereDate('closing_date', '>=', today()))
+            ->whereHas('company', fn ($q) => $q->where('status', 'active'));
     }
 }
