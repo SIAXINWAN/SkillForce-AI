@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Student;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AssessmentResultRequest;
+use App\Jobs\ProcessGeminiVlmEvaluationJob;
 use App\Models\Application;
 use App\Models\ApplicationAssessmentResult;
 use App\Services\JobMatchCalculator;
@@ -171,26 +172,24 @@ class AssessmentController extends Controller
         }
 
         $machineScore = (float) $scored['skillcam_score'];
+        $passed = $machineScore >= (float) $module->pass_threshold;
         $metrics = [
             'score' => $machineScore,
             'passed' => $passed,
             'sop' => $sopResult,
         ];
-        $aiEvaluation = \App\Services\GeminiEvaluationService::evaluate($module, $keyframes, $metrics);
-        if (!empty($keyframeUrls)) {
-            $aiEvaluation['keyframe_urls'] = $keyframeUrls;
-        }
 
-        // If company configured quality rubrics and VLM returned quality score, synthesize holistic score
-        $finalScore = $machineScore;
-        if (!empty($module->scoring_rubrics) && isset($aiEvaluation['vlm_quality_score'])) {
-            $vlmScore = (float) $aiEvaluation['vlm_quality_score'];
-            $finalScore = round(($machineScore * 0.5) + ($vlmScore * 0.5), 1);
-        }
-        $passed = $finalScore >= (float) $module->pass_threshold;
+        // Initial instant evaluation payload for zero-wait response
+        $initialAiEvaluation = [
+            'overall_rating' => $passed ? 'Pass' : 'Needs Improvement',
+            'summary' => $passed
+                ? 'Candidate physical demonstration met required skill criteria. Detailed AI quality analysis is processing in the background.'
+                : 'Candidate demonstration fell below the passing threshold.',
+            'keyframe_urls' => $keyframeUrls,
+        ];
 
         try {
-            $result = DB::transaction(function () use ($application, $module, $data, $scored, $machineScore, $finalScore, $passed, $threshold, $evidencePath, $sopResult, $aiEvaluation) {
+            $result = DB::transaction(function () use ($application, $module, $data, $scored, $machineScore, $passed, $threshold, $evidencePath, $sopResult, $initialAiEvaluation) {
                 $existingResult = ApplicationAssessmentResult::where('application_id', $application->id)
                     ->where('assessment_module_id', $module->id)
                     ->first();
@@ -204,18 +203,19 @@ class AssessmentController extends Controller
 
                 $updateData = [
                     'prediction_confidence' => $scored['prediction_confidence'],
-                    'skillcam_score' => $finalScore,
+                    'skillcam_score' => $machineScore,
                     'passed' => $passed,
                     'raw_result' => [
                         'frame_count' => $scored['frame_count'],
                         'frame_threshold' => $threshold,
                         'machine_score' => $machineScore,
-                        'vlm_quality_score' => $aiEvaluation['vlm_quality_score'] ?? null,
-                        'scoring_rubrics' => $aiEvaluation['rubric_scores'] ?? [],
+                        'vlm_status' => 'processing',
+                        'vlm_quality_score' => null,
+                        'scoring_rubrics' => [],
                         'frame_confidences' => $data['frame_confidences'],
                         'timeline' => $data['timeline'] ?? [],
                         'sop' => $sopResult,
-                        'ai_evaluation' => $aiEvaluation,
+                        'ai_evaluation' => $initialAiEvaluation,
                     ],
                     'completed_at' => now(),
                 ];
@@ -248,6 +248,15 @@ class AssessmentController extends Controller
 
                 return $result;
             });
+
+            // Dispatch asynchronous VLM evaluation after HTTP response is sent
+            ProcessGeminiVlmEvaluationJob::dispatchAfterResponse(
+                $result->id,
+                $module->id,
+                $keyframes,
+                $metrics,
+                $keyframeUrls
+            );
         } catch (\RuntimeException $e) {
             return $this->error($e->getMessage(), 422);
         }

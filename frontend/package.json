@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.107.1",
     "@tensorflow/tfjs": "^4.22.0",
     "axios": "^1.20.0",
     "react": "^19.2.8",

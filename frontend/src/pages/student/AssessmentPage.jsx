@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import SkillCamRunner from '../../components/skillcam/SkillCamRunner';
@@ -8,28 +9,24 @@ import { Alert, Badge, Button, Card, Modal, PageHeader, Table } from '../../comp
 export default function AssessmentPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [active, setActive] = useState(null);
   const [confirmModule, setConfirmModule] = useState(null);
 
-  const load = useCallback(async () => {
-    try {
+  const {
+    data,
+    isLoading: loading,
+    error: queryError,
+    refetch: load,
+  } = useQuery({
+    queryKey: ['student-application-assessment', id],
+    queryFn: async () => {
       const res = await client.get(`/student/applications/${id}/assessment`);
-      setData(res.data.data);
-      setError('');
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+      return res.data.data;
+    },
+  });
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const error = queryError ? parseApiError(queryError).message : '';
 
   const handleCompleted = (payload) => {
     const r = payload.result;
@@ -74,11 +71,6 @@ export default function AssessmentPage() {
       </>
     );
   }
-
-  const hasMultipleAttempts = data.modules.some((m) => (m.attempt_limit ?? 'one') === 'many');
-  const shouldNotifyRetake = data.modules.some(
-    (m) => (m.attempt_limit ?? 'one') === 'many' && Boolean(m.notify_student_before_retake)
-  );
 
   const columns = [
     {
