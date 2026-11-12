@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { EMPLOYMENT_TYPES, JOB_STATUSES } from '../../utils/options';
@@ -13,6 +14,7 @@ const EMPTY_FORM = {
   requirements: '',
   location: '',
   employment_type: 'contract',
+  contract_duration: '',
   status: 'draft',
   closing_date: '',
 };
@@ -21,6 +23,7 @@ export default function JobFormPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [catalogue, setCatalogue] = useState([]);
@@ -45,6 +48,7 @@ export default function JobFormPage() {
             requirements: job.requirements || '',
             location: job.location || '',
             employment_type: job.employment_type,
+            contract_duration: job.contract_duration ? String(job.contract_duration) : '',
             status: job.status,
             closing_date: job.closing_date || '',
           });
@@ -81,6 +85,7 @@ export default function JobFormPage() {
 
     const payload = {
       ...form,
+      contract_duration: form.employment_type === 'contract' && form.contract_duration ? Number(form.contract_duration) : null,
       closing_date: form.closing_date || null,
       assessment_modules: Object.entries(selected).map(([moduleId, v]) => ({
         assessment_module_id: Number(moduleId),
@@ -92,6 +97,9 @@ export default function JobFormPage() {
     try {
       if (isEdit) await client.put(`/company/jobs/${id}`, payload);
       else await client.post('/company/jobs', payload);
+      await queryClient.invalidateQueries({ queryKey: ['/company/jobs'] });
+      await queryClient.invalidateQueries({ queryKey: ['company-jobs-dropdown'] });
+      await queryClient.invalidateQueries({ queryKey: ['/student/jobs'] });
       navigate('/company/jobs');
     } catch (err) {
       setError(parseApiError(err));
@@ -117,9 +125,13 @@ export default function JobFormPage() {
               onChange={onChange} error={fieldError('location')} />
             <Select label="Employment type" name="employment_type" required value={form.employment_type}
               onChange={onChange} options={EMPLOYMENT_TYPES} error={fieldError('employment_type')} />
+            {form.employment_type === 'contract' && (
+              <Input label="Contract duration (months)" name="contract_duration" type="number" min="1" max="120" required
+                placeholder="e.g. 6 or 12" value={form.contract_duration} onChange={onChange} error={fieldError('contract_duration')} />
+            )}
             <Select label="Status" name="status" required value={form.status}
               onChange={onChange} options={JOB_STATUSES} error={fieldError('status')} />
-            <Input label="Closing date" name="closing_date" type="date" value={form.closing_date}
+            <Input label="Closing date" name="closing_date" type="date" required value={form.closing_date}
               onChange={onChange} error={fieldError('closing_date')} />
           </div>
 

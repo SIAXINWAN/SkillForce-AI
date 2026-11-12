@@ -20,8 +20,9 @@ class JobVacancyRequest extends FormRequest
             'requirements' => ['nullable', 'string'],
             'location' => ['nullable', 'string', 'max:255'],
             'employment_type' => ['required', 'in:part_time,contract,full_time'],
+            'contract_duration' => ['nullable', 'required_if:employment_type,contract', 'integer', 'min:1', 'max:120'],
             'status' => ['required', 'in:draft,open,closed'],
-            'closing_date' => ['nullable', 'date'],
+            'closing_date' => ['required', 'date'],
 
             'assessment_modules' => ['nullable', 'array'],
             'assessment_modules.*.assessment_module_id' => [

@@ -250,4 +250,32 @@ class M2JobApplicationAndReviewTest extends TestCase
         ]);
         $patchResponse->assertNotFound();
     }
+
+    public function test_09_company_creates_contract_job_with_duration(): void
+    {
+        Sanctum::actingAs($this->company);
+
+        // Missing duration on contract job should fail validation
+        $failResponse = $this->postJson('/api/company/jobs', [
+            'title' => 'Contract Electrical Assistant',
+            'description' => 'Contract role description',
+            'employment_type' => 'contract',
+            'closing_date' => now()->addDays(30)->format('Y-m-d'),
+            'status' => 'open',
+        ]);
+        $failResponse->assertStatus(422)
+            ->assertJsonValidationErrors(['contract_duration']);
+
+        // With duration should succeed
+        $successResponse = $this->postJson('/api/company/jobs', [
+            'title' => 'Contract Electrical Assistant',
+            'description' => 'Contract role description',
+            'employment_type' => 'contract',
+            'contract_duration' => 6,
+            'closing_date' => now()->addDays(30)->format('Y-m-d'),
+            'status' => 'open',
+        ]);
+        $successResponse->assertCreated()
+            ->assertJsonPath('data.contract_duration', 6);
+    }
 }
