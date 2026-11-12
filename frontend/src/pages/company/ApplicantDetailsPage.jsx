@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
-import { APPLICATION_STATUSES } from '../../utils/options';
-import { Alert, Badge, Button, Card, Modal, PageHeader, Select, Table, Textarea } from '../../components/ui';
+import { Alert, Button, Card, Modal, PageHeader, Textarea } from '../../components/ui';
 
 function summarizeTimeline(timeline) {
   if (!timeline || timeline.length === 0) return [];
@@ -51,7 +50,7 @@ export default function ApplicantDetailsPage() {
         if (app.interview?.at) {
           try {
             setInterviewAt(new Date(app.interview.at).toISOString().slice(0, 16));
-          } catch (_) {
+          } catch {
             setInterviewAt('');
           }
         }
