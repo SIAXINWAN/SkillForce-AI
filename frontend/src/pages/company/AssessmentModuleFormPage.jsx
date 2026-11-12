@@ -141,11 +141,12 @@ export default function CompanyAssessmentModuleFormPage() {
   const addRubricItem = () => {
     setRubricAiReview(null);
     setRubricReviewError('');
+    setRubricCardError('');
     setForm((prev) => ({
       ...prev,
       scoring_rubrics: [
         ...prev.scoring_rubrics,
-        { title: '', weight: 25, criteria: '' },
+        { title: '', weight: 25, criteria: '', is_standard: false },
       ],
     }));
   };
@@ -153,6 +154,7 @@ export default function CompanyAssessmentModuleFormPage() {
   const removeRubricItem = (index) => {
     setRubricAiReview(null);
     setRubricReviewError('');
+    setRubricCardError('');
     setForm((prev) => ({
       ...prev,
       scoring_rubrics: prev.scoring_rubrics.filter((_, i) => i !== index),
@@ -160,6 +162,7 @@ export default function CompanyAssessmentModuleFormPage() {
   };
 
   const updateRubricItem = (index, field, value) => {
+    setRubricAiReview(null); // Invalidate AI review immediately on any edit!
     setRubricReviewError('');
     setRubricCardError('');
     setForm((prev) => {
