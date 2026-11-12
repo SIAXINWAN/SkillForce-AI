@@ -1,9 +1,12 @@
-import {Route} from 'react-router-dom';
+import { Route } from 'react-router-dom';
 import DashboardPage from '../pages/common/DashboardPage';
 import JobListPage from '../pages/company/JobListPage';
 import JobFormPage from '../pages/company/JobFormPage';
+import ApplicantListPage from '../pages/company/ApplicantListPage';
+import ApplicantDetailsPage from '../pages/company/ApplicantDetailsPage';
+import CandidateJobsPage from '../pages/company/CandidateJobsPage';
 import ProfilePage from '../pages/company/ProfilePage';
-import ReviewQueuePage from "../pages/company/ReviewQueuePage.jsx";
+import ReviewQueuePage from '../pages/company/ReviewQueuePage.jsx';
 import WorkerListPage from '../pages/company/WorkerListPage';
 import WorkerDetailPage from '../pages/company/WorkerDetailPage';
 import OrderDetailPage from '../pages/company/OrderDetailPage';
@@ -15,20 +18,23 @@ import AssignmentUpdatePage from '../pages/company/AssignmentUpdatePage';
 import CandidateResumePage from '../pages/company/CandidateResumePage';
 
 export default [
-    <Route key="dashboard" index element={<DashboardPage/>}/>,
-    <Route key="jobs" path="jobs" element={<JobListPage/>}/>,
-    <Route key="jobs-new" path="jobs/new" element={<JobFormPage/>}/>,
-    <Route key="jobs-edit" path="jobs/:id/edit" element={<JobFormPage/>}/>,
-    <Route key="profile" path="profile" element={<ProfilePage/>}/>,
-    <Route key="reviews" path="reviews" element={<ReviewQueuePage/>}/>,
-    <Route key="workers" path="workers" element={<WorkerListPage/>}/>,
-    <Route key="worker-detail" path="workers/:id" element={<WorkerDetailPage/>}/>,
-    <Route key="orders" path="orders" element={<OrderListPage/>}/>,
-    <Route key="orders-new" path="orders/new" element={<OrderFormPage/>}/>,
-    <Route key="orders-edit" path="orders/:id/edit" element={<OrderFormPage/>}/>,
-    <Route key="order-detail" path="orders/:id" element={<OrderDetailPage/>}/>,
-    <Route key="orders-assignments-create" path="orders/:id/assignments" element={<AssignmentCreatePage/>}/>,
-    <Route key="assignments-edit" path="assignments/:id/edit" element={<AssignmentUpdatePage/>}/>,
-    <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage/>}/>,
-    <Route key="candidate-resume" path="applications/:id/resume" element={<CandidateResumePage />} />,
+  <Route key="dashboard" index element={<DashboardPage />} />,
+  <Route key="jobs" path="jobs" element={<JobListPage />} />,
+  <Route key="jobs-new" path="jobs/new" element={<JobFormPage />} />,
+  <Route key="jobs-edit" path="jobs/:id/edit" element={<JobFormPage />} />,
+  <Route key="applicants" path="jobs/:id/applications" element={<ApplicantListPage />} />,
+  <Route key="applicant-details" path="applications/:id" element={<ApplicantDetailsPage />} />,
+  <Route key="candidate-resume" path="applications/:id/resume" element={<CandidateResumePage />} />,
+  <Route key="candidates" path="applications" element={<CandidateJobsPage />} />,
+  <Route key="profile" path="profile" element={<ProfilePage />} />,
+  <Route key="reviews" path="reviews" element={<ReviewQueuePage />} />,
+  <Route key="workers" path="workers" element={<WorkerListPage />} />,
+  <Route key="worker-detail" path="workers/:id" element={<WorkerDetailPage />} />,
+  <Route key="orders" path="orders" element={<OrderListPage />} />,
+  <Route key="orders-new" path="orders/new" element={<OrderFormPage />} />,
+  <Route key="orders-edit" path="orders/:id/edit" element={<OrderFormPage />} />,
+  <Route key="order-detail" path="orders/:id" element={<OrderDetailPage />} />,
+  <Route key="orders-assignments-create" path="orders/:id/assignments" element={<AssignmentCreatePage />} />,
+  <Route key="assignments-edit" path="assignments/:id/edit" element={<AssignmentUpdatePage />} />,
+  <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage />} />,
 ];
