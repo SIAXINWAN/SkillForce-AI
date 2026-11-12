@@ -38,7 +38,7 @@ export default function AssessmentPage() {
   const handleCompleted = (payload) => {
     const r = payload.result;
     setNotice(
-      `Result saved: score ${r.skillcam_score}% (${r.passed ? 'Passed' : 'Not passed'}).` +
+      `Assessment submitted! Initial physical demonstration score: ${r.skillcam_score}% (${r.passed ? 'Passed' : 'Not passed'}).` +
         (payload.assessment_complete
           ? ' All required modules are completed.'
           : ' Complete all required modules to finish your assessment.')

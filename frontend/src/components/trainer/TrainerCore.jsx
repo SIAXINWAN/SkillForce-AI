@@ -966,7 +966,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
       <Card className={`trainer-card${liveTest.active ? ' is-live-testing' : ''}`}>
         {/* ── ROW 1: Stage Container (Adaptive: Split Left/Right during live testing) ── */}
-        <div className="trainer-stage-container">
+        <div className={`trainer-stage-container${liveTest.active ? ' is-live-testing' : ''}`}>
           {/* CAMERA STAGE (Left during live test, Centered during training) */}
           <div className="trainer-stage">
             <div className="trainer-camera-wrap">

@@ -180,6 +180,8 @@ export default function CompanyAssessmentModuleFormPage() {
 
   const reviewRubricsWithAi = async () => {
     if (form.scoring_rubrics.length === 0) return;
+    const hasContent = form.scoring_rubrics.some((r) => r.title?.trim() || r.criteria?.trim());
+    if (!hasContent) return;
     setReviewingRubrics(true);
     setRubricReviewError('');
     try {
@@ -197,6 +199,19 @@ export default function CompanyAssessmentModuleFormPage() {
       setReviewingRubrics(false);
     }
   };
+
+  // Real-time automatic AI Rubric Audit with Debounce (1200ms)
+  useEffect(() => {
+    if (form.scoring_rubrics.length === 0) return;
+    const hasContent = form.scoring_rubrics.some((r) => r.title?.trim() || r.criteria?.trim());
+    if (!hasContent) return;
+
+    const timer = setTimeout(() => {
+      reviewRubricsWithAi();
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, [form.scoring_rubrics, form.assessment_type, form.target_label]);
 
   const applySingleAiSuggestion = (index) => {
     const item = rubricAiReview?.items?.find((it) => it.index === index);
@@ -266,7 +281,7 @@ export default function CompanyAssessmentModuleFormPage() {
         });
         setSaving(false);
         setTimeout(() => {
-          document.getElementById('bottom-error-banner')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 50);
         return;
       }
@@ -279,7 +294,7 @@ export default function CompanyAssessmentModuleFormPage() {
         });
         setSaving(false);
         setTimeout(() => {
-          document.getElementById('bottom-error-banner')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 50);
         return;
       }
@@ -323,6 +338,14 @@ export default function CompanyAssessmentModuleFormPage() {
       }
     } catch (err) {
       setError(parseApiError(err));
+      setTimeout(() => {
+        const errBanner = document.getElementById('top-error-banner');
+        if (errBanner) {
+          errBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 50);
     } finally {
       setSaving(false);
     }
@@ -500,13 +523,34 @@ export default function CompanyAssessmentModuleFormPage() {
                 <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
                   Target Skill Action to Detect & Maintain <span style={{ color: 'var(--color-danger)' }}>*</span>
                 </label>
-                {modelLabels.length > 0 ? (
+                {selectedModel?.target_label ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <span
+                        className="badge badge-blue"
+                        style={{
+                          border: '2px solid #2563eb',
+                          padding: '6px 14px',
+                          fontSize: '13px',
+                          fontWeight: 700,
+                          background: '#eff6ff',
+                          color: '#1d4ed8',
+                        }}
+                      >
+                        🎯 {selectedModel.target_label} <span style={{ fontSize: '11px', color: '#166534', marginLeft: 6 }}>✓ Pre-set in Trained Model</span>
+                      </span>
+                    </div>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      Target action is pre-configured in this model. Candidates will be assessed on maintaining &quot;{selectedModel.target_label}&quot;.
+                    </span>
+                  </div>
+                ) : modelLabels.length > 0 ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                       {modelLabels.map((lbl) => {
                         const isSelected = form.target_label
                           ? form.target_label === lbl
-                          : (selectedModel?.target_label ? selectedModel.target_label === lbl : modelLabels[0] === lbl);
+                          : modelLabels[0] === lbl;
                         return (
                           <button
                             key={lbl}
@@ -524,9 +568,6 @@ export default function CompanyAssessmentModuleFormPage() {
                             }}
                           >
                             {isSelected ? '🎯 ' : ''}{lbl}
-                            {selectedModel?.target_label === lbl && (
-                              <span style={{ fontSize: '11px', color: '#64748b', marginLeft: 4 }}>(Model Default)</span>
-                            )}
                           </button>
                         );
                       })}
@@ -650,7 +691,7 @@ export default function CompanyAssessmentModuleFormPage() {
             />
 
             {/* Custom Quality Rubrics (Gemini AI Evaluation) */}
-            <div style={{ padding: '16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+            <div id="scoring-rubrics-card" style={{ padding: '16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -687,7 +728,7 @@ export default function CompanyAssessmentModuleFormPage() {
                       background: '#f5f3ff',
                     }}
                   >
-                    {reviewingRubrics ? '✨ AI Auditing Rubrics…' : '✨ AI Review & Refine ("Do you mean this?")'}
+                    {reviewingRubrics ? '⏳ AI Auditing Rubrics…' : '✨ Re-audit Now ("Do you mean this?")'}
                   </Button>
                   <Button
                     type="button"
@@ -700,6 +741,27 @@ export default function CompanyAssessmentModuleFormPage() {
                   </Button>
                 </div>
               </div>
+
+              {/* Patient review notice when AI is automatically analyzing */}
+              {reviewingRubrics && (
+                <div style={{
+                  marginBottom: 12,
+                  padding: '10px 14px',
+                  borderRadius: 6,
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  fontSize: '12.5px',
+                  color: '#1d4ed8',
+                }}>
+                  <span style={{ fontSize: '16px' }}>⏳</span>
+                  <span>
+                    <strong>AI Visual Audit in Progress:</strong> Please be patient. AI is analyzing your rubric criteria against Gemini Vision measurable standards in the background...
+                  </span>
+                </div>
+              )}
 
               {form.scoring_rubrics.length === 0 ? (
                 <div style={{ padding: '14px', background: '#ffffff', borderRadius: 6, border: '1px dashed #cbd5e1', textAlign: 'center', fontSize: '12.5px', color: '#64748b' }}>

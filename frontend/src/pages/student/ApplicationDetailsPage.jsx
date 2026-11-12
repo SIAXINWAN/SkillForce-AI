@@ -209,7 +209,7 @@ export default function ApplicationDetailsPage() {
             },
             {
               key: 'prediction_confidence',
-              header: 'Peak Confidence',
+              header: 'AI Vision Confidence',
               render: (row) => `${row.prediction_confidence}%`,
             },
             {

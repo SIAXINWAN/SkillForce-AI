@@ -369,24 +369,28 @@ h2 { font-size: 16px; margin: 0; }
 }
 
 /* ── Live Testing Split Mode: Camera Left, Live Dashboard Right ── */
-.trainer-card.is-live-testing .trainer-stage-container {
+.trainer-card.is-live-testing .trainer-stage-container,
+.trainer-stage-container.is-live-testing {
   display: grid;
-  grid-template-columns: minmax(380px, 1.15fr) minmax(340px, 1fr);
+  grid-template-columns: minmax(320px, 1.15fr) minmax(300px, 1fr);
   gap: var(--space-4);
-  align-items: center;
+  align-items: flex-start;
   padding: 4px 0;
 }
 
-.trainer-card.is-live-testing .trainer-stage {
+.trainer-card.is-live-testing .trainer-stage,
+.trainer-stage-container.is-live-testing .trainer-stage {
   align-items: stretch;
 }
 
-.trainer-card.is-live-testing .trainer-camera-wrap {
+.trainer-card.is-live-testing .trainer-camera-wrap,
+.trainer-stage-container.is-live-testing .trainer-camera-wrap {
   max-width: 100%;
   max-height: 330px;
 }
 
-.trainer-card.is-live-testing .trainer-camera-toolbar {
+.trainer-card.is-live-testing .trainer-camera-toolbar,
+.trainer-stage-container.is-live-testing .trainer-camera-toolbar {
   max-width: 100%;
 }
 
@@ -396,8 +400,9 @@ h2 { font-size: 16px; margin: 0; }
   gap: var(--space-3);
 }
 
-@media (max-width: 900px) {
-  .trainer-card.is-live-testing .trainer-stage-container {
+@media (max-width: 800px) {
+  .trainer-card.is-live-testing .trainer-stage-container,
+  .trainer-stage-container.is-live-testing {
     grid-template-columns: 1fr;
   }
 }
