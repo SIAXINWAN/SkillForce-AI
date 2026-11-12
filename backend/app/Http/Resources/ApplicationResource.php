@@ -33,8 +33,15 @@ class ApplicationResource extends JsonResource
                 'id' => $this->jobVacancy->id,
                 'title' => $this->jobVacancy->title,
                 'employment_type' => $this->jobVacancy->employment_type,
+                'contract_duration' => $this->jobVacancy->contract_duration ? (int) $this->jobVacancy->contract_duration : null,
                 'company_name' => $this->jobVacancy->company?->companyProfile?->company_name
                     ?? $this->jobVacancy->company?->name,
+                'has_assessment_modules' => (bool) ($this->jobVacancy->relationLoaded('assessmentModules')
+                    ? $this->jobVacancy->assessmentModules->isNotEmpty()
+                    : $this->jobVacancy->assessmentModules()->exists()),
+                'assessment_modules_count' => (int) ($this->jobVacancy->relationLoaded('assessmentModules')
+                    ? $this->jobVacancy->assessmentModules->count()
+                    : $this->jobVacancy->assessmentModules()->count()),
             ]),
 
             'student' => $this->whenLoaded('student', fn() => [

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { EMPLOYMENT_TYPES, JOB_STATUSES } from '../../utils/options';
@@ -22,6 +23,7 @@ export default function JobFormPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [catalogue, setCatalogue] = useState([]);
@@ -95,6 +97,9 @@ export default function JobFormPage() {
     try {
       if (isEdit) await client.put(`/company/jobs/${id}`, payload);
       else await client.post('/company/jobs', payload);
+      await queryClient.invalidateQueries({ queryKey: ['/company/jobs'] });
+      await queryClient.invalidateQueries({ queryKey: ['company-jobs-dropdown'] });
+      await queryClient.invalidateQueries({ queryKey: ['/student/jobs'] });
       navigate('/company/jobs');
     } catch (err) {
       setError(parseApiError(err));

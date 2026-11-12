@@ -108,6 +108,7 @@ class ApplicationController extends Controller
         return (new ApplicationResource(
             $application->load([
                 'jobVacancy.company.companyProfile',
+                'jobVacancy.assessmentModules',
                 'assessmentResults.assessmentModule',
                 'events' => fn($q) => $q->latest('id'),
             ])
