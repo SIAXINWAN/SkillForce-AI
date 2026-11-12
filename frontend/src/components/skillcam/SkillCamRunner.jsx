@@ -68,15 +68,34 @@ export default function SkillCamRunner({
   const [remaining, setRemaining] = useState(assessment.duration_seconds);
   const [frameCount, setFrameCount] = useState(0);
 
-  const captureFrame = (video) => {
+  const backupStorageKey = `skillforce_offline_backup_${applicationId}_${assessment.id}`;
+  const [cachedPayload, setCachedPayload] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(`skillforce_offline_backup_${applicationId}_${assessment.id}`);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Downsample & compress canvas images to prevent megabyte-heavy payloads on HD webcams
+  const captureFrame = (video, maxWidth = 640, quality = 0.72) => {
     try {
       if (!video) return null;
+      let width = video.videoWidth || 640;
+      let height = video.videoHeight || 480;
+
+      if (width > maxWidth) {
+        height = Math.round((height * maxWidth) / width);
+        width = maxWidth;
+      }
+
       const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
+      canvas.width = width;
+      canvas.height = height;
       const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/jpeg', 0.85);
+      ctx.drawImage(video, 0, 0, width, height);
+      return canvas.toDataURL('image/jpeg', quality);
     } catch {
       return null;
     }
@@ -308,6 +327,29 @@ export default function SkillCamRunner({
     };
   }, [assessment, cameraSupported]);
 
+  const submitWithPayload = async (payload) => {
+    setPhase('submitting');
+    setSubmitError('');
+    try {
+      const res = await client.post(
+        `/student/applications/${applicationId}/assessment-results`,
+        payload,
+        { timeout: 60000 }
+      );
+      try {
+        sessionStorage.removeItem(backupStorageKey);
+      } catch {
+        // ignore storage errors
+      }
+      setCachedPayload(null);
+      onCompleted(res.data.data);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setSubmitError(parseApiError(err).message);
+      setPhase('ready');
+    }
+  };
+
   const submit = async () => {
     recordingRef.current = false;
     const frames = framesRef.current
@@ -320,36 +362,49 @@ export default function SkillCamRunner({
       return;
     }
 
-    setPhase('submitting');
-    try {
-      if (keyframesRef.current.length === 0 && videoRef.current) {
-        const fallbackImg = captureFrame(videoRef.current);
-        if (fallbackImg) {
-          keyframesRef.current.push({
-            stage: 'Completion Stage',
-            time: Math.round(((performance.now() - recordStartRef.current) / 1000) * 10) / 10,
-            image: fallbackImg,
-          });
-        }
+    if (keyframesRef.current.length === 0 && videoRef.current) {
+      const fallbackImg = captureFrame(videoRef.current);
+      if (fallbackImg) {
+        keyframesRef.current.push({
+          stage: 'Completion Stage',
+          time: Math.round(((performance.now() - recordStartRef.current) / 1000) * 10) / 10,
+          image: fallbackImg,
+        });
       }
-      const evidenceImage = peakFrameRef.current || captureFrame(videoRef.current);
-      const res = await client.post(
-        `/student/applications/${applicationId}/assessment-results`,
-        {
-          assessment_module_id: assessment.id,
-          frame_confidences: frames,
-          evidence_image: evidenceImage,
-          timeline: timelineRef.current,
-          keyframes: keyframesRef.current,
-        },
-        { timeout: 60000 }
-      );
-      onCompleted(res.data.data);
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setSubmitError(parseApiError(err).message);
-      setPhase('ready');
     }
+    const evidenceImage = peakFrameRef.current || captureFrame(videoRef.current);
+    const payload = {
+      assessment_module_id: assessment.id,
+      frame_confidences: frames,
+      evidence_image: evidenceImage,
+      timeline: timelineRef.current,
+      keyframes: keyframesRef.current,
+    };
+
+    try {
+      sessionStorage.setItem(backupStorageKey, JSON.stringify(payload));
+    } catch {
+      // ignore storage errors
+    }
+    setCachedPayload(payload);
+
+    await submitWithPayload(payload);
+  };
+
+  const retrySubmit = () => {
+    if (cachedPayload) {
+      submitWithPayload(cachedPayload);
+    }
+  };
+
+  const discardBackup = () => {
+    try {
+      sessionStorage.removeItem(backupStorageKey);
+    } catch {
+      // ignore
+    }
+    setCachedPayload(null);
+    setSubmitError('');
   };
 
   const startRecording = async () => {
@@ -626,14 +681,52 @@ export default function SkillCamRunner({
             </div>
           )}
 
-          {phase === 'ready' && (
+          {phase === 'ready' && !cachedPayload && (
             <div style={{ fontSize: '13px', color: '#64748b', lineHeight: 1.5 }}>
               Position yourself in front of the camera, ensure good lighting, and click <strong>&quot;Start Assessment&quot;</strong>.
               A 3-second countdown will start before the official recording begins.
             </div>
           )}
 
-          {submitError && <Alert>{submitError}</Alert>}
+          {/* Offline Backup & Network Failure Recovery */}
+          {cachedPayload && phase !== 'recording' && (
+            <div style={{
+              padding: '12px 14px',
+              background: submitError ? '#fef2f2' : '#eff6ff',
+              border: `1px solid ${submitError ? '#fecdd3' : '#bfdbfe'}`,
+              borderRadius: 8,
+              fontSize: '13px',
+            }}>
+              <div style={{
+                color: submitError ? '#991b1b' : '#1e40af',
+                fontWeight: 600,
+                marginBottom: 8,
+              }}>
+                {submitError ? `⚠ Network Submission Failed: ${submitError}` : '📁 Unsubmitted recorded demonstration found.'}
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={retrySubmit}
+                  disabled={phase === 'submitting'}
+                  style={{ background: '#2563eb', fontWeight: 600 }}
+                >
+                  🔄 {submitError ? 'Retry Submission' : 'Submit Recovered Recording'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={discardBackup}
+                  disabled={phase === 'submitting'}
+                >
+                  Discard & Re-take
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {submitError && !cachedPayload && <Alert>{submitError}</Alert>}
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', gap: 12, marginTop: 4 }}>
