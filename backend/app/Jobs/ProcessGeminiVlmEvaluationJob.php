@@ -72,16 +72,22 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             $rawResult = $result->raw_result ?? [];
             $machineScore = (float) ($rawResult['machine_score'] ?? $result->skillcam_score);
 
+            $isLiveGemini = ($aiEvaluation['provider'] ?? '') === 'gemini';
             $finalScore = $machineScore;
-            if (isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])) {
+
+            if ($isLiveGemini && isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])) {
                 $vlmScore = (float) $aiEvaluation['vlm_quality_score'];
                 // Harmonized scoring: 40% machine physical compliance + 60% multimodal AI quality assessment
                 $finalScore = round(($machineScore * 0.4) + ($vlmScore * 0.6), 1);
+            } else {
+                // If Gemini API is offline/unavailable and rule fallback was used,
+                // do NOT synthesize a fake 60% VLM weighting. Honor the genuine machine score directly.
+                $finalScore = $machineScore;
             }
             $passed = $finalScore >= (float) $module->pass_threshold;
 
             $rawResult['vlm_status'] = 'completed';
-            $rawResult['vlm_quality_score'] = $aiEvaluation['vlm_quality_score'] ?? null;
+            $rawResult['vlm_quality_score'] = $isLiveGemini ? ($aiEvaluation['vlm_quality_score'] ?? null) : null;
             $rawResult['scoring_rubrics'] = $aiEvaluation['rubric_scores'] ?? [];
             $rawResult['ai_evaluation'] = $aiEvaluation;
 

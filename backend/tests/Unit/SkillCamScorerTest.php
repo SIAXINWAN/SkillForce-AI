@@ -71,4 +71,42 @@ class SkillCamScorerTest extends TestCase
 
         $this->assertGreaterThanOrEqual(80.0, $r['skillcam_score'], 'Steady demonstration must score high');
     }
+
+    public function test_high_retention_candidate_is_protected_from_over_penalization(): void
+    {
+        // 40 frames total, 34 passing frames (85% retention).
+        // Suffered 4 transitions due to minor adjustments (3+ transitions).
+        // Protection umbrella caps penalty at 15 points, preventing unfair failure.
+        $frames = [
+            // 10 target, 2 off, 12 target, 2 off, 12 target, 2 off (34/40 = 85%)
+            ...array_fill(0, 10, 90.0),
+            ...array_fill(0, 2, 50.0),
+            ...array_fill(0, 12, 90.0),
+            ...array_fill(0, 2, 50.0),
+            ...array_fill(0, 12, 90.0),
+            ...array_fill(0, 2, 50.0),
+        ];
+
+        $r = SkillCamScorer::score($frames, 70.0);
+
+        $this->assertGreaterThanOrEqual(70.0, $r['skillcam_score'], 'High retention candidate should still pass');
+    }
+
+    public function test_calibrated_sop_scoring(): void
+    {
+        $sopResult = [
+            'expected' => ['Step 1', 'Step 2'],
+            'completed' => ['Step 1', 'Step 2'],
+            'compliant' => true,
+            'violations' => [],
+        ];
+
+        // 80% avg confidence -> 60 + 80*0.4 = 92.0%
+        $r = SkillCamScorer::score([80, 80, 80], 70.0, $sopResult);
+        $this->assertSame(92.0, $r['skillcam_score']);
+
+        // 50% avg confidence -> 60 + 50*0.4 = 80.0%
+        $rLow = SkillCamScorer::score([50, 50], 70.0, $sopResult);
+        $this->assertSame(80.0, $rLow['skillcam_score']);
+    }
 }

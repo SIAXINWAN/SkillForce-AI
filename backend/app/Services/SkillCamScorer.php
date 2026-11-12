@@ -45,8 +45,8 @@ final class SkillCamScorer
             $hasViolations = !empty($sopResult['violations']);
 
             if (!empty($sopResult['compliant'])) {
-                // Completed all steps in order: 80 base + up to 20 quality bonus
-                $sopScore = min(100.0, round(80.0 + ($avgConfidence * 0.20), 1));
+                // Completed all steps in order: 60 base competency + up to 40 posture confidence bonus
+                $sopScore = min(100.0, round(60.0 + ($avgConfidence * 0.40), 1));
             } else {
                 $completionRatio = $expectedCount > 0 ? ($completedCount / $expectedCount) : 0;
                 $sopScore = round($completionRatio * max($rawScore, 50.0), 1);
@@ -109,7 +109,16 @@ final class SkillCamScorer
         $oscillationPenalty = 0.0;
         if ($transitions > 2) {
             $excessTransitions = $transitions - 2;
-            $oscillationPenalty = round(min(40.0, $excessTransitions * 8.0), 1);
+            $rawPenalty = $excessTransitions * 8.0;
+
+            // Protection umbrella for genuinely high-retention candidates (>= 75% retention):
+            // Cap maximum penalty at 15 points so minor edge twitches don't cause unfair failure
+            if ($retentionRatio >= 0.75) {
+                $oscillationPenalty = round(min(15.0, $rawPenalty), 1);
+            } else {
+                // Candidates with poor retention (< 75%) and erratic oscillations face full penalty (up to 40 pts)
+                $oscillationPenalty = round(min(40.0, $rawPenalty), 1);
+            }
         }
 
         // Calculate final compliant machine score without arbitrary artificial floors

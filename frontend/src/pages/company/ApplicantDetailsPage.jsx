@@ -806,9 +806,13 @@ export default function ApplicantDetailsPage() {
                 </span>
                 <span style={{ marginLeft: 12, fontSize: '13px', color: '#475569' }}>
                   Final Score: <strong>{proofEvidence.skillcam_score}%</strong>
-                  {proofEvidence.machine_score !== null && proofEvidence.vlm_quality_score !== null && Math.abs(proofEvidence.machine_score - proofEvidence.vlm_quality_score) > 0.5 && (
+                  {proofEvidence.vlm_quality_score !== null && proofEvidence.ai_evaluation?.provider === 'gemini' ? (
                     <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 6 }}>
-                      (Physical: {proofEvidence.machine_score}% • AI Quality: {proofEvidence.vlm_quality_score}%)
+                      (Physical: {proofEvidence.machine_score}% • Gemini VLM: {proofEvidence.vlm_quality_score}%)
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 6 }}>
+                      (Edge Vision Engine)
                     </span>
                   )}
                 </span>
