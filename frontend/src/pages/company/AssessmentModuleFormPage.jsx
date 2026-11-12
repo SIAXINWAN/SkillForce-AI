@@ -7,21 +7,39 @@ import {
   Alert, Button, Card, Input, Modal, PageHeader, Select, Textarea,
 } from '../../components/ui';
 
-const DEFAULT_RUBRICS = [
+const DEFAULT_SINGLE_ACTION_RUBRICS = [
   {
-    title: 'Posture & Execution Accuracy',
+    title: 'Posture & Holding Stability',
     weight: 40,
-    criteria: 'Candidate executes the exact required posture, grip or gesture in clear view of camera.',
+    criteria: 'Candidate accurately assumes and maintains the target posture steadily without shaking or dropping.',
   },
   {
-    title: 'Procedure & Sequence Compliance',
+    title: 'Demonstration Clarity & Alignment',
     weight: 40,
-    criteria: 'Candidate demonstrates procedural steps in proper order with steady transition.',
+    criteria: 'Target hand, tool or equipment is oriented correctly and presented clearly in direct view of camera.',
   },
   {
     title: 'Safety & Work Area Discipline',
     weight: 20,
-    criteria: 'Candidate demonstrates disciplined handling, steady hands, and clear working area.',
+    criteria: 'Candidate demonstrates disciplined physical control, safe body distance, and tidy workshop environment.',
+  },
+];
+
+const DEFAULT_SOP_RUBRICS = [
+  {
+    title: 'Procedure & Sequence Compliance',
+    weight: 40,
+    criteria: 'Candidate adheres strictly to the operational sequence (Step 1 -> Step 2 -> Step 3) with no skipped steps.',
+  },
+  {
+    title: 'Step Execution Accuracy',
+    weight: 40,
+    criteria: 'Each individual procedure step is executed cleanly with correct tool handling and compliant hand gestures.',
+  },
+  {
+    title: 'Safety & Transition Discipline',
+    weight: 20,
+    criteria: 'Candidate demonstrates smooth step transitions, steady control, and compliant workshop safety standards.',
   },
 ];
 
@@ -135,9 +153,12 @@ export default function CompanyAssessmentModuleFormPage() {
   };
 
   const loadDefaultRubrics = () => {
+    const rubricsToLoad = form.assessment_type === 'sop_sequence'
+      ? DEFAULT_SOP_RUBRICS
+      : DEFAULT_SINGLE_ACTION_RUBRICS;
     setForm((prev) => ({
       ...prev,
-      scoring_rubrics: DEFAULT_RUBRICS,
+      scoring_rubrics: rubricsToLoad,
     }));
   };
 

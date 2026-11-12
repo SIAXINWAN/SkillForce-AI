@@ -982,6 +982,44 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
             {phase === 'loading' && (
               <div className="trainer-camera-overlay small">Loading base model…</div>
             )}
+            {phase === 'testing' && liveTest.label && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 10,
+                  left: 10,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  background: 'rgba(15, 23, 42, 0.85)',
+                  backdropFilter: 'blur(4px)',
+                  color: '#fff',
+                  padding: '5px 12px',
+                  borderRadius: 20,
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                  pointerEvents: 'none',
+                  zIndex: 2,
+                }}
+              >
+                <span style={{ color: '#93c5fd' }}>🎯 Live:</span>
+                <span style={{ color: '#fff', fontWeight: 700 }}>{liveTest.label}</span>
+                <span
+                  style={{
+                    background: '#16a34a',
+                    color: '#fff',
+                    padding: '1px 6px',
+                    borderRadius: 10,
+                    fontSize: '11px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {(liveTest.confidence * 100).toFixed(0)}%
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="trainer-camera-toolbar">
