@@ -16,9 +16,18 @@ final class ResumeFile
             404
         );
 
-        $stream = fopen(Storage::disk('local')->path($application->resume_path), 'rb');
+        $path = Storage::disk('local')->path($application->resume_path);
+        $stream = fopen($path, 'rb');
 
         abort_unless($stream !== false, 404);
+
+        $ext = strtolower(pathinfo($application->resume_original_name ?: $application->resume_path, PATHINFO_EXTENSION));
+        $contentType = match ($ext) {
+            'pdf' => 'application/pdf',
+            'doc' => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            default => mime_content_type($path) ?: 'application/octet-stream',
+        };
 
         return response()->streamDownload(
             static function () use ($stream): void {
@@ -26,7 +35,10 @@ final class ResumeFile
                 fclose($stream);
             },
             $application->resume_original_name ?: 'resume',
-            ['X-Content-Type-Options' => 'nosniff']
+            [
+                'Content-Type' => $contentType,
+                'X-Content-Type-Options' => 'nosniff',
+            ]
         );
     }
 }

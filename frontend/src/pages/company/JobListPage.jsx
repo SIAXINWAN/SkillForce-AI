@@ -53,7 +53,20 @@ export default function JobListPage() {
     { key: 'employment_type', header: 'Type', render: (r) => labelOf(EMPLOYMENT_TYPES, r.employment_type) },
     { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
     { key: 'closing_date', header: 'Closing Date', render: (r) => formatDate(r.closing_date) },
-    { key: 'applications_count', header: 'Applicants' },
+    {
+      key: 'applications_count',
+      header: 'Applicants',
+      render: (r) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => navigate(`/company/jobs/${r.id}/applications`)}
+          title="View applicants for this job"
+        >
+          {r.applications_count ?? 0} Applicants ↗
+        </Button>
+      ),
+    },
     {
       key: 'actions',
       header: 'Actions',

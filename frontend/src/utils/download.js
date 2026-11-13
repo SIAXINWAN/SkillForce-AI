@@ -28,8 +28,10 @@ export async function openFile(url) {
   }
 
   try {
-    const blob = await fetchBlob(url);
-    const blobUrl = URL.createObjectURL(blob);
+    const rawBlob = await fetchBlob(url);
+    // Explicitly set type to application/pdf so browser launches its PDF Viewer plugin instead of raw text
+    const pdfBlob = new Blob([rawBlob], { type: "application/pdf" });
+    const blobUrl = URL.createObjectURL(pdfBlob);
     tab.location.href = blobUrl;
     setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
   } catch (err) {

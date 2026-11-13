@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { ResumeFileActions } from '../../components/resume';
 import { Alert, Button, Card, Modal, PageHeader, Textarea } from '../../components/ui';
 
 function summarizeTimeline(timeline) {
@@ -189,6 +190,44 @@ export default function ApplicantDetailsPage() {
         <h2>{data.student?.name}</h2>
         <p className="text-muted">{data.student?.email} · {data.student?.institution || '-'} · {data.student?.programme || '-'}</p>
         <p><strong>Cover note:</strong> {data.cover_note || 'No cover note.'}</p>
+
+        {/* Candidate Resume */}
+        <div style={{
+          marginTop: '12px',
+          marginBottom: '8px',
+          padding: '12px 16px',
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          borderRadius: '8px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}>
+          <div>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Candidate Resume
+            </span>
+            <div style={{ marginTop: 2 }}>
+              {data.resume ? (
+                <span style={{ fontSize: '14.5px', fontWeight: 600, color: '#1e293b' }}>
+                  📄 {data.resume.name}
+                </span>
+              ) : (
+                <span className="text-muted" style={{ fontSize: '13.5px' }}>
+                  No resume attached by candidate.
+                </span>
+              )}
+            </div>
+          </div>
+          {data.resume && (
+            <ResumeFileActions
+              url={`/company/applications/${data.id}/resume`}
+              name={data.resume.name}
+            />
+          )}
+        </div>
 
         {/* Visual Skills Summary Banner & Average Calculation */}
         {data.assessment_results && data.assessment_results.length > 0 && (() => {
