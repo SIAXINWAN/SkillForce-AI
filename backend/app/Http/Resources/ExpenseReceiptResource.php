@@ -11,6 +11,7 @@ class ExpenseReceiptResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'title' => $this->assignment?->title ?? null,
             'assignment_id' => $this->assignment_id,
             'student_id' => $this->student_id,
             'amount' => (float) $this->amount,

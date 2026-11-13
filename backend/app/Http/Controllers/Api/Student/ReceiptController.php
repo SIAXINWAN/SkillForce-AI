@@ -27,7 +27,7 @@ class ReceiptController extends Controller
         return $this->paginated($query->paginate(15), ExpenseReceiptResource::class);
     }
 
-    public function store(Request $request, string $id): JsonResponse
+    public function store(StoreExpenseReceiptRequest $request, string $id): JsonResponse
     {
         $assignment = OrderAssignment::query()
             ->whereHas('worker', fn ($q) => $q->where('student_id', $request->user()->id))
@@ -51,7 +51,7 @@ class ReceiptController extends Controller
             'status' => 'pending',
         ]);
 
-        return $this->success(new ExpenseReceiptResource($receipt), 'Receipt submitted successfully.');
+        return $this->success(new ExpenseReceiptResource($receipt), 'Receipt submitted successfully.', 201);
     }
 
     public function show(Request $request, string $id): JsonResponse
@@ -65,7 +65,7 @@ class ReceiptController extends Controller
         return $this->success(new ExpenseReceiptResource($receipt), 'Receipt retrieved successfully.');
     }
 
-    public function download(Request $request, string $id): JsonResponse
+    public function download(Request $request, string $id)
     {
         $receipt = ExpenseReceipt::query()
             ->where('student_id', $request->user()->id)
@@ -76,13 +76,13 @@ class ReceiptController extends Controller
             return $this->error('No receipt file found.', 404);
         }
 
-        $path = storage_path('public/' . $receipt->receipt_file);
+        $path = Storage::disk('public')->path($receipt->receipt_file);
 
         if (!file_exists($path)) {
             return $this->error('Receipt file not found on disk.', 404);
         }
 
-        return response()->download($path, $receipt->receipt_file);
+        return response()->download($path, basename($receipt->receipt_file));
     }
 
     public function destroy(Request $request, string $id): JsonResponse
@@ -94,7 +94,7 @@ class ReceiptController extends Controller
             ->firstOrFail();
 
         if ($receipt->receipt_file) {
-            Storage::delete('public/' . $receipt->receipt_file);
+            Storage::disk('public')->delete($receipt->receipt_file);
         }
 
         $receipt->delete();
