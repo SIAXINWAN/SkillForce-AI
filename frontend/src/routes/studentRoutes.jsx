@@ -8,6 +8,9 @@ import TaskDetailPage from '../pages/student/TaskDetailPage';
 import TaskSubmitPage from '../pages/student/TaskSubmitPage.jsx'
 import PortfolioPage from "../pages/student/PortfolioPage.jsx";
 import PortfolioDetailPage from "../pages/student/PortfolioDetailPage.jsx";
+import SubmitReceiptPage from "../pages/student/SubmitReceiptPage.jsx";
+import ReceiptListPage from "../pages/student/ReceiptListPage.jsx";
+import ReceiptDetailPage from "../pages/student/ReceiptDetailPage.jsx";
 
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,
@@ -19,5 +22,8 @@ export default [
     <Route key="task-submit" path="tasks/:id/submit" element={<TaskSubmitPage/>}/>,
     <Route key="portfolio" path="portfolio" element={<PortfolioPage/>}/>,
     <Route key="portfolio-detail" path="portfolio/:id" element={<PortfolioDetailPage />} />,
+    <Route key="receipts-submit" path="tasks/:id/receipts" element={<SubmitReceiptPage />} />,
+    <Route key="receipts" path="receipts" element={<ReceiptListPage />} />,
+    <Route key="receipts-detail" path="receipts/:id" element={<ReceiptDetailPage />} />,
     // Future teammates will add routes here: <Route key="applications" path="applications" element={<ApplicationsPage />} />,
 ];

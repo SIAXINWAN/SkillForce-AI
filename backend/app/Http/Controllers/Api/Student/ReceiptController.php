@@ -13,12 +13,19 @@ use Illuminate\Support\Facades\Storage;
 
 class ReceiptController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, string $id = null): JsonResponse
     {
         $query = ExpenseReceipt::query()
             ->where('student_id', $request->user()->id)
             ->with(['assignment.clientOrder'])
             ->latest('created_at');
+
+        if ($id) {
+            $assignment = OrderAssignment::query()
+                ->whereHas('worker', fn ($q) => $q->where('student_id', $request->user()->id))
+                ->findOrFail($id);
+            $query->where('assignment_id', $id);
+        }
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);

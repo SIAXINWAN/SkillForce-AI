@@ -26,6 +26,7 @@ export const MENUS = {
     { to: '/student/applications', label: 'My Applications' },
     { to: '/student/tasks', label: 'My Tasks' },
     { to: '/student/portfolio', label: 'Digital Portfolio' },
+    { to: '/student/receipts', label: 'Expense Receipts' },
     { to: '/student/profile', label: 'My Profile' },
   ],
 };
