@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\JobVacancyRequest;
 use App\Http\Resources\JobVacancyResource;
 use App\Models\JobVacancy;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -55,13 +56,46 @@ class JobVacancyController extends Controller
 
     public function update(JobVacancyRequest $request, string $id): JsonResponse
     {
-        $job = $this->findOwned($request, $id);
+        $job = $this->findOwned($request, $id)->loadMissing('assessmentModules');
         $data = $request->validated();
         if (($data['employment_type'] ?? null) !== 'contract') {
             $data['contract_duration'] = null;
         }
         $modules = $data['assessment_modules'] ?? null;
         unset($data['assessment_modules']);
+
+        // Detect specific changes to provide transparent audit for applied candidates
+        $changes = [];
+        if (isset($data['title']) && $data['title'] !== $job->title) {
+            $changes[] = "Job title changed from '{$job->title}' to '{$data['title']}'";
+        }
+        if (isset($data['employment_type']) && $data['employment_type'] !== $job->employment_type) {
+            $changes[] = 'Employment type changed to ' . ucfirst(str_replace('_', ' ', $data['employment_type']));
+        }
+        if (array_key_exists('contract_duration', $data) && (int) ($data['contract_duration'] ?? 0) !== (int) ($job->contract_duration ?? 0)) {
+            $changes[] = !empty($data['contract_duration'])
+                ? "Contract duration updated to {$data['contract_duration']} months"
+                : 'Contract duration requirement removed';
+        }
+        if (isset($data['closing_date']) && $data['closing_date'] !== substr($job->closing_date ?? '', 0, 10)) {
+            $changes[] = "Application closing date updated to {$data['closing_date']}";
+        }
+        if (isset($data['location']) && $data['location'] !== $job->location) {
+            $changes[] = "Work location updated to '{$data['location']}'";
+        }
+        if (isset($data['description']) && $data['description'] !== $job->description) {
+            $changes[] = 'Job description and responsibilities revised';
+        }
+        if (isset($data['requirements']) && $data['requirements'] !== $job->requirements) {
+            $changes[] = 'Candidate skill requirements revised';
+        }
+        if ($modules !== null) {
+            $oldModuleIds = $job->assessmentModules->pluck('id')->map(fn($v) => (int) $v)->sort()->values()->all();
+            $newModuleIds = collect($modules)->pluck('assessment_module_id')->map(fn($v) => (int) $v)->sort()->values()->all();
+            if ($oldModuleIds !== $newModuleIds) {
+                $changes[] = 'SkillCam practical assessment requirements updated (' . count($newModuleIds) . ' required module(s))';
+            }
+        }
 
         DB::transaction(function () use ($job, $data, $modules) {
             $job->update($data);
@@ -71,6 +105,10 @@ class JobVacancyController extends Controller
                 $job->assessmentModules()->sync($this->syncPayload($modules));
             }
         });
+
+        if ($job->applications()->exists()) {
+            NotificationService::notifyStudentsJobUpdated($job, $changes);
+        }
 
         return $this->success($this->transform($job), 'Job vacancy updated');
     }

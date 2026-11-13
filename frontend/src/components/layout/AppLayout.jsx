@@ -201,7 +201,7 @@ export default function AppLayout() {
         </div>
 
         <div className="topbar-right">
-          {isStudent && <NotificationBell />}
+          {(isStudent || user?.role === 'company') && <NotificationBell />}
 
           {/* Clean Modern Frameless Profile Entry */}
           {profilePath ? (
@@ -308,7 +308,7 @@ export default function AppLayout() {
     </div>
   );
 
-  return isStudent ? (
+  return (isStudent || user?.role === 'company') ? (
     <NotificationProvider>{layout}</NotificationProvider>
   ) : (
     layout

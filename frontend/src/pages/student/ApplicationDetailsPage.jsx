@@ -189,9 +189,21 @@ export default function ApplicationDetailsPage() {
 
         {requiresAssessment && (
           <div style={{ marginTop: 'var(--space-3)' }}>
-            <Button variant="primary" onClick={() => navigate(`/student/applications/${id}/assessment`)}>
-              {hasAssessmentResults ? '🔄 View / Retake Practical Assessment' : '▶ Start Practical Assessment'}
-            </Button>
+            {application.status === 'rejected' ? (
+              hasAssessmentResults ? (
+                <Button variant="default" onClick={() => navigate(`/student/applications/${id}/assessment`)}>
+                  👁 View Completed Assessment Results
+                </Button>
+              ) : (
+                <div style={{ fontSize: '13px', color: '#991b1b', background: '#fef2f2', border: '1px solid #fecaca', padding: '8px 12px', borderRadius: '6px', display: 'inline-block' }}>
+                  🚫 Assessment is closed because this application was not selected.
+                </div>
+              )
+            ) : (
+              <Button variant="primary" onClick={() => navigate(`/student/applications/${id}/assessment`)}>
+                {hasAssessmentResults ? '🔄 View / Retake Practical Assessment' : '▶ Start Practical Assessment'}
+              </Button>
+            )}
           </div>
         )}
       </Card>

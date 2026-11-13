@@ -136,8 +136,13 @@ export default function AssessmentPage() {
         const disabled = closed || (singleAttempt && Boolean(r.result));
 
         return (
-          <Button size="sm" variant="primary" disabled={disabled} onClick={() => setConfirmModule(r)}>
-            {singleAttempt && r.result ? 'Completed' : r.result ? 'Retake' : 'Start'}
+          <Button
+            size="sm"
+            variant={disabled ? 'default' : 'primary'}
+            disabled={disabled}
+            onClick={() => setConfirmModule(r)}
+          >
+            {closed && !r.result ? 'Closed' : singleAttempt && r.result ? 'Completed' : r.result ? 'Retake' : 'Start'}
           </Button>
         );
       },

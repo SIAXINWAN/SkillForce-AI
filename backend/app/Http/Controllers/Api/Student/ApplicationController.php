@@ -8,6 +8,7 @@ use App\Http\Requests\ResumeUploadRequest;
 use App\Http\Resources\ApplicationResource;
 use App\Models\Application;
 use App\Models\JobVacancy;
+use App\Services\NotificationService;
 use App\Services\ResumeFile;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,8 @@ class ApplicationController extends Controller
         if ($file = $request->file('resume')) {
             $this->saveResume($application, $file);
         }
+
+        NotificationService::notifyCompanyNewApplication($application);
 
         return $this->success($this->transform($application), 'Application submitted', 201);
     }
@@ -82,6 +85,8 @@ class ApplicationController extends Controller
         if ($oldPath) {
             Storage::disk('local')->delete($oldPath);
         }
+
+        NotificationService::notifyCompanyResumeUploaded($application);
 
         return $this->success($this->transform($application), 'Resume saved');
     }

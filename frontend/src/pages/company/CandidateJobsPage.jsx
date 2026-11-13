@@ -92,17 +92,27 @@ export default function CandidateJobsPage() {
     {
       key: 'job_match',
       header: 'Visual Match',
-      render: (r) => (
-        <span
-          style={{
-            fontSize: '13px',
-            fontWeight: 700,
-            color: r.job_match_percent !== null && r.job_match_percent >= 70 ? '#16a34a' : '#d97706',
-          }}
-        >
-          {r.job_match_percent !== null ? `${r.job_match_percent}%` : 'Pending'}
-        </span>
-      ),
+      render: (r) => {
+        const hasAssessments = r.job?.has_assessment_modules ?? ((r.job?.assessment_modules_count ?? 0) > 0);
+        if (!hasAssessments) {
+          return (
+            <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+              None
+            </span>
+          );
+        }
+        return (
+          <span
+            style={{
+              fontSize: '13px',
+              fontWeight: 700,
+              color: r.job_match_percent !== null && r.job_match_percent >= 70 ? '#16a34a' : '#d97706',
+            }}
+          >
+            {r.job_match_percent !== null ? `${r.job_match_percent}%` : 'Pending'}
+          </span>
+        );
+      },
     },
     {
       key: 'status',
