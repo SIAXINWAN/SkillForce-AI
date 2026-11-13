@@ -16,7 +16,7 @@ export default function SubmitReceiptPage() {
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [amount, setAmount] = useState('');
-    const [expenseDate, setExpenseDate] = useState('');
+    const [expenseDate, setExpenseDate] = useState(new Date().toISOString().split('T')[0]);
     const [description, setDescription] = useState('');
     const [receiptFile, setReceiptFile] = useState(null);
     const [previewUrl, setPreviewUrl] = useState(null);

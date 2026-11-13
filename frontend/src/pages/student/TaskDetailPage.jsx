@@ -68,7 +68,7 @@ export default function TaskDetailPage() {
             .catch((err) => setError(parseApiError(err).message));
     };
 
-    const downloadReceipt = async (receiptId, fileName) => {
+    const downloadReceipt = async (receiptId) => {
         try {
             const res = await client.get(`/student/receipts/${receiptId}/download`, {
                 responseType: 'blob',
@@ -76,7 +76,9 @@ export default function TaskDetailPage() {
             const url = window.URL.createObjectURL(new Blob([res.data]));
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', fileName || `receipt-${receiptId}`);
+            const disposition = res.headers['content-disposition'] || '';
+            const filenameMatch = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+            link.setAttribute('download', filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : `receipt-${receiptId}`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -217,7 +219,7 @@ export default function TaskDetailPage() {
                                         variant="secondary"
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            downloadReceipt(r.id, r.receipt_file);
+                                            downloadReceipt(r.id);
                                         }}
                                         title="Download receipt file"
                                     >

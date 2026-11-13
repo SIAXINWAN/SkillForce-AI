@@ -65,8 +65,12 @@ class ReceiptController extends Controller
             return $this->error('Receipt file not found on disk.', 404);
         }
 
-        return response()->download($path, basename($receipt->receipt_file))
-            ->header('Access-Control-Expose-Headers', 'Content-Disposition');
+        $ext = pathinfo($receipt->receipt_file, PATHINFO_EXTENSION);
+        $filename = "task_{$receipt->assignment_id}_receipt_{$receipt->id}." . $ext;
+
+        return response()->download($path, $filename, [
+            'Access-Control-Expose-Headers' => 'Content-Disposition',
+        ]);
     }
 
     public function approve(Request $request, string $id): JsonResponse

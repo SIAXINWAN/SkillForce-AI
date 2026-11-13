@@ -86,7 +86,11 @@ class ReceiptPaymentController extends Controller
             return $this->error('Proof file not found on disk.', 404);
         }
 
-        return response()->download($path, basename($payment->payment_proof_file))
-            ->header('Access-Control-Expose-Headers', 'Content-Disposition');
+        $ext = pathinfo($payment->payment_proof_file, PATHINFO_EXTENSION);
+        $filename = "payment_{$payment->id}_proof." . $ext;
+
+        return response()->download($path, $filename, [
+            'Access-Control-Expose-Headers' => 'Content-Disposition',
+        ]);
     }
 }
