@@ -18,10 +18,26 @@ class ReceiptController extends Controller
         $companyId = $request->user()->id;
 
         $query = ExpenseReceipt::query()
+            ->select('expense_receipts.*')
             ->join('order_assignments', 'expense_receipts.assignment_id', '=', 'order_assignments.id')
             ->join('client_orders', 'order_assignments.client_order_id', '=', 'client_orders.id')
             ->where('client_orders.company_id', $companyId)
-            ->with(['student', 'assignment']);
+            ->with(['student', 'assignment', 'payment']);
+
+        if ($search = $request->query('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('order_assignments.title', 'like', "%{$search}%")
+                  ->orWhere('expense_receipts.description', 'like', "%{$search}%");
+            });
+        }
+
+        if ($startDate = $request->query('start_date')) {
+            $query->where('expense_receipts.expense_date', '>=', $startDate);
+        }
+
+        if ($endDate = $request->query('end_date')) {
+            $query->where('expense_receipts.expense_date', '<=', $endDate);
+        }
 
         if ($status = $request->query('status')) {
             $query->where('expense_receipts.status', $status);

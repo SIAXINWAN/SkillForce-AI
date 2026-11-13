@@ -12,6 +12,10 @@ import OrderFormPage from '../pages/company/OrderFormPage';
 import AssignmentDetailPage from '../pages/company/AssignmentDetailPage';
 import AssignmentCreatePage from '../pages/company/AssignmentCreatePage';
 import AssignmentUpdatePage from '../pages/company/AssignmentUpdatePage';
+import PaymentHistoryPage from '../pages/company/PaymentHistoryPage.jsx';
+import ReceiptListPage from '../pages/company/ReceiptListPage.jsx';
+import ReceiptDetailPage from '../pages/company/ReceiptDetailPage.jsx';
+import ReceiptPayPage from '../pages/company/ReceiptPayPage.jsx';
 
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,
@@ -28,5 +32,9 @@ export default [
     <Route key="order-detail" path="orders/:id" element={<OrderDetailPage/>}/>,
     <Route key="orders-assignments-create" path="orders/:id/assignments" element={<AssignmentCreatePage/>}/>,
     <Route key="assignments-edit" path="assignments/:id/edit" element={<AssignmentUpdatePage/>}/>,
-    <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage/>}/>
+    <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage/>}/>,
+    <Route key="receipts" path="receipts" element={<ReceiptListPage/>} />,
+    <Route key="receipts-detail" path="receipts/:id" element={<ReceiptDetailPage/>} />,
+    <Route key="receipts-pay" path="receipts/pay" element={<ReceiptPayPage/>} />,
+    <Route key="payment-history" path="receipts/payment-history" element={<PaymentHistoryPage/>} />
 ];

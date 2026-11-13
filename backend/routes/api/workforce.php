@@ -32,6 +32,7 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
 
     Route::prefix('receipts')->group(function () {
         Route::get('/', [ReceiptController::class, 'index']);
+        Route::get('/payment-history', [ReceiptPaymentController::class, 'history']);
         Route::get('/{id}', [ReceiptController::class, 'show']);
         Route::get('/{id}/download', [ReceiptController::class, 'download']);
         Route::patch('/{id}/approve', [ReceiptController::class, 'approve']);
@@ -39,4 +40,5 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
     });
     Route::post('receipts/pay', [ReceiptPaymentController::class, 'pay']);
     Route::get('receipts/{id}/download-proof', [ReceiptPaymentController::class, 'downloadProof']);
+    Route::get('receipts/payment-history', [ReceiptPaymentController::class, 'history']);
 });

@@ -44,12 +44,35 @@ export default function ReceiptDetailPage() {
             link.href = url;
             const disposition = res.headers['content-disposition'] || '';
             const filenameMatch = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
-            const ext = receipt.receipt_file && receipt.receipt_file.includes('.')
+            const ext = receipt?.receipt_file && receipt.receipt_file.includes('.')
                 ? '.' + receipt.receipt_file.split('.').pop()
                 : '';
-            const fallbackName = `receipt-${id}${ext}`;
-            const filename = filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : fallbackName;
-            link.setAttribute('download', filename);
+            const fallbackName = `task_${receipt?.assignment_id}_receipt_${id}${ext}`;
+            link.setAttribute('download', filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : fallbackName);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+        } catch (err) {
+            setError(parseApiError(err).message);
+        }
+    };
+
+    const downloadProof = async () => {
+        try {
+            const res = await client.get(`/student/receipts/${id}/download-proof`, {
+                responseType: 'blob',
+            });
+            const url = window.URL.createObjectURL(new Blob([res.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            const disposition = res.headers['content-disposition'] || '';
+            const filenameMatch = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+            const ext = receipt?.payment_proof_file && receipt.payment_proof_file.includes('.')
+                ? '.' + receipt.payment_proof_file.split('.').pop()
+                : '';
+            const fallbackName = `payment_${receipt?.payment_id}_proof${ext}`;
+            link.setAttribute('download', filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : fallbackName);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -102,6 +125,11 @@ export default function ReceiptDetailPage() {
                 {receipt.receipt_file && (
                     <Button variant="secondary" size="sm" onClick={downloadReceipt}>
                         Download Receipt File
+                    </Button>
+                )}
+                {receipt.payment_proof_file && (
+                    <Button variant="secondary" size="sm" onClick={downloadProof} style={{ marginLeft: 8 }}>
+                        Download Payment Proof
                     </Button>
                 )}
                 {receipt.status === 'pending' && (

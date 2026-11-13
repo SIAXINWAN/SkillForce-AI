@@ -93,4 +93,46 @@ class ReceiptPaymentController extends Controller
             'Access-Control-Expose-Headers' => 'Content-Disposition',
         ]);
     }
+
+    public function history(Request $request): JsonResponse
+    {
+        $query = \App\Models\ExpensePayment::query()
+            ->where('company_id', $request->user()->id)
+            ->with(['receipts' => fn($q) => $q->with('assignment.clientOrder')])
+            ->latest('paid_at');
+
+        $payments = $query->paginate(15);
+
+        $data = $payments->getCollection()->map(function ($payment) {
+            return [
+                'id' => $payment->id,
+                'amount' => (float) $payment->amount,
+                'payment_proof_file' => $payment->payment_proof_file,
+                'paid_at' => $payment->paid_at?->toISOString(),
+                'created_at' => $payment->created_at?->toISOString(),
+                'receipts' => $payment->receipts->map(function ($receipt) {
+                    return [
+                        'id' => $receipt->id,
+                        'title' => $receipt->assignment?->title ?? null,
+                        'student_name' => $receipt->student?->name ?? null,
+                        'amount' => (float) $receipt->amount,
+                        'expense_date' => $receipt->expense_date?->format('Y-m-d'),
+                        'description' => $receipt->description,
+                        'status' => $receipt->status,
+                        'receipt_file' => $receipt->receipt_file,
+                    ];
+                }),
+            ];
+        });
+
+        return $this->success([
+            'items' => $data,
+            'pagination' => [
+                'current_page' => $payments->currentPage(),
+                'last_page' => $payments->lastPage(),
+                'per_page' => $payments->perPage(),
+                'total' => $payments->total(),
+            ],
+        ], 'Payment history retrieved successfully.');
+    }
 }

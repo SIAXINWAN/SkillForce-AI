@@ -53,7 +53,7 @@ export default function ReceiptListPage() {
 
     const columns = [
         { key: 'id', header: 'Receipt #' },
-        { key: 'title', header: 'Assignment' },
+        { key: 'title', header: 'Task' },
         { key: 'amount', header: 'Amount', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
         { key: 'expense_date', header: 'Expense Date', render: (r) => r.expense_date ?? '-' },
         { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
@@ -71,6 +71,18 @@ export default function ReceiptListPage() {
                             Delete
                         </Button>
                     )}
+                    {r.status === 'paid' && r.payment_proof_file && (
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                downloadProof(r.id, r.payment_proof_file);
+                            }}
+                        >
+                            Download Proof
+                        </Button>
+                    )}
                 </div>
             ),
         },
@@ -81,6 +93,30 @@ export default function ReceiptListPage() {
         try {
             await client.delete(`/student/receipts/${receiptId}`);
             load();
+        } catch (err) {
+            setError(parseApiError(err).message);
+        }
+    };
+
+    const downloadProof = async (paymentId, proofFile) => {
+        try {
+            const res = await client.get(`/student/receipts/${paymentId}/download-proof`, {
+                responseType: 'blob',
+            });
+            const url = window.URL.createObjectURL(new Blob([res.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            const disposition = res.headers['content-disposition'] || '';
+            const filenameMatch = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+            const ext = proofFile && proofFile.includes('.')
+                ? '.' + proofFile.split('.').pop()
+                : '';
+            const fallbackName = `payment_${paymentId}_proof${ext}`;
+            link.setAttribute('download', filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : fallbackName);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
         } catch (err) {
             setError(parseApiError(err).message);
         }

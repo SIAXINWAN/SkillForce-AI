@@ -22,5 +22,6 @@ Route::prefix('student')->middleware(['auth:sanctum', 'role:student'])->group(fu
     Route::get('receipts', [ReceiptController::class, 'index']);
     Route::get('receipts/{id}', [ReceiptController::class, 'show']);
     Route::get('receipts/{id}/download', [ReceiptController::class, 'download']);
+    Route::get('receipts/{id}/download-proof', [ReceiptController::class, 'downloadStudentProof']);
     Route::delete('receipts/{id}', [ReceiptController::class, 'destroy']);
 });
