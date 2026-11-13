@@ -47,6 +47,11 @@ export default function LoginPage() {
           />
         </div>
         <Card title="Sign in to Talentry">
+          {location.state?.roleMismatch && (
+            <div style={{ marginBottom: 16, padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', fontSize: '13px', color: '#1e40af', lineHeight: 1.5 }}>
+              🔒 <strong>Account Switch Required:</strong> The link you clicked requires an authorized account. Please sign in with your account to proceed.
+            </div>
+          )}
           <Alert>{error.message}</Alert>
           <form onSubmit={onSubmit}>
             <Input label="Email" name="email" type="email" required value={form.email}
