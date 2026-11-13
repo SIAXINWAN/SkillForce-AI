@@ -202,7 +202,7 @@ h2 { font-size: 16px; margin: 0; }
 }
 .topbar-user-info {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
 }
 .topbar-user-name {

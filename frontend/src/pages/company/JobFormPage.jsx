@@ -19,6 +19,15 @@ const EMPTY_FORM = {
   closing_date: '',
 };
 
+const getTomorrowDateString = () => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const year = tomorrow.getFullYear();
+  const month = String(tomorrow.getMonth() + 1).padStart(2, '0');
+  const day = String(tomorrow.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export default function JobFormPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
@@ -69,7 +78,23 @@ export default function JobFormPage() {
       .finally(() => setLoading(false));
   }, [id, isEdit]);
 
-  const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const minClosingDate = getTomorrowDateString();
+
+  const onChange = (e) => {
+    const { name, value } = e.target;
+    setForm((f) => ({ ...f, [name]: value }));
+    if (error.errors[name]) {
+      setError((prev) => {
+        const nextErrors = { ...prev.errors };
+        delete nextErrors[name];
+        return {
+          ...prev,
+          errors: nextErrors,
+          message: Object.keys(nextErrors).length ? prev.message : '',
+        };
+      });
+    }
+  };
 
   const toggleModule = (moduleId) => {
     setSelected((s) => {
@@ -92,8 +117,20 @@ export default function JobFormPage() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setError({ message: '', errors: {} });
+
+    const minDate = getTomorrowDateString();
+    if (form.closing_date && form.closing_date < minDate) {
+      setError({
+        message: 'The closing date must be in the future (earliest allowed date is tomorrow).',
+        errors: {
+          closing_date: ['The closing date cannot be today or in the past. Earliest allowed date is tomorrow.'],
+        },
+      });
+      return;
+    }
+
+    setSaving(true);
 
     const payload = {
       ...form,
@@ -146,7 +183,7 @@ export default function JobFormPage() {
             )}
             <Select label="Status" name="status" required value={form.status}
               onChange={onChange} options={JOB_STATUSES} error={fieldError('status')} />
-            <Input label="Closing date" name="closing_date" type="date" required value={form.closing_date}
+            <Input label="Closing date" name="closing_date" type="date" required min={minClosingDate} value={form.closing_date}
               onChange={onChange} error={fieldError('closing_date')} />
           </div>
 

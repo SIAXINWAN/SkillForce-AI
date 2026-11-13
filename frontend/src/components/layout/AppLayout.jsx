@@ -211,7 +211,6 @@ export default function AppLayout() {
               </span>
               <span className="topbar-user-info">
                 <span className="topbar-user-name">{user.name}</span>
-                <span className="topbar-user-role">({user.role})</span>
               </span>
             </Link>
           ) : (
@@ -221,7 +220,6 @@ export default function AppLayout() {
               </span>
               <span className="topbar-user-info">
                 <span className="topbar-user-name">{user.name}</span>
-                <span className="topbar-user-role">({user.role})</span>
               </span>
             </div>
           )}
