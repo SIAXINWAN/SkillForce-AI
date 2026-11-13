@@ -119,14 +119,14 @@
     <div class="email-wrapper">
         <div class="email-container">
             <!-- Header -->
-            <div class="email-header" style="background-color: #0f172a; padding: 22px 30px; text-align: left;">
+            <div class="email-header" style="background-color: #0f172a; padding: 26px 30px; text-align: left;">
                 @if(isset($message) && file_exists(public_path('talentry-white-logo.png')))
-                    <img src="{{ $message->embed(public_path('talentry-white-logo.png')) }}" alt="Talentry" style="height: 54px; width: auto; max-width: 260px; display: block; border: 0;" />
+                    <img src="{{ $message->embed(public_path('talentry-white-logo.png')) }}" alt="Talentry" style="height: 62px; width: auto; max-width: 250px; display: block; border: 0;" />
                 @else
-                    <div class="brand-title" style="color: #ffffff; font-size: 24px; font-weight: 800; letter-spacing: 0.5px; margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                    <div class="brand-title" style="color: #ffffff; font-size: 26px; font-weight: 800; letter-spacing: 0.5px; margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
                         TAL<span style="color: #38bdf8;">E</span>NTRY
                     </div>
-                    <div class="brand-subtitle" style="color: #93c5fd; font-size: 12px; margin-top: 5px; font-weight: 500;">
+                    <div class="brand-subtitle" style="color: #93c5fd; font-size: 13px; margin-top: 5px; font-weight: 500;">
                         TVET Practical Career & Skill Verification Platform
                     </div>
                 @endif
