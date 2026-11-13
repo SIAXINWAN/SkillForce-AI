@@ -52,8 +52,9 @@ class JobAssessmentPolicyTest extends TestCase
             'requirements' => 'Ready for safety check',
             'location' => 'Kuala Lumpur',
             'employment_type' => 'contract',
+            'contract_duration' => 6,
             'status' => 'open',
-            'closing_date' => null,
+            'closing_date' => now()->addDays(30)->format('Y-m-d'),
             'assessment_modules' => [[
                 'assessment_module_id' => $module->id,
                 'weight' => 2,
@@ -110,7 +111,7 @@ class JobAssessmentPolicyTest extends TestCase
             'location' => 'Johor',
             'employment_type' => 'full_time',
             'status' => 'open',
-            'closing_date' => null,
+            'closing_date' => now()->addDays(30)->format('Y-m-d'),
             'assessment_modules' => [[
                 'assessment_module_id' => $module->id,
                 'weight' => 1,
