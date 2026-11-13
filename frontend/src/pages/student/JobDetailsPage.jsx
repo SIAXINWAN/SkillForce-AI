@@ -3,12 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { ResumePicker } from '../../components/resume';
 import { Alert, Button, Card, Input, Modal, PageHeader, Table } from '../../components/ui';
 
 export default function JobDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [coverNote, setCoverNote] = useState('');
+  const [resumeFile, setResumeFile] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [open, setOpen] = useState(false);
@@ -21,11 +23,22 @@ export default function JobDetailsPage() {
   });
 
   const applyMutation = useMutation({
-    mutationFn: async () => (await client.post(`/student/jobs/${id}/apply`, { cover_note: coverNote || null })).data,
+    mutationFn: async () => {
+      if (resumeFile) {
+        const formData = new FormData();
+        if (coverNote) formData.append('cover_note', coverNote);
+        formData.append('resume', resumeFile);
+        return (await client.post(`/student/jobs/${id}/apply`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        })).data;
+      }
+      return (await client.post(`/student/jobs/${id}/apply`, { cover_note: coverNote || null })).data;
+    },
     onSuccess: (response) => {
       queryClient.setQueryData(['student-job', id], (current) => ({ ...current, has_applied: true }));
       queryClient.invalidateQueries({ queryKey: ['/student/jobs'] });
       setOpen(false);
+      setResumeFile(null);
       setSubmittedApp(response.data);
       setNotice(response.message || 'Application submitted successfully.');
     },
@@ -122,6 +135,9 @@ export default function JobDetailsPage() {
             </div>
           )}
           <Input label="Cover note (optional)" value={coverNote} onChange={(event) => setCoverNote(event.target.value)} />
+          <div style={{ marginTop: '14px' }}>
+            <ResumePicker onChange={setResumeFile} />
+          </div>
         </Modal>
       )}
 

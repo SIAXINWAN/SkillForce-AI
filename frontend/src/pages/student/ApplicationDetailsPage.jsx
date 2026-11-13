@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { ResumeUpload } from '../../components/resume';
 import { Alert, Badge, Button, Card, PageHeader, Table } from '../../components/ui';
 
 export default function ApplicationDetailsPage() {
@@ -193,6 +194,17 @@ export default function ApplicationDetailsPage() {
             </Button>
           </div>
         )}
+      </Card>
+
+      {/* Resume Card */}
+      <Card style={{ marginBottom: 'var(--space-4)' }}>
+        <h3 style={{ margin: '0 0 var(--space-3) 0', fontSize: '16px' }}>Resume / CV</h3>
+        <ResumeUpload
+          applicationId={application.id}
+          resume={application.resume}
+          canChange={['pending', 'hold_kiv'].includes(application.status)}
+          onChanged={(updated) => setApplication(updated)}
+        />
       </Card>
 
       {/* Assessment Results Table or No-Assessment Info */}
