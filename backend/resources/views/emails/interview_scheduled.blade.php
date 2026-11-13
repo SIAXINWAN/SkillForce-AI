@@ -1,5 +1,7 @@
 @extends('emails.layout')
 
+@section('preheader', "Interview details for {$jobTitle} at {$companyName} scheduled for {$interviewAt}.")
+
 @section('content')
     <div class="greeting">Hello {{ $studentName }},</div>
     

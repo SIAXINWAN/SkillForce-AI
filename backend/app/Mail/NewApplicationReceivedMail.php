@@ -30,7 +30,7 @@ class NewApplicationReceivedMail extends Mailable
     public function content(): Content
     {
         $app = $this->application->loadMissing(['student', 'jobVacancy.company.companyProfile']);
-        $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173')), '/');
+        $frontendUrl = rtrim(env('FRONTEND_URL') ?: config('app.frontend_url') ?: 'http://localhost:5173', '/');
         $applicationUrl = "{$frontendUrl}/company/applications/{$app->id}";
 
         return new Content(

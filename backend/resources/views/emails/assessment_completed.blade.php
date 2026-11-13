@@ -1,5 +1,7 @@
 @extends('emails.layout')
 
+@section('preheader', "Candidate {$studentName} has completed all practical SkillCam assessments for {$jobTitle}.")
+
 @section('content')
     <div class="greeting">Hello {{ $companyName }},</div>
     

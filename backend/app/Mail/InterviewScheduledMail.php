@@ -37,11 +37,11 @@ class InterviewScheduledMail extends Mailable
     public function content(): Content
     {
         $app = $this->application->loadMissing(['student', 'jobVacancy.company.companyProfile']);
-        $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173')), '/');
+        $frontendUrl = rtrim(env('FRONTEND_URL') ?: config('app.frontend_url') ?: 'http://localhost:5173', '/');
         $applicationUrl = "{$frontendUrl}/student/applications/{$app->id}";
 
         $formattedTime = $app->interview_at
-            ? Carbon::parse($app->interview_at)->format('l, F j, Y \a\t g:i A (T)')
+            ? Carbon::parse($app->interview_at)->setTimezone('Asia/Kuala_Lumpur')->format('l, F j, Y \a\t g:i A') . ' (Malaysia Time, GMT+8)'
             : 'To be confirmed';
 
         return new Content(

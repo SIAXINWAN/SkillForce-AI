@@ -1,8 +1,17 @@
 Hello {{ $studentName }},
 
-{{ $companyName }} has recently updated the details or assessment requirements for the vacancy: {{ $jobTitle }}.
+{{ $companyName }} has recently updated the vacancy: {{ $jobTitle }}.
 
-Please review the updated job page to ensure your application remains aligned:
+@if(!empty($changes))
+Specific Updates Made:
+@foreach($changes as $change)
+- {{ $change }}
+@endforeach
+@else
+The employer may have refined the job description, employment duration, or required SkillCam practical assessment modules.
+@endif
+
+Please review the updated job page:
 {{ $jobUrl }}
 
 --

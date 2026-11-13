@@ -144,12 +144,18 @@ class NotificationService
     /**
      * Notify all applied students when a job vacancy or its assessment requirements are updated.
      */
-    public static function notifyStudentsJobUpdated(JobVacancy $jobVacancy): void
+    public static function notifyStudentsJobUpdated(JobVacancy $jobVacancy, array $changes = []): void
     {
         $jobVacancy->loadMissing(['applications.student', 'company.companyProfile']);
         $companyName = $jobVacancy->company?->companyProfile?->company_name
             ?? $jobVacancy->company?->name
             ?? 'The employer';
+
+        $details = !empty($changes)
+            ? implode('; ', $changes)
+            : 'job details or assessment requirements';
+
+        $inAppMessage = "{$companyName} updated {$jobVacancy->title}: {$details}.";
 
         foreach ($jobVacancy->applications as $application) {
             $student = $application->student;
@@ -161,7 +167,7 @@ class NotificationService
             $application->events()->create([
                 'type' => 'job_updated',
                 'title' => 'Job Vacancy Updated',
-                'message' => "{$companyName} updated the job details or assessment requirements for {$jobVacancy->title}.",
+                'message' => $inAppMessage,
                 'notify_student' => true,
                 'notify_company' => false,
             ]);
@@ -169,7 +175,7 @@ class NotificationService
             // 2. Email notification
             if (!empty($student->email)) {
                 try {
-                    Mail::to($student->email)->send(new JobVacancyUpdatedMail($jobVacancy, $student));
+                    Mail::to($student->email)->send(new JobVacancyUpdatedMail($jobVacancy, $student, $changes));
                 } catch (\Throwable $e) {
                     Log::warning("Failed to send job updated email to {$student->email}: " . $e->getMessage());
                 }

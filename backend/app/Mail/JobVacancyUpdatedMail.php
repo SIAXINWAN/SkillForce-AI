@@ -16,7 +16,8 @@ class JobVacancyUpdatedMail extends Mailable
 
     public function __construct(
         public JobVacancy $jobVacancy,
-        public User $student
+        public User $student,
+        public array $changes = []
     ) {
     }
 
@@ -35,7 +36,7 @@ class JobVacancyUpdatedMail extends Mailable
     public function content(): Content
     {
         $job = $this->jobVacancy->loadMissing('company.companyProfile');
-        $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173')), '/');
+        $frontendUrl = rtrim(env('FRONTEND_URL') ?: config('app.frontend_url') ?: 'http://localhost:5173', '/');
         $jobUrl = "{$frontendUrl}/student/jobs/{$job->id}";
 
         return new Content(
@@ -48,6 +49,7 @@ class JobVacancyUpdatedMail extends Mailable
                     ?? $job->company?->name
                     ?? 'Company',
                 'jobUrl' => $jobUrl,
+                'changes' => $this->changes,
             ],
         );
     }

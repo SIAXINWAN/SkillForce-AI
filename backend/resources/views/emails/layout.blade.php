@@ -111,12 +111,21 @@
     </style>
 </head>
 <body>
+    <!-- Preheader (Hidden snippet for inbox list preview) -->
+    <div style="display: none; max-height: 0px; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #f1f5f9;">
+        @yield('preheader', 'Official notification from Talentry TVET Platform.')
+    </div>
+
     <div class="email-wrapper">
         <div class="email-container">
             <!-- Header -->
-            <div class="email-header">
-                <div class="brand-title">TALENTRY</div>
-                <div class="brand-subtitle">TVET Practical Career & Skill Verification Platform</div>
+            <div class="email-header" style="background-color: #0f172a; padding: 24px 30px;">
+                @if(isset($message) && file_exists(public_path('talentry-wordmark.png')))
+                    <img src="{{ $message->embed(public_path('talentry-wordmark.png')) }}" alt="Talentry" style="height: 28px; width: auto; max-width: 180px; display: block; border: 0;" />
+                @else
+                    <div class="brand-title">TALENTRY</div>
+                @endif
+                <div class="brand-subtitle" style="color: #94a3b8; font-size: 12.5px; margin-top: 6px;">TVET Practical Career & Skill Verification Platform</div>
             </div>
 
             <!-- Body -->

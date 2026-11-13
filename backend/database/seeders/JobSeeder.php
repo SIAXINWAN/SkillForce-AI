@@ -12,12 +12,10 @@ class JobSeeder extends Seeder
 {
     public function run(): void
     {
-        $company = User::where('email', 'fightillendx7@gmail.com')->first()
-            ?? User::where('email', 'company@skillforce.test')->first()
+        $company = User::where('email', 'company@skillforce.test')->first()
             ?? User::where('role', 'company')->first();
 
-        $student = User::where('email', 'happysia7@gmail.com')->first()
-            ?? User::where('email', 'student@skillforce.test')->first()
+        $student = User::where('email', 'student@skillforce.test')->first()
             ?? User::where('role', 'student')->first();
 
         $job = JobVacancy::create([
