@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import client from '../api/client';
 import { parseApiError } from '../utils/apiError';
 
-export default function usePagedList(url, initialFilters = {}) {
+export default function usePagedList(url, initialFilters = {}, options = {}) {
   const [filters, setFilters] = useState(initialFilters);
   const [page, setPage] = useState(1);
 
@@ -15,6 +15,9 @@ export default function usePagedList(url, initialFilters = {}) {
       const res = await client.get(url, { params: { ...filters, page } });
       return res.data.data;
     },
+    staleTime: 0,
+    refetchOnMount: 'always',
+    ...options,
   });
 
   const updateFilters = (patch) => {

@@ -277,12 +277,30 @@ Rules:
 
 The response contains `data.stats`, with each item providing `key`, `label`, and `value`.
 
-| Method    | URL                      | Body                                                          | Notes                                               |
-|-----------|--------------------------|---------------------------------------------------------------|-----------------------------------------------------|
-| GET / PUT | /student/profile         | phone, institution, programme, graduation_year, bio, skills[] | Own profile; `graduation_year` is 1900-2200         |
-| GET / PUT | /company/profile         | company_name, industry, address, phone, website, description  | Own profile; website must be a valid URL            |
-| GET       | /admin/users             | `?role=&status=&search=&page=`                                | All users, paginated; includes the matching profile |
-| PATCH     | /admin/users/{id}/status | `{ status: "active" \| "suspended" }`                         | Cannot suspend yourself; 422 business-rule error    |
+| Method    | URL              | Body                                                          | Notes                                       |
+|-----------|------------------|---------------------------------------------------------------|---------------------------------------------|
+| GET / PUT | /student/profile | phone, institution, programme, graduation_year, bio, skills[] | Own profile; `graduation_year` is 1900-2200 |
+| GET / PUT | /company/profile | company_name, industry, address, phone, website, description  | Own profile; website must be a valid URL    |
+
+### Admin: user management — Done
+Only students and companies. Superadmin accounts are not listed and cannot be changed (404).
+
+User (list):
+```json
+{
+  "id": 3, "name": "Demo Student 1", "email": "student@skillforce.test", "role": "student", "status": "active",
+  "institution": "Demo TVET College", "programme": "Electrical Wiring", "company_name": null, "industry": null,
+  "applications_count": 1, "created_at": "..."
+}
+```
+
+Companies return jobs_count instead of applications_count. The detail endpoint adds profile (student: phone, institution, programme, graduation_year, bio, skills; company: company_name, industry, address, phone, website, description).
+
+| Method | URL | Body / Query | Notes |
+|---|---|---|---|
+| GET | /admin/users | ?role=&status=&search=&page= | search matches name, email or company name |
+| GET | /admin/users/{id} | - | Detail with profile |
+| PATCH | /admin/users/{id}/status | { "status": "active" \| "suspended" } | Suspending revokes all the user's login tokens immediately. Jobs of a suspended company are hidden from students and cannot be applied to. Repeating the same status is allowed |
 
 ## 7. AI assessment (M3) — Done
 

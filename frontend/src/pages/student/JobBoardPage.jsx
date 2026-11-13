@@ -47,7 +47,11 @@ export default function JobBoardPage() {
                 onClick={() => navigate(`/student/jobs/${row.id}`)}
               >
                 <div className="job-card-header">
-                  <span className="job-card-type">{row.employment_type.replace('_', ' ')}</span>
+                  <span className="job-card-type">
+                    {row.employment_type === 'contract' && row.contract_duration
+                      ? `Contract (${row.contract_duration} mos)`
+                      : row.employment_type.replace('_', ' ')}
+                  </span>
                   {row.has_applied ? <span className="job-card-status applied">Applied</span> : <span className="job-card-status open">Open</span>}
                 </div>
 

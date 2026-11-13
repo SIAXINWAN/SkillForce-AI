@@ -7,8 +7,8 @@ import App from './App.jsx';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60 * 2, // 2 minutes stale time: data is fresh, zero-delay switching with SWR
-      gcTime: 1000 * 60 * 30,   // Keep inactive cache for normal route switching
+      staleTime: 1000 * 60 * 2,
+      gcTime: 1000 * 60 * 30,
       refetchOnWindowFocus: false,
       retry: 1,
     },

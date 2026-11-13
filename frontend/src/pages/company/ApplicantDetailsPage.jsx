@@ -193,9 +193,6 @@ export default function ApplicantDetailsPage() {
         {/* Visual Skills Summary Banner & Average Calculation */}
         {data.assessment_results && data.assessment_results.length > 0 && (() => {
           const totalResults = data.assessment_results.length;
-          const avgScore = Math.round(
-            data.assessment_results.reduce((s, r) => s + (r.skillcam_score || 0), 0) / totalResults
-          );
           const passedCount = data.assessment_results.filter((r) => r.passed).length;
           const sopResults = data.assessment_results.filter(
             (r) => r.assessment_module?.assessment_type === 'sop_sequence' || Boolean(r.sop)

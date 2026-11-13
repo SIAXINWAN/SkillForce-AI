@@ -32,6 +32,9 @@ class JobVacancyController extends Controller
     public function store(JobVacancyRequest $request): JsonResponse
     {
         $data = $request->validated();
+        if (($data['employment_type'] ?? null) !== 'contract') {
+            $data['contract_duration'] = null;
+        }
         $modules = $data['assessment_modules'] ?? [];
         unset($data['assessment_modules']);
 
@@ -54,6 +57,9 @@ class JobVacancyController extends Controller
     {
         $job = $this->findOwned($request, $id);
         $data = $request->validated();
+        if (($data['employment_type'] ?? null) !== 'contract') {
+            $data['contract_duration'] = null;
+        }
         $modules = $data['assessment_modules'] ?? null;
         unset($data['assessment_modules']);
 
