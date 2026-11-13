@@ -19,6 +19,7 @@ export default function SubmitReceiptPage() {
     const [expenseDate, setExpenseDate] = useState('');
     const [description, setDescription] = useState('');
     const [receiptFile, setReceiptFile] = useState(null);
+    const [previewUrl, setPreviewUrl] = useState(null);
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
@@ -37,7 +38,11 @@ export default function SubmitReceiptPage() {
             }
         };
         loadTask();
-        return () => { isMounted = false; };
+        return () => {
+            isMounted = false;
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
     const handleFile = (e) => {
@@ -46,14 +51,17 @@ export default function SubmitReceiptPage() {
         if (!['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'].includes(file.type)) {
             setError('Invalid file type. Use JPG, PNG or PDF.');
             setReceiptFile(null);
+            setPreviewUrl(null);
             return;
         }
         if (file.size > 5 * 1024 * 1024) {
             setError('File too large. Max 5 MB.');
             setReceiptFile(null);
+            setPreviewUrl(null);
             return;
         }
         setReceiptFile(file);
+        setPreviewUrl(URL.createObjectURL(file));
         setError('');
     };
 
@@ -80,7 +88,7 @@ export default function SubmitReceiptPage() {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             setNotice('Receipt submitted successfully.');
-            navigate('/student/receipts');
+            navigate(`/student/tasks/${id}`);
         } catch (err) {
             setError(parseApiError(err).message);
         } finally {
@@ -154,9 +162,23 @@ export default function SubmitReceiptPage() {
                                 required
                             />
                             {receiptFile && (
-                                <p style={{ fontSize: '0.85em', color: '#666', marginTop: 4 }}>
-                                    {receiptFile.name} ({Math.round(receiptFile.size / 1024)} KB)
-                                </p>
+                                <div style={{ marginTop: 8 }}>
+                                    <p style={{ fontSize: '0.85em', color: '#666', marginBottom: 4 }}>
+                                        {receiptFile.name} ({Math.round(receiptFile.size / 1024)} KB)
+                                    </p>
+                                    {previewUrl && receiptFile.type.startsWith('image/') && (
+                                        <img
+                                            src={previewUrl}
+                                            alt="Preview"
+                                            style={{ width: '100%', maxWidth: 300, height: 'auto', border: '1px solid #ddd', borderRadius: 4 }}
+                                        />
+                                    )}
+                                    {previewUrl && receiptFile.type === 'application/pdf' && (
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85em', color: '#666' }}>
+                                            📄 PDF preview not supported — file will be uploaded as-is.
+                                        </div>
+                                    )}
+                                </div>
                             )}
                         </div>
                         <div className="form-actions">

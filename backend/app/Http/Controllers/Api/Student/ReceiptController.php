@@ -27,6 +27,23 @@ class ReceiptController extends Controller
             $query->where('assignment_id', $id);
         }
 
+        if ($search = $request->query('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('expense_receipts.description', 'like', "%{$search}%")
+                  ->orWhereHas('assignment', function ($q2) use ($search) {
+                      $q2->where('title', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        if ($startDate = $request->query('start_date')) {
+            $query->where('expense_receipts.expense_date', '>=', $startDate);
+        }
+
+        if ($endDate = $request->query('end_date')) {
+            $query->where('expense_receipts.expense_date', '<=', $endDate);
+        }
+
         if ($status = $request->query('status')) {
             $query->where('status', $status);
         }
@@ -89,7 +106,8 @@ class ReceiptController extends Controller
             return $this->error('Receipt file not found on disk.', 404);
         }
 
-        return response()->download($path, basename($receipt->receipt_file));
+        return response()->download($path, basename($receipt->receipt_file))
+            ->header('Access-Control-Expose-Headers', 'Content-Disposition');
     }
 
     public function destroy(Request $request, string $id): JsonResponse

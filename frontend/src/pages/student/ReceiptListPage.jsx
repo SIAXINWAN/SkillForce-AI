@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, PageHeader, Pagination, Select, Table,
+    Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
 } from '../../components/ui';
 
 const STATUS_FILTER = [
@@ -22,11 +22,14 @@ export default function ReceiptListPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
+    const [searchText, setSearchText] = useState('');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
 
     const load = useCallback(async () => {
         try {
             const res = await client.get('/student/receipts', {
-                params: { page, status: statusFilter },
+                params: { page, status: statusFilter, search: searchText, start_date: startDate, end_date: endDate },
             });
             setRows(res.data.data.items || []);
             setPagination(res.data.data.pagination);
@@ -36,7 +39,7 @@ export default function ReceiptListPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, statusFilter]);
+    }, [page, statusFilter, searchText, startDate, endDate]);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -59,13 +62,6 @@ export default function ReceiptListPage() {
             header: 'Actions',
             render: (r) => (
                 <div style={{ display: 'flex', gap: 4 }}>
-                    <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => navigate(`/student/receipts/${r.id}`)}
-                    >
-                        View
-                    </Button>
                     {r.status === 'pending' && (
                         <Button
                             size="sm"
@@ -96,6 +92,29 @@ export default function ReceiptListPage() {
             <Alert>{error}</Alert>
             <Card>
                 <div className="filter-bar" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <Input
+                        name="search"
+                        placeholder="Search by assignment title"
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                        style={{ flex: 1, minWidth: 200 }}
+                    />
+                    <Input
+                        name="start_date"
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        placeholder="From"
+                        style={{ minWidth: 130 }}
+                    />
+                    <Input
+                        name="end_date"
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        placeholder="To"
+                        style={{ minWidth: 130 }}
+                    />
                     <Select
                         name="status"
                         value={statusFilter}

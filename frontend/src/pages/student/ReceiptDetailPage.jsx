@@ -44,7 +44,11 @@ export default function ReceiptDetailPage() {
             link.href = url;
             const disposition = res.headers['content-disposition'] || '';
             const filenameMatch = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
-            const filename = filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : `receipt-${id}`;
+            const ext = receipt.receipt_file && receipt.receipt_file.includes('.')
+                ? '.' + receipt.receipt_file.split('.').pop()
+                : '';
+            const fallbackName = `receipt-${id}${ext}`;
+            const filename = filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : fallbackName;
             link.setAttribute('download', filename);
             document.body.appendChild(link);
             link.click();

@@ -198,7 +198,9 @@ export default function TaskDetailPage() {
                                     border: '1px solid #e5e7e5',
                                     borderRadius: 4,
                                     background: '#fafafa',
+                                    cursor: 'pointer',
                                 }}
+                                onClick={() => navigate(`/student/receipts/${r.id}`)}
                             >
                                 <div style={{flex: 1, minWidth: 0, marginRight: 12}}>
                                     <p style={{margin: 0, fontSize: '0.9em', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
@@ -213,7 +215,10 @@ export default function TaskDetailPage() {
                                     <Button
                                         size="sm"
                                         variant="secondary"
-                                        onClick={() => downloadReceipt(r.id, r.receipt_file)}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            downloadReceipt(r.id, r.receipt_file);
+                                        }}
                                         title="Download receipt file"
                                     >
                                         Download
