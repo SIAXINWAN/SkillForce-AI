@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\ApplicationStatusUpdatedMail;
 use App\Mail\CandidateAssessmentCompletedMail;
+use App\Mail\CandidateResumeUploadedMail;
 use App\Mail\InterviewScheduledMail;
 use App\Mail\JobVacancyUpdatedMail;
 use App\Mail\NewApplicationReceivedMail;
@@ -15,8 +16,10 @@ use App\Models\StudentProfile;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class NotificationAndEmailTest extends TestCase
@@ -217,6 +220,35 @@ class NotificationAndEmailTest extends TestCase
 
         Mail::assertSent(JobVacancyUpdatedMail::class, function ($mail) {
             return $mail->hasTo('happysia7@gmail.com');
+        });
+    }
+
+    public function test_uploading_resume_later_notifies_company(): void
+    {
+        Storage::fake('local');
+
+        $app = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'pending',
+        ]);
+
+        $file = UploadedFile::fake()->create('my_resume.pdf', 100, 'application/pdf');
+
+        $response = $this->actingAs($this->student, 'sanctum')->postJson("/api/student/applications/{$app->id}/resume", [
+            'resume' => $file,
+        ]);
+
+        $response->assertOk();
+
+        $this->assertDatabaseHas('application_events', [
+            'application_id' => $app->id,
+            'type' => 'resume_uploaded',
+            'notify_company' => true,
+        ]);
+
+        Mail::assertSent(CandidateResumeUploadedMail::class, function ($mail) {
+            return $mail->hasTo('fightillendx7@gmail.com');
         });
     }
 }

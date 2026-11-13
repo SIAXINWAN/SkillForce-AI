@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\ApplicationStatusUpdatedMail;
 use App\Mail\CandidateAssessmentCompletedMail;
+use App\Mail\CandidateResumeUploadedMail;
 use App\Mail\InterviewScheduledMail;
 use App\Mail\JobVacancyUpdatedMail;
 use App\Mail\NewApplicationReceivedMail;
@@ -43,6 +44,39 @@ class NotificationService
                 Mail::to($job->company->email)->send(new NewApplicationReceivedMail($application));
             } catch (\Throwable $e) {
                 Log::warning("Failed to send new application email to {$job->company->email}: " . $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Notify company when a student uploads or updates their resume.
+     */
+    public static function notifyCompanyResumeUploaded(Application $application): void
+    {
+        $application->loadMissing(['student', 'jobVacancy.company.companyProfile']);
+        $student = $application->student;
+        $job = $application->jobVacancy;
+
+        if (!$job || !$job->company) {
+            return;
+        }
+
+        // 1. In-app notification for company
+        $application->events()->create([
+            'type' => 'resume_uploaded',
+            'title' => 'Candidate Resume Uploaded',
+            'message' => "{$student->name} uploaded a resume for {$job->title}.",
+            'notify_company' => true,
+            'notify_student' => false,
+            'changed_by' => $student->id,
+        ]);
+
+        // 2. Email notification to company
+        if (!empty($job->company->email)) {
+            try {
+                Mail::to($job->company->email)->send(new CandidateResumeUploadedMail($application));
+            } catch (\Throwable $e) {
+                Log::warning("Failed to send resume uploaded email to {$job->company->email}: " . $e->getMessage());
             }
         }
     }

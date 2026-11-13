@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../utils/apiError';
 import { HOME } from '../../utils/roles';
@@ -14,13 +14,21 @@ export default function LoginPage() {
 
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
+  const location = useLocation();
+  const fromPath = location.state?.from?.pathname;
+
   const onSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
     setError({ message: '', errors: {} });
     try {
       const user = await login(form.email, form.password);
-      navigate(HOME[user.role], { replace: true });
+      const isValidDestination = fromPath && (
+        (user.role === 'company' && fromPath.startsWith('/company')) ||
+        (user.role === 'student' && fromPath.startsWith('/student')) ||
+        (user.role === 'superadmin' && fromPath.startsWith('/admin'))
+      );
+      navigate(isValidDestination ? fromPath : HOME[user.role], { replace: true });
     } catch (err) {
       setError(parseApiError(err));
     } finally {

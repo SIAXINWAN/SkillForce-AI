@@ -119,13 +119,13 @@
     <div class="email-wrapper">
         <div class="email-container">
             <!-- Header -->
-            <div class="email-header" style="background-color: #0f172a; padding: 24px 30px;">
-                @if(isset($message) && file_exists(public_path('talentry-wordmark.png')))
-                    <img src="{{ $message->embed(public_path('talentry-wordmark.png')) }}" alt="Talentry" style="height: 28px; width: auto; max-width: 180px; display: block; border: 0;" />
-                @else
-                    <div class="brand-title">TALENTRY</div>
-                @endif
-                <div class="brand-subtitle" style="color: #94a3b8; font-size: 12.5px; margin-top: 6px;">TVET Practical Career & Skill Verification Platform</div>
+            <div class="email-header" style="background-color: #0f172a; padding: 26px 30px; text-align: left;">
+                <div class="brand-title" style="color: #ffffff; font-size: 24px; font-weight: 800; letter-spacing: 0.5px; margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                    TAL<span style="color: #38bdf8;">E</span>NTRY
+                </div>
+                <div class="brand-subtitle" style="color: #93c5fd; font-size: 12.5px; margin-top: 5px; font-weight: 500;">
+                    TVET Practical Career & Skill Verification Platform
+                </div>
             </div>
 
             <!-- Body -->

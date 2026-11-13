@@ -308,7 +308,7 @@ export default function AppLayout() {
     </div>
   );
 
-  return isStudent ? (
+  return (isStudent || user?.role === 'company') ? (
     <NotificationProvider>{layout}</NotificationProvider>
   ) : (
     layout

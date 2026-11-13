@@ -86,6 +86,8 @@ class ApplicationController extends Controller
             Storage::disk('local')->delete($oldPath);
         }
 
+        NotificationService::notifyCompanyResumeUploaded($application);
+
         return $this->success($this->transform($application), 'Resume saved');
     }
 
