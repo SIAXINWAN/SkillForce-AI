@@ -4,16 +4,13 @@ export const HOME = {
   student: '/student',
 };
 
-const adminTrainerMenu = { to: '/admin/ai-models/train', label: 'Train AI Model' };
-const companyTrainerMenu = { to: '/company/ai-models/train', label: 'Train AI Model' };
-
 export const MENUS = {
   superadmin: [
     { section: 'Overview' },
     { to: '/admin', label: 'Dashboard', end: true },
     { to: '/admin/users', label: 'Users' },
     { section: 'SkillCam AI' },
-    ...(import.meta.env.VITE_FEATURE_MODEL_TRAINER === 'true' ? [adminTrainerMenu] : []),
+    { to: '/admin/ai-models/train', label: 'Train AI Model' },
     { to: '/admin/ai-models', label: 'AI Models', end: true },
     { to: '/admin/assessment-modules', label: 'Assessment Modules' },
   ],
@@ -23,7 +20,7 @@ export const MENUS = {
     { to: '/company/jobs', label: 'Job Vacancies' },
     { to: '/company/applications', label: 'Candidates' },
     { section: 'SkillCam AI Engine' },
-    ...(import.meta.env.VITE_FEATURE_MODEL_TRAINER === 'true' ? [companyTrainerMenu] : []),
+    { to: '/company/ai-models/train', label: 'Train AI Model' },
     { to: '/company/ai-models', label: 'My AI Models', end: true },
     { to: '/company/assessment-modules', label: 'My Assessment Modules' },
     { section: 'Operations' },
