@@ -26,3 +26,13 @@ export const ACTIVE_STATUSES = [
   { value: 'active', label: 'Active' },
   { value: 'inactive', label: 'Inactive' },
 ];
+
+export const USER_ROLES = [
+  { value: 'student', label: 'Student' },
+  { value: 'company', label: 'Company' },
+];
+
+export const USER_STATUSES = [
+  { value: 'active', label: 'Active' },
+  { value: 'suspended', label: 'Suspended' },
+];

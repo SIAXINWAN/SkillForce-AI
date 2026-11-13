@@ -4,6 +4,7 @@ import JobListPage from '../pages/company/JobListPage';
 import JobFormPage from '../pages/company/JobFormPage';
 import ApplicantListPage from '../pages/company/ApplicantListPage';
 import ApplicantDetailsPage from '../pages/company/ApplicantDetailsPage';
+import CandidateJobsPage from '../pages/company/CandidateJobsPage';
 import ProfilePage from '../pages/company/ProfilePage';
 import ReviewQueuePage from '../pages/company/ReviewQueuePage.jsx';
 import WorkerListPage from '../pages/company/WorkerListPage';
@@ -24,6 +25,7 @@ export default [
   <Route key="applicants" path="jobs/:id/applications" element={<ApplicantListPage />} />,
   <Route key="applicant-details" path="applications/:id" element={<ApplicantDetailsPage />} />,
   <Route key="candidate-resume" path="applications/:id/resume" element={<CandidateResumePage />} />,
+  <Route key="candidates" path="applications" element={<CandidateJobsPage />} />,
   <Route key="profile" path="profile" element={<ProfilePage />} />,
   <Route key="reviews" path="reviews" element={<ReviewQueuePage />} />,
   <Route key="workers" path="workers" element={<WorkerListPage />} />,

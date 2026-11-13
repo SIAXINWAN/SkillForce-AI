@@ -112,7 +112,7 @@ h2 { font-size: 16px; margin: 0; }
 
 .app-shell {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: 260px 1fr;
   grid-template-rows: 52px 1fr;
   min-height: 100vh;
   transition: grid-template-columns 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -128,7 +128,9 @@ h2 { font-size: 16px; margin: 0; }
   padding: 0 var(--space-4);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
-  z-index: 10;
+  position: sticky;
+  top: 0;
+  z-index: 50;
   height: 52px;
 }
 .topbar-right { display: flex; align-items: center; gap: var(--space-3); }
@@ -221,6 +223,8 @@ h2 { font-size: 16px; margin: 0; }
   top: 52px;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -291,17 +295,16 @@ h2 { font-size: 16px; margin: 0; }
   background: rgba(255, 255, 255, 0.08);
   margin: 8px 12px;
 }
-
 .sidebar-link {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 3px 8px;
-  padding: 9px 12px;
+  gap: 10px;
+  margin: 2px 8px;
+  padding: 8px 12px;
   border-radius: 8px;
   color: #94a3b8;
   text-decoration: none;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   transition: all 0.18s ease;
@@ -323,10 +326,21 @@ h2 { font-size: 16px; margin: 0; }
 .sidebar-link:hover .sidebar-nav-svg {
   transform: scale(1.1);
 }
+.drawer-collapsed .sidebar {
+  scrollbar-gutter: auto;
+  overflow-y: hidden;
+}
+.drawer-collapsed .sidebar-section-title {
+  display: none;
+}
 .drawer-collapsed .sidebar-link {
   justify-content: center;
-  padding: 10px 0;
-  margin: 4px 8px;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 4px auto;
+  padding: 0;
+  gap: 0;
 }
 .drawer-collapsed .sidebar-link-label {
   display: none;
@@ -348,6 +362,459 @@ h2 { font-size: 16px; margin: 0; }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); }
 .form-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+/* ── Trainer (shared by admin & company) ───────────────────────────────── */
+
+.trainer-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.trainer-container .page-header {
+  margin-bottom: 6px;
+}
+
+.trainer-card {
+  padding: 10px var(--space-3);
+}
+
+/* ── Live Testing Split Mode: Camera Left, Live Dashboard Right ── */
+.trainer-card.is-live-testing .trainer-stage-container,
+.trainer-stage-container.is-live-testing {
+  display: grid;
+  grid-template-columns: minmax(340px, 1.25fr) minmax(300px, 1fr);
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: 4px 0;
+}
+
+.trainer-card.is-live-testing .trainer-stage,
+.trainer-stage-container.is-live-testing .trainer-stage {
+  align-items: stretch;
+}
+
+.trainer-card.is-live-testing .trainer-camera-wrap,
+.trainer-stage-container.is-live-testing .trainer-camera-wrap {
+  max-width: 100%;
+  max-height: 440px;
+  aspect-ratio: 16 / 10;
+}
+
+.trainer-card.is-live-testing .trainer-camera-toolbar,
+.trainer-stage-container.is-live-testing .trainer-camera-toolbar {
+  max-width: 100%;
+}
+
+.trainer-live-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (max-width: 800px) {
+  .trainer-card.is-live-testing .trainer-stage-container,
+  .trainer-stage-container.is-live-testing {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── ROW 1: Centered Camera Stage with Inline Controls (Adaptive for Laptop & Desktop) ── */
+.trainer-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.trainer-camera-wrap {
+  position: relative;
+  width: 100%;
+  max-width: clamp(480px, 40vw, 640px);
+  max-height: 310px;
+  aspect-ratio: 16 / 9;
+  background: #0f172a;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  border: 1px solid #1e293b;
+}
+
+.trainer-camera-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* mirror preview only; model sees original */
+}
+
+.trainer-camera-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #0f172a;
+  color: #94a3b8;
+  gap: var(--space-2);
+  text-align: center;
+  padding: var(--space-4);
+}
+
+.trainer-camera-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  font-size: clamp(48px, 8vw, 80px);
+  font-weight: 800;
+  backdrop-filter: blur(2px);
+}
+
+.trainer-camera-overlay.small {
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+  padding: var(--space-4);
+}
+
+.trainer-camera-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  max-width: clamp(460px, 38vw, 600px);
+  gap: var(--space-2);
+  margin-top: 2px;
+}
+
+@media (min-height: 950px) {
+  .trainer-camera-toolbar {
+    max-width: clamp(540px, 44vw, 760px);
+  }
+}
+
+.trainer-status-text {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  flex: 1;
+}
+
+/* ── ROW 2: Step-by-Step Workflow Row (Left-to-Right) ── */
+.trainer-workflow-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  margin-top: 6px;
+}
+
+.trainer-workflow-row.live-testing-mode {
+  grid-template-columns: 1fr;
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 1024px) {
+  .trainer-workflow-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.trainer-step-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.trainer-step-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  border-bottom: 2px solid var(--color-border);
+  padding-bottom: 6px;
+}
+
+/* Class grid with inner scroll to keep camera pinned in view */
+.trainer-class-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-2);
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 8px;
+  padding-bottom: 40px;
+  scrollbar-width: thin;
+}
+
+/* Training & Saving Progress Indicator */
+.trainer-training-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+}
+
+.trainer-training-progress.saving {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.trainer-training-bar {
+  height: 12px;
+  background: #dcfce7;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.trainer-training-bar.saving {
+  background: #dbeafe;
+}
+
+.trainer-training-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #16a34a, #22c55e);
+  transition: width 0.25s ease-out;
+  border-radius: 6px;
+}
+
+.trainer-training-fill.saving {
+  background: linear-gradient(90deg, #2563eb, #3b82f6);
+  animation: pulseSaving 1.5s infinite;
+}
+
+@keyframes pulseSaving {
+  0% { opacity: 0.7; }
+  50% { opacity: 1; }
+  100% { opacity: 0.7; }
+}
+
+.trainer-class-error {
+  font-size: 12px;
+  color: var(--color-danger);
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+/* Per-class progress bar */
+.trainer-capture-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trainer-progress-bar {
+  height: 6px;
+  background: var(--color-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.trainer-progress-fill {
+  height: 100%;
+  background: var(--color-primary);
+  transition: width 0.2s;
+  border-radius: 3px;
+}
+
+.trainer-progress-fill.full {
+  background: var(--color-success);
+}
+
+/* Per-class action buttons */
+.trainer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.trainer-actions .btn {
+  flex: 1 1 110px;
+  min-width: 0;
+  font-size: 12px;
+  padding: 0 var(--space-2);
+  height: 30px;
+}
+
+/* Inline countdown control next to "Capture after" button */
+.trainer-timed-capture {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1 1 150px;
+}
+
+.trainer-timed-capture .btn {
+  flex: 1;
+}
+
+.trainer-countdown-input {
+  width: 40px;
+  height: 30px;
+  padding: 0 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  text-align: center;
+  background: var(--color-surface);
+}
+
+/* Right workflow column box */
+.trainer-decision-card {
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.trainer-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.trainer-hint {
+  font-size: 12px;
+  color: var(--color-warning);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trainer-live-result {
+  font-size: 15px;
+  font-weight: 600;
+  background: #eff6ff;
+  border-left: 4px solid var(--color-primary);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 4px;
+  color: #1e3a8a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.trainer-metrics {
+  font-size: 12px;
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+
+/* Legacy selectors kept for SkillCam runner (unchanged) */
+.trainer-video {
+  position: relative; width: min(480px, 100%); background: #111; border-radius: var(--radius);
+  overflow: hidden; margin-bottom: var(--space-4);
+}
+.trainer-video video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.trainer-countdown {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #fff; background: rgba(0, 0, 0, 0.35); font-size: clamp(56px, 12vw, 104px); font-weight: 700;
+}
+
+.job-board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.job-card {
+  width: 100%;
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: var(--space-4);
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.job-card:hover {
+  transform: translateY(-1px);
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+}
+
+.job-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.job-card-type {
+  display: inline-flex;
+  align-items: center;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.job-card-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.job-card-status.open { background: #ecfdf5; color: #166534; }
+.job-card-status.applied { background: #e0f2fe; color: #0f766e; }
+
+.job-card h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.job-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: var(--space-3);
+}
+
+.job-card-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.job-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-primary);
+  font-weight: 600;
+}
 
 .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: var(--space-3); }
 
@@ -355,27 +822,233 @@ h2 { font-size: 16px; margin: 0; }
   position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4);
   display: flex; align-items: center; justify-content: center; z-index: 100;
 }
-.modal { width: 420px; background: var(--color-surface); border-radius: var(--radius); padding: var(--space-4); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
+.modal {
+  width: 540px;
+  max-width: 95vw;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+.modal.modal-lg {
+  width: 820px;
+}
+.modal.modal-xl {
+  width: 1040px;
+}
 .modal-body { margin: var(--space-3) 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
-.module-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); }
-.module-row .grow { flex: 1; }
-.module-row input[type='number'] { width: 70px; }
+.module-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 16px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+  transition: all 0.15s ease;
+}
+.module-row.selected {
+  border-color: #93c5fd;
+  background: #f8faff;
+}
+.module-row .grow { flex: 1; min-width: 220px; }
+.module-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.module-row input[type='number'] { width: 75px; }
 
+
+.skillcam-layout {
+  display: grid;
+  grid-template-columns: minmax(360px, 1.25fr) minmax(320px, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (max-width: 880px) {
+  .skillcam-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.skillcam-stage-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.skillcam-camera-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #0f172a;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  border: 1px solid #1e293b;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  caret-color: transparent;
+}
+
+.skillcam-camera-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.skillcam-camera-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #0f172a;
+  text-align: center;
+  padding: var(--space-4);
+}
+
+.skillcam-camera-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.skillcam-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.7);
+  color: #fff;
+  z-index: 5;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  caret-color: transparent;
+}
+.skillcam-countdown-num {
+  font-size: 80px;
+  font-weight: 800;
+  color: #60a5fa;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+  animation: pulse 1s infinite;
+}
+.skillcam-overlay.small {
+  font-size: 15px;
+  font-weight: 500;
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.skillcam-recording-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: rgba(220, 38, 38, 0.85);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 20px;
+  backdrop-filter: blur(4px);
+  z-index: 4;
+}
+.skillcam-rec-dot {
+  width: 8px;
+  height: 8px;
+  background: #fff;
+  border-radius: 50%;
+  animation: pulse 1s infinite;
+}
+
+.skillcam-pulse-dot {
+  width: 14px;
+  height: 14px;
+  background: #3b82f6;
+  border-radius: 50%;
+  animation: pulse 1.2s infinite;
+}
+
+.skillcam-hud-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.skillcam-spec-card {
+  padding: 14px;
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.skillcam-meter-card {
+  padding: 14px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.skillcam-progress-track {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  background: #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.skillcam-progress-fill {
+  height: 100%;
+  transition: width 0.15s ease-out;
+  border-radius: 6px;
+}
+
+.skillcam-sop-card {
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.skillcam-recording-panel {
+  padding: 12px 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius);
+  color: #1e40af;
+}
 
 .skillcam { display: flex; gap: var(--space-4); flex-wrap: wrap; }
 .skillcam-video {
   position: relative; width: 480px; max-width: 100%;
   background: #111827; border-radius: var(--radius); overflow: hidden;
 }
-/* Mirror the preview only; the model receives the original frame */
 .skillcam-video video { display: block; width: 100%; transform: scaleX(-1); }
-.skillcam-overlay {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  font-size: 72px; font-weight: 700; color: #fff; background: rgba(0, 0, 0, 0.35);
-}
-.skillcam-overlay.small { font-size: 16px; font-weight: 400; text-align: center; padding: var(--space-4); }
 .skillcam-panel { flex: 1; min-width: 260px; }
 
 .meter { height: 10px; background: var(--color-border); border-radius: 5px; overflow: hidden; margin: 6px 0 12px; }
@@ -405,3 +1078,13 @@ h2 { font-size: 16px; margin: 0; }
   border: 1px solid var(--color-border); border-radius: var(--radius); background: #f9fafb;
 }
 .resume-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 700px) {
+  .content { padding: var(--space-3); }
+  .page-header { align-items: flex-start; gap: var(--space-2); }
+  .page-header h1 { font-size: 24px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .form-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .trainer-actions .btn { flex-basis: 100px; }
+  .trainer-camera-wrap { max-width: 100%; }
+}

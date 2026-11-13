@@ -1,48 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import client from '../../api/client';
-import { parseApiError } from '../../utils/apiError';
+import usePagedList from '../../hooks/usePagedList';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
 import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
 
 export default function JobBoardPage() {
   const navigate = useNavigate();
-  const [rows, setRows] = useState([]);
-  const [pagination, setPagination] = useState(null);
-  const [filters, setFilters] = useState({ search: '', employment_type: '' });
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      const res = await client.get('/student/jobs', { params: { ...filters, page } });
-      setRows(res.data.data.items);
-      setPagination(res.data.data.pagination);
-      setError('');
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, page]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
+    '/student/jobs',
+    { search: '', employment_type: '' }
+  );
 
   const submitSearch = (event) => {
     event.preventDefault();
-    setLoading(true);
-    setPage(1);
-    setFilters((current) => ({ ...current, search }));
+    updateFilters({ search });
   };
 
   const changeType = (event) => {
-    setLoading(true);
-    setPage(1);
-    setFilters((current) => ({ ...current, employment_type: event.target.value }));
+    updateFilters({ employment_type: event.target.value });
   };
 
   return (
@@ -51,18 +27,9 @@ export default function JobBoardPage() {
       <Alert>{error}</Alert>
       <Card>
         <form className="filter-bar" onSubmit={submitSearch}>
-          <Input
-            name="search"
-            placeholder="Search title or location"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <Select
-            name="employment_type"
-            value={filters.employment_type}
-            onChange={changeType}
-            options={[{ value: '', label: 'All employment types' }, ...EMPLOYMENT_TYPES]}
-          />
+          <Input name="search" placeholder="Search title or location" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <Select name="employment_type" value={filters.employment_type} onChange={changeType}
+            options={[{ value: '', label: 'All employment types' }, ...EMPLOYMENT_TYPES]} />
           <Button type="submit">Search</Button>
         </form>
 
@@ -80,12 +47,12 @@ export default function JobBoardPage() {
                 onClick={() => navigate(`/student/jobs/${row.id}`)}
               >
                 <div className="job-card-header">
-                  <span className="job-card-type">{row.employment_type.replace('_', ' ')}</span>
-                  {row.has_applied ? (
-                    <span className="job-card-status applied">Applied</span>
-                  ) : (
-                    <span className="job-card-status open">Open</span>
-                  )}
+                  <span className="job-card-type">
+                    {row.employment_type === 'contract' && row.contract_duration
+                      ? `Contract (${row.contract_duration} mos)`
+                      : row.employment_type.replace('_', ' ')}
+                  </span>
+                  {row.has_applied ? <span className="job-card-status applied">Applied</span> : <span className="job-card-status open">Open</span>}
                 </div>
 
                 <h3>{row.title}</h3>
@@ -109,7 +76,7 @@ export default function JobBoardPage() {
           </div>
         )}
 
-        <Pagination pagination={pagination} onPageChange={(nextPage) => { setLoading(true); setPage(nextPage); }} />
+        <Pagination pagination={pagination} onPageChange={changePage} />
       </Card>
     </>
   );
