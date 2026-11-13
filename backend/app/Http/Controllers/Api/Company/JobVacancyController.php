@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\JobVacancyRequest;
 use App\Http\Resources\JobVacancyResource;
 use App\Models\JobVacancy;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,10 @@ class JobVacancyController extends Controller
                 $job->assessmentModules()->sync($this->syncPayload($modules));
             }
         });
+
+        if ($job->applications()->exists()) {
+            NotificationService::notifyStudentsJobUpdated($job);
+        }
 
         return $this->success($this->transform($job), 'Job vacancy updated');
     }

@@ -8,6 +8,7 @@ use App\Jobs\ProcessGeminiVlmEvaluationJob;
 use App\Models\Application;
 use App\Models\ApplicationAssessmentResult;
 use App\Services\JobMatchCalculator;
+use App\Services\NotificationService;
 use App\Services\SkillCamScorer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -322,15 +323,21 @@ class AssessmentController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
+        $isComplete = JobMatchCalculator::isComplete(
+            $this->moduleArrays($application),
+            $this->scoreMap($application)
+        );
+
+        if ($isComplete) {
+            NotificationService::notifyCompanyAssessmentsCompleted($application);
+        }
+
         return $this->success([
             'result' => $this->formatResult($result),
             'job_match_percent' => $application->job_match_percent !== null
                 ? (float) $application->job_match_percent
                 : null,
-            'assessment_complete' => JobMatchCalculator::isComplete(
-                $this->moduleArrays($application),
-                $this->scoreMap($application)
-            ),
+            'assessment_complete' => $isComplete,
         ], 'Assessment result saved', 201);
     }
 

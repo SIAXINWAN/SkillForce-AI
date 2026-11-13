@@ -8,6 +8,7 @@ use App\Http\Resources\ApplicationResource;
 use App\Models\Application;
 use App\Models\Worker;
 use App\Services\ApplicationEventBuilder;
+use App\Services\NotificationService;
 use App\Services\ResumeFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -144,6 +145,8 @@ class ApplicationController extends Controller
                     'to_status' => $newStatus,
                     'changed_by' => $request->user()->id,
                 ]);
+
+                NotificationService::notifyStudentStatusChange($application, $newStatus, $event);
             } elseif ($interviewing && ($timeChanged || $detailsChanged)) {
                 $application->events()->create([
                     ...ApplicationEventBuilder::forInterviewUpdate($job->title, $companyName),
@@ -152,6 +155,8 @@ class ApplicationController extends Controller
                     'to_status' => $newStatus,
                     'changed_by' => $request->user()->id,
                 ]);
+
+                NotificationService::notifyStudentInterviewUpdated($application);
             }
 
             // Hired students automatically become workers of the company

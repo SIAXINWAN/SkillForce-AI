@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Company\ApplicationController as CompanyApplicationController;
+use App\Http\Controllers\Api\Company\NotificationController as CompanyNotificationController;
 use App\Http\Controllers\Api\Student\ApplicationController as StudentApplicationController;
 use App\Http\Controllers\Api\Student\NotificationController;
 use Illuminate\Support\Facades\Route;
@@ -24,4 +25,9 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
     Route::get('applications/{id}', [CompanyApplicationController::class, 'show']);
     Route::get('applications/{id}/resume', [CompanyApplicationController::class, 'resume']);
     Route::patch('applications/{id}/status', [CompanyApplicationController::class, 'updateStatus']);
+
+    Route::get('notifications', [CompanyNotificationController::class, 'index']);
+    Route::get('notifications/unread-count', [CompanyNotificationController::class, 'unreadCount']);
+    Route::post('notifications/read-all', [CompanyNotificationController::class, 'markAllRead']);
+    Route::post('notifications/{id}/read', [CompanyNotificationController::class, 'markRead']);
 });

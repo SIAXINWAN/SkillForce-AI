@@ -1,15 +1,25 @@
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
 
 export default function NotificationBell() {
   const navigate = useNavigate();
   const { unread } = useNotifications();
+  const { user } = useAuth();
+
+  const handleClick = () => {
+    if (user?.role === 'company') {
+      navigate('/company/notifications');
+    } else {
+      navigate('/student/notifications');
+    }
+  };
 
   return (
     <button
       type="button"
       className="bell"
-      onClick={() => navigate('/student/notifications')}
+      onClick={handleClick}
       aria-label={`Notifications, ${unread} unread`}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"

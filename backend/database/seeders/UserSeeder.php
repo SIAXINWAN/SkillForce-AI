@@ -20,7 +20,7 @@ class UserSeeder extends Seeder
 
         $company = User::create([
             'name' => 'Demo Company',
-            'email' => 'company@skillforce.test',
+            'email' => 'fightillendx7@gmail.com',
             'password' => 'password',
             'role' => 'company',
         ]);
@@ -37,7 +37,7 @@ class UserSeeder extends Seeder
         foreach ([1, 2] as $i) {
             $student = User::create([
                 'name' => "Demo Student $i",
-                'email' => $i === 1 ? 'student@skillforce.test' : 'student2@skillforce.test',
+                'email' => $i === 1 ? 'happysia7@gmail.com' : 'student2@skillforce.test',
                 'password' => 'password',
                 'role' => 'student',
             ]);
