@@ -1,49 +1,39 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useEffect, useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {Button, Card} from '../../components/ui';
 import {formatDateTime} from '../../utils/format';
 
 export default function ProgressLogList({assignmentId, isStudent}) {
-    const [logs, setLogs] = useState([]);
-    const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [imageUrls, setImageUrls] = useState({});
+    const {data: logs = [], isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['student-progress-logs', assignmentId],
+        queryFn: async () => (await client.get(`/student/tasks/${assignmentId}/progress-log`)).data.data.items || [],
+    });
 
-    const loadLogs = useCallback(async () => {
-        try {
-            setLoading(true);
-            const res = await client.get(`/student/tasks/${assignmentId}/progress-log`);
-            const logs = res.data.data.items || [];
-            setLogs(logs);
-
-            // Fetch image blobs for all image-type files
-            const urls = {};
-            for (const log of logs) {
-                if (log.files) {
-                    for (const f of log.files) {
-                        if (f.mime_type.startsWith('image/') && !urls[f.id]) {
-                            const fileRes = await client.get(`/student/proof-files/${f.id}`, {
-                                responseType: 'blob',
-                            });
-                            urls[f.id] = URL.createObjectURL(fileRes.data);
+    useEffect(() => {
+        let cancelled = false;
+        const loadImages = async () => {
+            try {
+                const urls = {};
+                for (const log of logs) {
+                    for (const file of log.files || []) {
+                        if (file.mime_type.startsWith('image/') && !urls[file.id]) {
+                            const fileRes = await client.get(`/student/proof-files/${file.id}`, {responseType: 'blob'});
+                            urls[file.id] = URL.createObjectURL(fileRes.data);
                         }
                     }
                 }
+                if (!cancelled) setImageUrls(urls);
+            } catch (err) {
+                if (!cancelled) setError(parseApiError(err).message);
             }
-            setImageUrls(urls);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [assignmentId]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        loadLogs();
-    }, [loadLogs]);
+        };
+        if (logs.length > 0) loadImages();
+        return () => { cancelled = true; };
+    }, [logs]);
 
     useEffect(() => {
         return () => {
@@ -136,7 +126,7 @@ export default function ProgressLogList({assignmentId, isStudent}) {
     };
 
     if (loading) return <div className="empty-state">Loading logs...</div>;
-    if (error) return <div className="empty-state">{error}</div>;
+    if (error || queryError) return <div className="empty-state">{error || parseApiError(queryError).message}</div>;
 
     return (
         <Card title="Progress Logs">

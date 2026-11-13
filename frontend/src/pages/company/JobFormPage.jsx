@@ -27,7 +27,7 @@ export default function JobFormPage() {
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [catalogue, setCatalogue] = useState([]);
-  // selected modules: { [moduleId]: { weight, is_required } }
+  // selected modules: { [moduleId]: { weight, is_required, attempt_limit, result_policy, notify_student_before_retake } }
   const [selected, setSelected] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -54,7 +54,13 @@ export default function JobFormPage() {
           });
           const map = {};
           job.assessment_modules.forEach((m) => {
-            map[m.id] = { weight: m.weight, is_required: m.is_required };
+            map[m.id] = {
+              weight: m.weight,
+              is_required: m.is_required,
+              attempt_limit: m.attempt_limit || 'one',
+              result_policy: m.result_policy || 'last',
+              notify_student_before_retake: Boolean(m.notify_student_before_retake),
+            };
           });
           setSelected(map);
         }
@@ -69,7 +75,13 @@ export default function JobFormPage() {
     setSelected((s) => {
       const copy = { ...s };
       if (copy[moduleId]) delete copy[moduleId];
-      else copy[moduleId] = { weight: 1, is_required: true };
+      else copy[moduleId] = {
+        weight: 1,
+        is_required: true,
+        attempt_limit: 'one',
+        result_policy: 'last',
+        notify_student_before_retake: true,
+      };
       return copy;
     });
   };
@@ -91,6 +103,9 @@ export default function JobFormPage() {
         assessment_module_id: Number(moduleId),
         weight: Number(v.weight),
         is_required: v.is_required,
+        attempt_limit: v.attempt_limit || 'one',
+        result_policy: v.attempt_limit === 'many' ? (v.result_policy || 'last') : null,
+        notify_student_before_retake: true,
       })),
     };
 
@@ -140,30 +155,102 @@ export default function JobFormPage() {
           <Textarea label="Requirements" name="requirements" value={form.requirements}
             onChange={onChange} error={fieldError('requirements')} />
 
-          <h2 style={{ margin: '16px 0 8px' }}>SkillCam Assessment Modules</h2>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '20px 0 10px' }}>
+            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>SkillCam Assessment Modules</h2>
+            <span className="text-muted" style={{ fontSize: '12px' }}>
+              Select visual skills required or evaluated for this job vacancy
+            </span>
+          </div>
           {catalogue.length === 0 && <div className="text-muted">No assessment modules available.</div>}
           {catalogue.map((m) => {
             const sel = selected[m.id];
             return (
-              <div className="module-row" key={m.id}>
-                <input type="checkbox" checked={Boolean(sel)} onChange={() => toggleModule(m.id)} />
-                <div className="grow">
-                  <strong>{m.name}</strong>
-                  <div className="text-muted">{m.instruction}</div>
+              <div className={`module-row ${sel ? 'selected' : ''}`} key={m.id}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 260px' }}>
+                  <input
+                    type="checkbox"
+                    id={`mod-${m.id}`}
+                    checked={Boolean(sel)}
+                    onChange={() => toggleModule(m.id)}
+                    style={{ width: 18, height: 18, cursor: 'pointer' }}
+                  />
+                  <label htmlFor={`mod-${m.id}`} style={{ cursor: 'pointer', margin: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{m.name}</div>
+                    <div className="text-muted" style={{ fontSize: '12px' }}>{m.instruction}</div>
+                  </label>
                 </div>
+
                 {sel && (
-                  <>
-                    <label>
-                      Weight{' '}
-                      <input className="input" type="number" min="1" max="10" value={sel.weight}
-                        onChange={(e) => updateModule(m.id, { weight: e.target.value })} />
+                  <div className="module-row-controls">
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', margin: 0 }}>
+                      <span style={{ fontWeight: 600 }}>Weight:</span>
+                      <input
+                        className="input"
+                        type="number"
+                        min="1"
+                        max="10"
+                        value={sel.weight}
+                        onChange={(e) => updateModule(m.id, { weight: e.target.value })}
+                        style={{ width: 60, padding: '4px 8px' }}
+                        title="Relative score weight (1-10) when calculating total Job Match %"
+                      />
                     </label>
-                    <label>
-                      <input type="checkbox" checked={sel.is_required}
-                        onChange={(e) => updateModule(m.id, { is_required: e.target.checked })} />{' '}
-                      Required
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        fontSize: '12px',
+                        cursor: 'pointer',
+                        padding: '4px 8px',
+                        borderRadius: 4,
+                        background: sel.is_required ? '#eff6ff' : '#f1f5f9',
+                        color: sel.is_required ? '#1d4ed8' : '#64748b',
+                        fontWeight: 600,
+                        margin: 0,
+                      }}
+                      title="Mandatory: Student must pass this assessment to be shortlisted. Unchecked = Optional bonus skill."
+                    >
+                      <input
+                        type="checkbox"
+                        checked={sel.is_required}
+                        onChange={(e) => updateModule(m.id, { is_required: e.target.checked })}
+                      />
+                      <span>{sel.is_required ? 'Required ✓' : 'Optional (Bonus)'}</span>
                     </label>
-                  </>
+
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', margin: 0 }}>
+                      <span style={{ fontWeight: 600 }}>Attempts:</span>
+                      <select
+                        className="input"
+                        value={sel.attempt_limit || 'one'}
+                        onChange={(e) => updateModule(m.id, {
+                          attempt_limit: e.target.value,
+                          result_policy: e.target.value === 'many' ? (sel.result_policy || 'last') : null,
+                        })}
+                        style={{ padding: '4px 8px', fontSize: '12px' }}
+                      >
+                        <option value="one">1 attempt only</option>
+                        <option value="many">Multiple attempts</option>
+                      </select>
+                    </label>
+
+                    {sel.attempt_limit === 'many' && (
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', margin: 0 }}>
+                        <span style={{ fontWeight: 600 }}>Policy:</span>
+                        <select
+                          className="input"
+                          value={sel.result_policy || 'last'}
+                          onChange={(e) => updateModule(m.id, { result_policy: e.target.value })}
+                          style={{ padding: '4px 8px', fontSize: '12px' }}
+                        >
+                          <option value="last">Use last result</option>
+                          <option value="best">Use best result</option>
+                        </select>
+                      </label>
+                    )}
+                  </div>
                 )}
               </div>
             );

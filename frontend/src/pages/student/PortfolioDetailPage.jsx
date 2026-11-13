@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
@@ -11,28 +11,11 @@ import { formatDateTime } from '../../utils/format';
 export default function PortfolioDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
-    const [entry, setEntry] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-
-    useEffect(() => {
-        let isMounted = true;
-        const load = async () => {
-            try {
-                const res = await client.get(`/student/portfolio/${id}`);
-                if (isMounted) {
-                    setEntry(res.data.data);
-                    setError('');
-                }
-            } catch (err) {
-                if (isMounted) setError(parseApiError(err).message);
-            } finally {
-                if (isMounted) setLoading(false);
-            }
-        };
-        load();
-        return () => { isMounted = false; };
-    }, [id]);
+    const { data: entry, isLoading: loading, error: queryError } = useQuery({
+        queryKey: ['student-portfolio-entry', id],
+        queryFn: async () => (await client.get(`/student/portfolio/${id}`)).data.data,
+    });
+    const error = queryError ? parseApiError(queryError).message : '';
 
     if (loading) return <div className="empty-state">Loading...</div>;
     if (!entry) return <div className="empty-state">Entry not found.</div>;

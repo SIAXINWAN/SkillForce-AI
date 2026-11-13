@@ -1,5 +1,6 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {Alert, Badge, Card, Input, PageHeader, Select} from '../../components/ui';
@@ -19,31 +20,17 @@ const AVAILABILITY_FILTER = [
 
 export default function WorkerListPage() {
     const navigate = useNavigate();
-    const [workers, setWorkers] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [availabilityFilter, setAvailabilityFilter] = useState('');
-
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/company/workers', {
-                params: {page: 1, search: searchText, status: statusFilter, availability: availabilityFilter},
-            });
-            setWorkers(res.data.data.items || []);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [searchText, statusFilter, availabilityFilter]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
+    const {data, isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['company-workers', searchText, statusFilter, availabilityFilter],
+        queryFn: async () => (await client.get('/company/workers', {
+            params: {page: 1, search: searchText, status: statusFilter, availability: availabilityFilter},
+        })).data.data,
+    });
+    const workers = data?.items || [];
+    const error = queryError ? parseApiError(queryError).message : '';
 
     return (
         <>

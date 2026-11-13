@@ -1,5 +1,6 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {Alert, Badge, Button, Card, Input, PageHeader, Select} from '../../components/ui';
@@ -14,30 +15,16 @@ const STATUS_FILTER = [
 
 export default function OrderListPage() {
     const navigate = useNavigate();
-    const [orders, setOrders] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
-
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/company/orders', {
-                params: {page: 1, search: searchText, status: statusFilter},
-            });
-            setOrders(res.data.data.items || []);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [searchText, statusFilter]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
+    const {data, isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['company-orders', searchText, statusFilter],
+        queryFn: async () => (await client.get('/company/orders', {
+            params: {page: 1, search: searchText, status: statusFilter},
+        })).data.data,
+    });
+    const orders = data?.items || [];
+    const error = queryError ? parseApiError(queryError).message : '';
 
     return (
         <>

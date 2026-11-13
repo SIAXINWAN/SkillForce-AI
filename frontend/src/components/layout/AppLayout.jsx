@@ -1,9 +1,10 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
-import { useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Suspense, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
 import { MENUS } from '../../utils/roles';
 import NotificationBell from './NotificationBell';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 function MenuIcon({ label, className = 'sidebar-nav-svg' }) {
   const props = {
@@ -155,6 +156,7 @@ function LogoutIcon({ className = 'sidebar-nav-svg' }) {
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
   const isStudent = user.role === 'student';
   const drawerKey = `talentry-drawer-collapsed-${user.role}`;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(drawerKey) === 'true');
@@ -177,7 +179,7 @@ export default function AppLayout() {
     <div className={`app-shell${collapsed ? ' drawer-collapsed' : ''}`}>
       <header className="topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {/* Brand Logo & Title as the Toggle Button (No clutter) */}
+          {/* Brand Logo & Title as the Toggle Button */}
           <button
             type="button"
             className="brand-toggle-btn"
@@ -240,6 +242,16 @@ export default function AppLayout() {
                   </div>
                 );
               }
+              const isCandidatesActive = (m.label === 'Candidates' || m.label === 'My Applications') && (
+                location.pathname.startsWith('/company/applications') ||
+                location.pathname.startsWith('/student/applications') ||
+                location.pathname.includes('/applications')
+              );
+              const isJobVacanciesActive = (m.label === 'Job Vacancies' || m.label === 'Job Board') && (
+                (location.pathname.startsWith('/company/jobs') || location.pathname.startsWith('/student/jobs')) &&
+                !location.pathname.includes('/applications')
+              );
+
               return (
                 <NavLink
                   key={m.to}
@@ -247,7 +259,15 @@ export default function AppLayout() {
                   end={m.end}
                   title={collapsed ? m.label : undefined}
                   aria-label={m.label}
-                  className={({ isActive }) => 'sidebar-link' + (isActive ? ' active' : '')}
+                  className={({ isActive }) => {
+                    let active = isActive;
+                    if (m.label === 'Candidates' || m.label === 'My Applications') {
+                      active = isCandidatesActive;
+                    } else if (m.label === 'Job Vacancies' || m.label === 'Job Board') {
+                      active = isJobVacanciesActive;
+                    }
+                    return 'sidebar-link' + (active ? ' active' : '');
+                  }}
                 >
                   <MenuIcon label={m.label} />
                   <span className="sidebar-link-label">{m.label}</span>
@@ -279,11 +299,18 @@ export default function AppLayout() {
       </aside>
 
       <main className="content">
-        <Outlet />
+        <ErrorBoundary>
+          <Suspense fallback={<div className="empty-state" style={{ padding: '40px 0', textAlign: 'center' }}>Loading page...</div>}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </main>
     </div>
   );
 
-  // Only students have notifications
-  return isStudent ? <NotificationProvider>{layout}</NotificationProvider> : layout;
+  return isStudent ? (
+    <NotificationProvider>{layout}</NotificationProvider>
+  ) : (
+    layout
+  );
 }

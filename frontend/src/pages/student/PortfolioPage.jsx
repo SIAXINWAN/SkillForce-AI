@@ -1,7 +1,5 @@
-import {useCallback, useEffect, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
-import client from '../../api/client';
-import {parseApiError} from '../../utils/apiError';
+import usePagedList from '../../hooks/usePagedList';
 import {formatDate} from '../../utils/format';
 import {
     Alert, Card, PageHeader, Pagination, Table,
@@ -10,34 +8,7 @@ import StarRating from "../../components/ui/StarRating.jsx";
 
 export default function PortfolioPage() {
     const navigate = useNavigate();
-    const [items, setItems] = useState([]);
-    const [pagination, setPagination] = useState(null);
-    const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/student/portfolio', {params: {page}});
-            setItems(res.data.data.items);
-            setPagination(res.data.data.pagination);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
-
-    const changePage = (p) => {
-        setLoading(true);
-        setPage(p);
-    };
+    const { items, pagination, loading, error, changePage } = usePagedList('/student/portfolio');
 
     const columns = [
         {key: 'title', header: 'Title'},

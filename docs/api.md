@@ -319,11 +319,20 @@ backend calculates:
 These three metrics are different measurements and must never be treated as interchangeable. A retake overwrites the
 previous result and recalculates `job_match_percent`.
 
-### Model files (public, no token) — Done
+### Model files — Done
 
-`GET /ai-models/{id}/files/{model.json | metadata.json | weights.bin}` — only active models. Use the `model_url`returned
-by the student assessment endpoint with `tf.loadLayersModel(model_url)`; `weights.bin` is resolved relative to it
-automatically.
+`GET /ai-models/{id}/files/{model.json | metadata.json | weights.bin}` — only active models. Global models remain public for baseline compatibility. Company-private models require a Sanctum bearer token and return 404 unless the caller is the owner company, Superadmin, or a student whose application uses the model. The SkillCam loader must pass the token through `requestInit`; this also covers the relative `weights.bin` request.
+
+### Company-owned Stage C resources
+
+Company catalogues contain global active modules plus the current company's own active modules. Company-owned models and modules are isolated; accessing another company's resource returns 404. There is no share-request or public approval workflow.
+
+| Method | URL | Notes |
+|---|---|---|
+| GET/POST | `/company/ai-models` | List or create private trained models. A company may create at most 5 trained models; new models start inactive. |
+| GET/PATCH/DELETE | `/company/ai-models/{id}` | Own resources only. Activate only after all files and metadata target label are valid; delete is rejected when used by modules. Multipart replacement uses `POST /company/ai-models/{id}`. |
+| GET/POST | `/company/owned-assessment-modules` | List or create private modules using a global active model or the company's own active model. |
+| GET/PATCH/DELETE | `/company/owned-assessment-modules/{id}` | Own modules only; deletion is rejected after job use. |
 
 ### Admin
 

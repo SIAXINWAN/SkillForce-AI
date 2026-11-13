@@ -1,3 +1,5 @@
+/* eslint-disable react-refresh/only-export-components */
+import { lazy } from 'react';
 import { Route } from 'react-router-dom';
 import DashboardPage from '../pages/common/DashboardPage';
 import JobListPage from '../pages/company/JobListPage';
@@ -7,6 +9,10 @@ import ApplicantDetailsPage from '../pages/company/ApplicantDetailsPage';
 import CandidateJobsPage from '../pages/company/CandidateJobsPage';
 import ProfilePage from '../pages/company/ProfilePage';
 import ReviewQueuePage from '../pages/company/ReviewQueuePage.jsx';
+const TrainerPage = lazy(() => import('../pages/company/TrainerPage'));
+import CompanyAiModelListPage from '../pages/company/AiModelListPage';
+import CompanyAssessmentModuleListPage from '../pages/company/AssessmentModuleListPage';
+import CompanyAssessmentModuleFormPage from '../pages/company/AssessmentModuleFormPage';
 import WorkerListPage from '../pages/company/WorkerListPage';
 import WorkerDetailPage from '../pages/company/WorkerDetailPage';
 import OrderDetailPage from '../pages/company/OrderDetailPage';
@@ -37,4 +43,9 @@ export default [
   <Route key="orders-assignments-create" path="orders/:id/assignments" element={<AssignmentCreatePage />} />,
   <Route key="assignments-edit" path="assignments/:id/edit" element={<AssignmentUpdatePage />} />,
   <Route key="assignment-detail" path="assignments/:id" element={<AssignmentDetailPage />} />,
+  <Route key="company-trainer" path="ai-models/train" element={<TrainerPage />} />,
+  <Route key="company-ai-models" path="ai-models" element={<CompanyAiModelListPage />} />,
+  <Route key="company-modules" path="assessment-modules" element={<CompanyAssessmentModuleListPage />} />,
+  <Route key="company-modules-new" path="assessment-modules/new" element={<CompanyAssessmentModuleFormPage />} />,
+  <Route key="company-modules-edit" path="assessment-modules/:id/edit" element={<CompanyAssessmentModuleFormPage />} />,
 ];

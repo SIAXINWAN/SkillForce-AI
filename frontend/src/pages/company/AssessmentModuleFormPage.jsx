@@ -1,0 +1,1233 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import client from '../../api/client';
+import { parseApiError } from '../../utils/apiError';
+import { ACTIVE_STATUSES } from '../../utils/options';
+import {
+  Alert, Button, Card, Input, Modal, PageHeader, Select, Textarea,
+} from '../../components/ui';
+
+const DEFAULT_SINGLE_ACTION_RUBRICS = [
+  {
+    title: 'Posture & Holding Stability',
+    weight: 40,
+    criteria: 'Candidate accurately assumes and maintains the target posture steadily without shaking or dropping.',
+    is_standard: true,
+  },
+  {
+    title: 'Demonstration Clarity & Alignment',
+    weight: 40,
+    criteria: 'Target hand, tool or equipment is oriented correctly and presented clearly in direct view of camera.',
+    is_standard: true,
+  },
+  {
+    title: 'Safety & Work Area Discipline',
+    weight: 20,
+    criteria: 'Candidate demonstrates disciplined physical control, safe body distance, and tidy workshop environment.',
+    is_standard: true,
+  },
+];
+
+const DEFAULT_SOP_RUBRICS = [
+  {
+    title: 'Procedure & Sequence Compliance',
+    weight: 40,
+    criteria: 'Candidate adheres strictly to the operational sequence (Step 1 -> Step 2 -> Step 3) with no skipped steps.',
+    is_standard: true,
+  },
+  {
+    title: 'Step Execution Accuracy',
+    weight: 40,
+    criteria: 'Each individual procedure step is executed cleanly with correct tool handling and compliant hand gestures.',
+    is_standard: true,
+  },
+  {
+    title: 'Safety & Transition Discipline',
+    weight: 20,
+    criteria: 'Candidate demonstrates smooth step transitions, steady control, and compliant workshop safety standards.',
+    is_standard: true,
+  },
+];
+
+const EMPTY_FORM = {
+  name: '',
+  description: '',
+  instruction: '',
+  evaluation_scope: '',
+  ai_model_id: '',
+  assessment_type: 'single_action', // 'single_action' | 'sop_sequence'
+  duration_seconds: 10,
+  pass_threshold: 70,
+  status: 'active',
+  target_label: '',
+  sop_sequence_text: '',
+  scoring_rubrics: [],
+};
+
+export default function CompanyAssessmentModuleFormPage() {
+  const { id } = useParams();
+  const isEdit = Boolean(id);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const defaultModelId = searchParams.get('model_id');
+
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [models, setModels] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState({ message: '', errors: {} });
+  const [createdModule, setCreatedModule] = useState(null);
+  const [showCreatedModal, setShowCreatedModal] = useState(false);
+  const [activeTooltip, setActiveTooltip] = useState(null);
+  const [modelFilter, setModelFilter] = useState('all'); // 'all' | 'private' | 'public'
+  const [reviewingRubrics, setReviewingRubrics] = useState(false);
+  const [rubricAiReview, setRubricAiReview] = useState(null);
+  const [rubricReviewError, setRubricReviewError] = useState('');
+  const [rubricCardError, setRubricCardError] = useState('');
+  const isApplyingSuggestionRef = useRef(false);
+
+  useEffect(() => {
+    const requests = [client.get('/company/ai-models', { params: { include_global: 1 } })];
+    if (isEdit) requests.push(client.get(`/company/owned-assessment-modules/${id}`));
+
+    Promise.all(requests)
+      .then(([modelRes, moduleRes]) => {
+        const items = modelRes.data.data || [];
+        setModels(items);
+
+        if (moduleRes) {
+          const m = moduleRes.data.data;
+          const detectedType = m.assessment_type || (Array.isArray(m.sop_sequence) && m.sop_sequence.length > 0 ? 'sop_sequence' : 'single_action');
+          setForm({
+            name: m.name,
+            description: m.description || '',
+            instruction: m.instruction,
+            evaluation_scope: m.evaluation_scope || '',
+            ai_model_id: String(m.ai_model?.id ?? ''),
+            assessment_type: detectedType,
+            duration_seconds: m.duration_seconds,
+            pass_threshold: m.pass_threshold,
+            status: m.status,
+            target_label: m.target_label || m.ai_model?.target_label || '',
+            sop_sequence_text: Array.isArray(m.sop_sequence) ? m.sop_sequence.join(', ') : '',
+            scoring_rubrics: Array.isArray(m.scoring_rubrics) ? m.scoring_rubrics : [],
+          });
+        } else if (items.length > 0) {
+          const matched = defaultModelId && items.find((it) => String(it.id) === String(defaultModelId));
+          setForm((f) => ({
+            ...f,
+            ai_model_id: matched ? String(matched.id) : String(items[0].id),
+          }));
+        }
+      })
+      .catch((err) => setError(parseApiError(err)))
+      .finally(() => setLoading(false));
+  }, [id, isEdit, defaultModelId]);
+
+  const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const selectedModel = models.find((m) => String(m.id) === String(form.ai_model_id));
+  const modelLabels = selectedModel?.labels || [];
+
+  const handleTypeSelect = (type) => {
+    setForm((prev) => ({
+      ...prev,
+      assessment_type: type,
+      // If switching to single_action and sop sequence has items, keep instruction clean
+      sop_sequence_text: type === 'single_action' ? '' : prev.sop_sequence_text,
+    }));
+  };
+
+  const addRubricItem = () => {
+    setRubricAiReview(null);
+    setRubricReviewError('');
+    setRubricCardError('');
+    setForm((prev) => ({
+      ...prev,
+      scoring_rubrics: [
+        ...prev.scoring_rubrics,
+        { title: '', weight: 25, criteria: '', is_standard: false },
+      ],
+    }));
+  };
+
+  const removeRubricItem = (index) => {
+    setRubricAiReview(null);
+    setRubricReviewError('');
+    setRubricCardError('');
+    setForm((prev) => ({
+      ...prev,
+      scoring_rubrics: prev.scoring_rubrics.filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateRubricItem = (index, field, value) => {
+    setRubricAiReview(null); // Invalidate AI review immediately on any edit!
+    setRubricReviewError('');
+    setRubricCardError('');
+    setForm((prev) => {
+      const updated = [...prev.scoring_rubrics];
+      updated[index] = { ...updated[index], [field]: value, is_standard: false };
+      return { ...prev, scoring_rubrics: updated };
+    });
+  };
+
+  const loadDefaultRubrics = () => {
+    setRubricReviewError('');
+    setRubricCardError('');
+    const rubricsToLoad = form.assessment_type === 'sop_sequence'
+      ? DEFAULT_SOP_RUBRICS.map((r) => ({ ...r, is_standard: true }))
+      : DEFAULT_SINGLE_ACTION_RUBRICS.map((r) => ({ ...r, is_standard: true }));
+    setForm((prev) => ({
+      ...prev,
+      scoring_rubrics: rubricsToLoad,
+    }));
+    // Standard TVET rubrics are pre-certified; mark ready immediately without firing redundant AI review
+    setRubricAiReview({
+      is_ready: true,
+      all_pass: true,
+      overall_feedback: 'Certified Standard TVET Rubrics loaded. Pre-approved for visual webcam evaluation.',
+      items: rubricsToLoad.map((r, i) => ({
+        index: i,
+        title: r.title,
+        weight: r.weight,
+        status: 'pass',
+        is_standard: true,
+        feedback: 'Standard TVET competency criteria pre-certified for visual evaluation.',
+      })),
+    });
+  };
+
+  const totalRubricWeight = form.scoring_rubrics.reduce(
+    (sum, item) => sum + (Number(item.weight) || 0),
+    0
+  );
+
+  const reviewRubricsWithAi = async () => {
+    if (form.scoring_rubrics.length === 0) return;
+    // Don't call backend if any rubric item is incomplete (user is actively typing a new card)
+    const hasIncomplete = form.scoring_rubrics.some(
+      (r) => !r.title?.trim() || !r.criteria?.trim()
+    );
+    if (hasIncomplete) return;
+
+    const hasDetailedDraft = form.scoring_rubrics.some(
+      (r) => (r.title?.trim().length ?? 0) >= 2 && (r.criteria?.trim().length ?? 0) >= 8
+    );
+    if (!hasDetailedDraft) return;
+
+    setReviewingRubrics(true);
+    setRubricReviewError('');
+    try {
+      const res = await client.post('/company/assessment-modules/review-rubrics', {
+        name: form.name || 'Vocational Assessment',
+        assessment_type: form.assessment_type,
+        target_label: form.target_label,
+        instruction: form.instruction,
+        scoring_rubrics: form.scoring_rubrics,
+      });
+      setRubricAiReview(res.data.data);
+      setRubricCardError('');
+    } catch (err) {
+      setRubricReviewError(err.response?.data?.message || 'Failed to review rubrics with AI.');
+    } finally {
+      setReviewingRubrics(false);
+    }
+  };
+
+  // Real-time automatic AI Rubric Audit with Debounce (1200ms)
+  // Only auto-triggers on custom or modified rubrics when user has provided meaningful visual criteria details (>= 8 chars)
+  useEffect(() => {
+    if (isApplyingSuggestionRef.current) {
+      isApplyingSuggestionRef.current = false;
+      return;
+    }
+    if (form.scoring_rubrics.length === 0) return;
+    const allStandard = form.scoring_rubrics.every((r) => r.is_standard);
+    if (allStandard) return;
+
+    const hasIncomplete = form.scoring_rubrics.some(
+      (r) => !r.title?.trim() || !r.criteria?.trim()
+    );
+    if (hasIncomplete) return;
+
+    const hasDetailedDraft = form.scoring_rubrics.some(
+      (r) => !r.is_standard && (r.title?.trim().length ?? 0) >= 2 && (r.criteria?.trim().length ?? 0) >= 8
+    );
+    if (!hasDetailedDraft) return;
+
+    const timer = setTimeout(() => {
+      reviewRubricsWithAi();
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, [form.scoring_rubrics, form.assessment_type, form.target_label]);
+
+  const applySingleAiSuggestion = (index) => {
+    const item = rubricAiReview?.items?.find((it) => it.index === index);
+    if (!item?.suggestion) return;
+    isApplyingSuggestionRef.current = true;
+    setRubricReviewError('');
+    setRubricCardError('');
+    setForm((prev) => {
+      const updated = [...prev.scoring_rubrics];
+      if (updated[index]) {
+        updated[index] = {
+          ...updated[index],
+          title: item.suggestion.title || updated[index].title,
+          criteria: item.suggestion.criteria || updated[index].criteria,
+          is_standard: true,
+        };
+      }
+      return { ...prev, scoring_rubrics: updated };
+    });
+    setRubricAiReview((prev) => {
+      if (!prev) return null;
+      const updatedItems = (prev.items || []).map((it) =>
+        it.index === index
+          ? {
+              ...it,
+              title: item.suggestion.title || it.title,
+              status: 'pass',
+              is_standard: true,
+              feedback: 'AI refinement applied. Aligned with TVET visual assessment standards.',
+              suggestion: null,
+            }
+          : it
+      );
+      const allPass = updatedItems.every((it) => it.status === 'pass');
+      return {
+        ...prev,
+        is_ready: allPass,
+        overall_feedback: allPass
+          ? 'All rubric criteria are visually observable and ready for webcam AI evaluation.'
+          : prev.overall_feedback,
+        items: updatedItems,
+      };
+    });
+  };
+
+  const applyAllAiSuggestions = () => {
+    if (!rubricAiReview?.items) return;
+    isApplyingSuggestionRef.current = true;
+    setRubricReviewError('');
+    setRubricCardError('');
+    setForm((prev) => {
+      const updated = [...prev.scoring_rubrics];
+      rubricAiReview.items.forEach((it) => {
+        if (updated[it.index] && it.suggestion) {
+          updated[it.index] = {
+            ...updated[it.index],
+            title: it.suggestion.title || updated[it.index].title,
+            criteria: it.suggestion.criteria || updated[it.index].criteria,
+            is_standard: true,
+          };
+        }
+      });
+      return { ...prev, scoring_rubrics: updated };
+    });
+    setRubricAiReview((prev) => (prev ? {
+      ...prev,
+      is_ready: true,
+      all_pass: true,
+      overall_feedback: 'All AI suggestions applied! Rubrics are 100% aligned with TVET visual grading standards.',
+      items: prev.items.map((it) => ({
+        ...it,
+        title: it.suggestion?.title || it.title,
+        status: 'pass',
+        is_standard: true,
+        feedback: 'AI refinement applied. Aligned with TVET visual assessment standards.',
+        suggestion: null,
+      })),
+    } : null));
+  };
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError({ message: '', errors: {} });
+
+    let sopArray = null;
+    if (form.assessment_type === 'sop_sequence') {
+      sopArray = form.sop_sequence_text
+        .split(/[,，\n]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      if (sopArray.length < 2) {
+        setError({
+          message: 'SOP Sequence assessment requires at least 2 sequential steps.',
+          errors: {},
+        });
+        setSaving(false);
+        return;
+      }
+    }
+
+    if (form.scoring_rubrics.length > 0) {
+      if (Math.abs(totalRubricWeight - 100) > 0.01) {
+        const msg = `Total rubric weight must equal exactly 100% (currently ${totalRubricWeight}%). Please adjust weights before saving.`;
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
+        setSaving(false);
+        setTimeout(() => {
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+        return;
+      }
+
+      const hasEmpty = form.scoring_rubrics.some((r) => !r.title?.trim() || !r.criteria?.trim());
+      if (hasEmpty) {
+        const msg = 'All rubric items must have a title and detailed visual criteria.';
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
+        setSaving(false);
+        setTimeout(() => {
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+        return;
+      }
+
+      // Check if audit is currently actively running
+      if (reviewingRubrics) {
+        const msg = 'AI Visual Audit is currently in progress. Please wait for the analysis to complete before saving.';
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
+        setSaving(false);
+        setTimeout(() => {
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+        return;
+      }
+
+      // Ensure all custom or edited rubrics have been reviewed
+      const allStandard = form.scoring_rubrics.every((r) => r.is_standard);
+      if (!allStandard && !rubricAiReview) {
+        const msg = 'Custom or modified rubrics must undergo AI Visual Audit before saving. Please wait a moment or click "Re-audit Now".';
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
+        setSaving(false);
+        setTimeout(() => {
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+        return;
+      }
+
+      // Check if AI review flagged non-visual / placeholder / gibberish items
+      if (!allStandard && rubricAiReview && !rubricAiReview.is_ready) {
+        const msg = 'All rubric criteria must pass AI Visual Audit. Please resolve the flagged non-visual items or click "Apply All AI Suggestions" before saving.';
+        setError({ message: msg, errors: {} });
+        setRubricCardError(msg);
+        setSaving(false);
+        setTimeout(() => {
+          document.getElementById('scoring-rubrics-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+        return;
+      }
+    }
+
+    const payload = {
+      name: form.name,
+      description: form.description || null,
+      instruction: form.instruction,
+      evaluation_scope: form.evaluation_scope || null,
+      ai_model_id: Number(form.ai_model_id),
+      assessment_type: form.assessment_type,
+      duration_seconds: Number(form.duration_seconds),
+      pass_threshold: Number(form.pass_threshold),
+      status: form.status,
+      target_label: form.assessment_type === 'single_action'
+        ? (form.target_label || selectedModel?.target_label || (modelLabels[0] ?? null))
+        : null,
+      sop_sequence: sopArray,
+      scoring_rubrics: form.scoring_rubrics.length > 0 ? form.scoring_rubrics : null,
+    };
+
+    try {
+      if (isEdit) {
+        await client.put(`/company/owned-assessment-modules/${id}`, payload);
+        navigate('/company/assessment-modules');
+      } else {
+        const res = await client.post('/company/owned-assessment-modules', payload);
+        setCreatedModule(res.data.data);
+        setShowCreatedModal(true);
+      }
+    } catch (err) {
+      setError(parseApiError(err));
+      setTimeout(() => {
+        const errBanner = document.getElementById('top-error-banner');
+        if (errBanner) {
+          errBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 50);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const myModels = models.filter((m) => m.owner_company_id !== null);
+  const globalModels = models.filter((m) => !m.owner_company_id);
+
+  const filteredModels = models.filter((m) => {
+    if (modelFilter === 'private') return m.owner_company_id !== null;
+    if (modelFilter === 'public') return !m.owner_company_id;
+    return true;
+  });
+
+  const modelOptions = filteredModels.map((m) => ({
+    value: String(m.id),
+    label: `${m.name} (${m.labels?.length || 0} classes)`,
+  }));
+
+  const toggleTooltip = (name) => {
+    setActiveTooltip((prev) => (prev === name ? null : name));
+  };
+
+  return (
+    <>
+      <PageHeader
+        title={isEdit ? `Edit Assessment Module: ${form.name}` : 'Create Assessment Module'}
+        action={<Button onClick={() => navigate('/company/assessment-modules')}>Cancel</Button>}
+      />
+
+      <Card>
+        {loading ? (
+          <div className="empty-state">Loading module details...</div>
+        ) : (
+          <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {error.message && <Alert>{error.message}</Alert>}
+
+            {/* Assessment Type Selector */}
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
+                Assessment Mode <span style={{ color: 'var(--color-danger)' }}>*</span>
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div
+                  onClick={() => handleTypeSelect('single_action')}
+                  style={{
+                    border: '2px solid',
+                    borderColor: form.assessment_type === 'single_action' ? '#2563eb' : '#e2e8f0',
+                    background: form.assessment_type === 'single_action' ? '#eff6ff' : '#ffffff',
+                    borderRadius: 10,
+                    padding: '14px 16px',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '20px' }}>🎯</span>
+                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'single_action' ? '#1d4ed8' : '#0f172a' }}>
+                        Single Action Holding
+                      </strong>
+                    </div>
+                    <input
+                      type="radio"
+                      name="assessment_type"
+                      checked={form.assessment_type === 'single_action'}
+                      onChange={() => handleTypeSelect('single_action')}
+                    />
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
+                    Candidate holds a single standard posture, tool grip, or safety equipment. Evaluated on sustained stability and confidence over time.
+                  </div>
+                </div>
+
+                <div
+                  onClick={() => handleTypeSelect('sop_sequence')}
+                  style={{
+                    border: '2px solid',
+                    borderColor: form.assessment_type === 'sop_sequence' ? '#2563eb' : '#e2e8f0',
+                    background: form.assessment_type === 'sop_sequence' ? '#eff6ff' : '#ffffff',
+                    borderRadius: 10,
+                    padding: '14px 16px',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '20px' }}>🔄</span>
+                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#0f172a' }}>
+                        Sequential SOP Workflow
+                      </strong>
+                    </div>
+                    <input
+                      type="radio"
+                      name="assessment_type"
+                      checked={form.assessment_type === 'sop_sequence'}
+                      onChange={() => handleTypeSelect('sop_sequence')}
+                    />
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
+                    Candidate performs a multi-step procedure in order (Step 1 ➔ Step 2 ➔ Step 3). Tracks state transitions dynamically without fixed target label.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <Input
+              label="Module Name"
+              name="name"
+              value={form.name}
+              placeholder="e.g. 3-Phase Relay Wiring Procedure"
+              onChange={onChange}
+              required
+              error={error.errors?.name?.[0]}
+            />
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
+                <label htmlFor="ai_model_id" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
+                  Bound AI Vision Model <span style={{ color: 'var(--color-danger)' }}>*</span>
+                </label>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {[
+                    { key: 'all', label: `All (${models.length})` },
+                    { key: 'private', label: `My Models (${myModels.length})` },
+                    { key: 'public', label: `System Models (${globalModels.length})` },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => {
+                        setModelFilter(tab.key);
+                        const nextFiltered = models.filter((m) => {
+                          if (tab.key === 'private') return m.owner_company_id !== null;
+                          if (tab.key === 'public') return !m.owner_company_id;
+                          return true;
+                        });
+                        if (nextFiltered.length > 0 && !nextFiltered.some((m) => String(m.id) === String(form.ai_model_id))) {
+                          setForm((f) => ({ ...f, ai_model_id: String(nextFiltered[0].id) }));
+                        }
+                      }}
+                      style={{
+                        padding: '3px 10px',
+                        borderRadius: '12px',
+                        fontSize: '11.5px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        border: '1px solid',
+                        borderColor: modelFilter === tab.key ? '#2563eb' : '#cbd5e1',
+                        background: modelFilter === tab.key ? '#eff6ff' : '#ffffff',
+                        color: modelFilter === tab.key ? '#1d4ed8' : '#64748b',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <Select
+                id="ai_model_id"
+                name="ai_model_id"
+                value={form.ai_model_id}
+                onChange={onChange}
+                options={modelOptions}
+                required
+                error={error.errors?.ai_model_id?.[0]}
+              />
+            </div>
+
+            {/* Target Skill Action Selection for Single Action Mode */}
+            {form.assessment_type === 'single_action' && (
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
+                  Target Skill Action to Detect & Maintain <span style={{ color: 'var(--color-danger)' }}>*</span>
+                </label>
+                {selectedModel?.target_label ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <span
+                        className="badge badge-blue"
+                        style={{
+                          border: '2px solid #2563eb',
+                          padding: '6px 14px',
+                          fontSize: '13px',
+                          fontWeight: 700,
+                          background: '#eff6ff',
+                          color: '#1d4ed8',
+                        }}
+                      >
+                        🎯 {selectedModel.target_label} <span style={{ fontSize: '11px', color: '#166534', marginLeft: 6 }}>✓ Pre-set in Trained Model</span>
+                      </span>
+                    </div>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      Target action is pre-configured in this model. Candidates will be assessed on maintaining &quot;{selectedModel.target_label}&quot;.
+                    </span>
+                  </div>
+                ) : modelLabels.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {modelLabels.map((lbl) => {
+                        const isSelected = form.target_label
+                          ? form.target_label === lbl
+                          : modelLabels[0] === lbl;
+                        return (
+                          <button
+                            key={lbl}
+                            type="button"
+                            onClick={() => setForm((prev) => ({ ...prev, target_label: lbl }))}
+                            className={`badge ${isSelected ? 'badge-blue' : 'badge-gray'}`}
+                            style={{
+                              cursor: 'pointer',
+                              border: isSelected ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                              padding: '6px 14px',
+                              fontSize: '13px',
+                              fontWeight: isSelected ? 700 : 500,
+                              background: isSelected ? '#eff6ff' : '#f8fafc',
+                              color: isSelected ? '#1d4ed8' : '#334155',
+                            }}
+                          >
+                            {isSelected ? '🎯 ' : ''}{lbl}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      Click to choose which trained class the candidate must perform and hold in front of the camera.
+                    </span>
+                  </div>
+                ) : (
+                  <Input
+                    name="target_label"
+                    value={form.target_label || selectedModel?.target_label || ''}
+                    placeholder="e.g. Good, Pen, Glove"
+                    onChange={onChange}
+                    required
+                  />
+                )}
+              </div>
+            )}
+
+            {/* SOP Sequence Configuration (Only shown in SOP Workflow mode) */}
+            {form.assessment_type === 'sop_sequence' && (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
+                    SOP Sequential Workflow Steps <span style={{ color: 'var(--color-danger)' }}>*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => toggleTooltip('sop')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#2563eb',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      padding: '0 4px',
+                    }}
+                    title="Click to view explanation"
+                  >
+                    ⓘ
+                  </button>
+                </div>
+                {activeTooltip === 'sop' && (
+                  <div style={{ marginBottom: 6, padding: '8px 12px', background: '#eff6ff', borderRadius: 6, fontSize: '12px', color: '#1e40af', border: '1px solid #bfdbfe' }}>
+                    In Sequential SOP mode, candidates must complete each step in order. The SkillCam dynamically shifts target from Step 1 to Step 2 to Step 3. No static target label is required.
+                  </div>
+                )}
+                <Input
+                  name="sop_sequence_text"
+                  value={form.sop_sequence_text}
+                  placeholder="e.g. Bare hands ready, Put on safety goggles, Grip tool properly (comma-separated)"
+                  onChange={onChange}
+                  required
+                />
+
+                {modelLabels.length > 0 && (
+                  <div style={{ marginTop: 8, padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: 8 }}>
+                      Available Trained Classes (Click to append into SOP Sequence):
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {modelLabels.map((lbl) => (
+                        <button
+                          key={lbl}
+                          type="button"
+                          onClick={() => {
+                            const existing = form.sop_sequence_text
+                              ? form.sop_sequence_text.split(',').map((s) => s.trim()).filter(Boolean)
+                              : [];
+                            existing.push(lbl);
+                            setForm((prev) => ({ ...prev, sop_sequence_text: existing.join(', ') }));
+                          }}
+                          className="badge badge-blue"
+                          style={{ cursor: 'pointer', border: 'none', padding: '5px 12px', fontSize: '12px' }}
+                          title={`Click to add "${lbl}" as next step`}
+                        >
+                          + {lbl}
+                        </button>
+                      ))}
+                      {form.sop_sequence_text && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((prev) => ({ ...prev, sop_sequence_text: '' }))}
+                          className="btn btn-sm"
+                          style={{ fontSize: '11.5px', padding: '3px 10px', marginLeft: 8 }}
+                        >
+                          Clear Sequence
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Step Sequence Visual Preview */}
+                    {form.sop_sequence_text && (
+                      <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Configured Flow:</span>
+                        {form.sop_sequence_text.split(',').map((s) => s.trim()).filter(Boolean).map((step, idx, arr) => (
+                          <span key={idx} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <span className="badge badge-green" style={{ fontSize: '11.5px' }}>
+                              {idx + 1}. {step}
+                            </span>
+                            {idx < arr.length - 1 && <span style={{ color: '#94a3b8', fontSize: '12px' }}>➔</span>}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <Textarea
+              label="Candidate Instruction (Shown to Students)"
+              name="instruction"
+              value={form.instruction}
+              placeholder="Explain clearly what the candidate must demonstrate in front of SkillCam..."
+              onChange={onChange}
+              required
+              rows={3}
+              error={error.errors?.instruction?.[0]}
+            />
+
+            {/* Custom Quality Rubrics (Gemini AI Evaluation) */}
+            <div id="scoring-rubrics-card" style={{ padding: '16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontSize: '16px' }}>✨</span>
+                    <label style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                      Company Quality Standards & Scoring Rubrics (Gemini VLM)
+                    </label>
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
+                    Define specific evaluation criteria for Google Gemini AI to grade candidate keyframe snapshots.
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={loadDefaultRubrics}
+                    style={{ fontSize: '11.5px' }}
+                  >
+                    Load Standard TVET Rubrics
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={reviewRubricsWithAi}
+                    disabled={reviewingRubrics || form.scoring_rubrics.length === 0}
+                    style={{
+                      fontSize: '11.5px',
+                      borderColor: '#8b5cf6',
+                      color: '#6d28d9',
+                      fontWeight: 600,
+                      background: '#f5f3ff',
+                    }}
+                  >
+                    {reviewingRubrics ? '⏳ AI Auditing Rubrics…' : '✨ Re-audit Now ("Do you mean this?")'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={addRubricItem}
+                    style={{ fontSize: '11.5px' }}
+                  >
+                    + Add Rubric Item
+                  </Button>
+                </div>
+              </div>
+
+              {/* Validation error specifically highlighted when viewport scrolls to this card */}
+              {rubricCardError && (
+                <div style={{
+                  marginBottom: 12,
+                  padding: '12px 16px',
+                  borderRadius: 8,
+                  background: '#fef2f2',
+                  border: '2px solid #ef4444',
+                  color: '#991b1b',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  boxShadow: '0 2px 8px rgba(239, 68, 68, 0.15)',
+                }}>
+                  <span style={{ fontSize: '18px' }}>⛔</span>
+                  <span>{rubricCardError}</span>
+                </div>
+              )}
+
+              {/* Patient review notice when AI is automatically analyzing */}
+              {reviewingRubrics && (
+                <div style={{
+                  marginBottom: 12,
+                  padding: '10px 14px',
+                  borderRadius: 6,
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  fontSize: '12.5px',
+                  color: '#1d4ed8',
+                }}>
+                  <span style={{ fontSize: '16px' }}>⏳</span>
+                  <span>
+                    <strong>AI Visual Audit in Progress:</strong> Please be patient. AI is analyzing your rubric criteria against Gemini Vision measurable standards in the background...
+                  </span>
+                </div>
+              )}
+
+              {form.scoring_rubrics.length === 0 ? (
+                <div style={{ padding: '14px', background: '#ffffff', borderRadius: 6, border: '1px dashed #cbd5e1', textAlign: 'center', fontSize: '12.5px', color: '#64748b' }}>
+                  No custom rubrics configured. Gemini will perform general execution quality analysis. Click <strong>&quot;Load Standard TVET Rubrics&quot;</strong> or <strong>&quot;+ Add Rubric Item&quot;</strong> above to specify your scoring breakdown.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+                  {form.scoring_rubrics.map((rubric, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '12px',
+                        background: '#ffffff',
+                        borderRadius: 6,
+                        border: '1px solid #e2e8f0',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                        <div style={{ flex: 3 }}>
+                          <Input
+                            placeholder="Criterion Title (e.g. Hand Posture Accuracy)"
+                            value={rubric.title}
+                            onChange={(e) => updateRubricItem(idx, 'title', e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="100"
+                            placeholder="Weight %"
+                            value={rubric.weight}
+                            onChange={(e) => updateRubricItem(idx, 'weight', Number(e.target.value))}
+                            required
+                          />
+                          <span style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>%</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeRubricItem(idx)}
+                          style={{
+                            background: '#fee2e2',
+                            color: '#dc2626',
+                            border: 'none',
+                            borderRadius: 4,
+                            padding: '6px 10px',
+                            cursor: 'pointer',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                          }}
+                          title="Delete rubric criterion"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <Input
+                        placeholder="Detailed standard / instruction for Gemini AI (e.g. Fingers extended straight, centered in video frame)"
+                        value={rubric.criteria}
+                        onChange={(e) => updateRubricItem(idx, 'criteria', e.target.value)}
+                      />
+                    </div>
+                  ))}
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, fontSize: '12.5px', marginTop: 4 }}>
+                    <span style={{ color: totalRubricWeight === 100 ? '#16a34a' : '#d97706', fontWeight: 700 }}>
+                      Total Rubric Weight: {totalRubricWeight}% {totalRubricWeight === 100 ? '✓' : '(Recommended: 100%)'}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {rubricReviewError && (
+                <div style={{ marginTop: 12 }}>
+                  <Alert>{rubricReviewError}</Alert>
+                </div>
+              )}
+
+              {/* Interactive AI Rubric Audit & Alignment Card */}
+              {rubricAiReview && (
+                <div
+                  style={{
+                    marginTop: 14,
+                    padding: '16px',
+                    borderRadius: 8,
+                    background: rubricAiReview.is_ready ? '#f0fdf4' : '#fffbeb',
+                    border: rubricAiReview.is_ready ? '1.5px solid #86efac' : '1.5px solid #fde68a',
+                    boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '18px' }}>{rubricAiReview.is_ready ? '🟢' : '⚠️'}</span>
+                      <strong style={{ fontSize: '14px', color: rubricAiReview.is_ready ? '#166534' : '#92400e' }}>
+                        {rubricAiReview.is_ready
+                          ? '100% AI Visual Alignment Verified (VLM-Ready)'
+                          : 'AI Rubric Audit: Visual Clarification Recommended'}
+                      </strong>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={applyAllAiSuggestions}
+                        style={{ fontSize: '11.5px', background: '#0284c7', borderColor: '#0284c7' }}
+                      >
+                        ✨ Apply All AI Suggestions
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => setRubricAiReview(null)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#64748b',
+                          cursor: 'pointer',
+                          fontSize: '12px',
+                          textDecoration: 'underline',
+                        }}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+
+                  <p style={{ margin: '8px 0 12px', fontSize: '13px', color: rubricAiReview.is_ready ? '#15803d' : '#78350f', lineHeight: 1.5 }}>
+                    {rubricAiReview.overall_feedback}
+                  </p>
+
+                  {Array.isArray(rubricAiReview.items) && rubricAiReview.items.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+                      {rubricAiReview.items.map((item, i) => {
+                        const isPass = item.status === 'pass';
+                        return (
+                          <div
+                            key={i}
+                            style={{
+                              padding: '10px 12px',
+                              background: '#ffffff',
+                              borderRadius: 6,
+                              border: isPass ? '1px solid #bbf7d0' : '1px solid #fed7aa',
+                              fontSize: '12.5px',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                              <span style={{ fontWeight: 700, color: '#1e293b' }}>
+                                #{i + 1} {item.title} ({item.weight}%)
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  padding: '2px 8px',
+                                  borderRadius: 10,
+                                  background: item.is_standard ? '#e0f2fe' : isPass ? '#dcfce7' : '#ffedd5',
+                                  color: item.is_standard ? '#0369a1' : isPass ? '#166534' : '#c2410c',
+                                }}
+                              >
+                                {item.is_standard
+                                  ? '★ Official TVET Benchmark'
+                                  : isPass
+                                  ? '✓ Visually Verifiable'
+                                  : '⚠️ Non-Visual / Needs Refinement'}
+                              </span>
+                            </div>
+                            {!item.is_standard && form.scoring_rubrics[i]?.criteria && (
+                              <div style={{ fontSize: '11.5px', color: '#64748b', fontStyle: 'italic', marginBottom: 4 }}>
+                                Evaluated criteria: &ldquo;{form.scoring_rubrics[i].criteria}&rdquo;
+                              </div>
+                            )}
+                            <div style={{ color: '#475569', fontSize: '12px', marginBottom: item.suggestion ? 6 : 0 }}>
+                              {item.feedback}
+                            </div>
+
+                            {item.suggestion && (
+                              <div
+                                style={{
+                                  marginTop: 6,
+                                  padding: '8px 10px',
+                                  background: '#f8fafc',
+                                  borderRadius: 4,
+                                  border: '1px dashed #cbd5e1',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                }}
+                              >
+                                <div style={{ fontSize: '12px' }}>
+                                  <strong style={{ color: '#4338ca' }}>💡 Do you mean:</strong>{' '}
+                                  <span style={{ fontWeight: 600, color: '#0f172a' }}>{item.suggestion.title}</span> —{' '}
+                                  <span style={{ color: '#64748b' }}>{item.suggestion.criteria}</span>
+                                </div>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => applySingleAiSuggestion(item.index)}
+                                  style={{ fontSize: '11px', padding: '2px 8px', height: '24px', flexShrink: 0 }}
+                                >
+                                  Apply
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div>
+                <Input
+                  label="Duration (Seconds, 5-300)"
+                  name="duration_seconds"
+                  type="number"
+                  min="5"
+                  max="300"
+                  value={form.duration_seconds}
+                  onChange={onChange}
+                  onBlur={(e) => {
+                    const val = Number(e.target.value);
+                    if (val && val < 5) setForm((f) => ({ ...f, duration_seconds: 5 }));
+                    else if (val > 300) setForm((f) => ({ ...f, duration_seconds: 300 }));
+                  }}
+                  required
+                  error={error.errors?.duration_seconds?.[0]}
+                />
+              </div>
+
+              <Input
+                label="Passing Score Threshold (%)"
+                name="pass_threshold"
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={form.pass_threshold}
+                onChange={onChange}
+                required
+                error={error.errors?.pass_threshold?.[0]}
+              />
+            </div>
+
+            <Select
+              label="Status *"
+              name="status"
+              value={form.status}
+              onChange={onChange}
+              options={ACTIVE_STATUSES}
+              required
+              error={error.errors?.status?.[0]}
+            />
+
+            <Textarea
+              label="Internal Description / Notes"
+              name="description"
+              value={form.description}
+              placeholder="Optional notes for your hiring team regarding this assessment..."
+              onChange={onChange}
+              rows={2}
+              error={error.errors?.description?.[0]}
+            />
+
+            {error.message && (
+              <div id="bottom-error-banner" style={{ marginTop: 16 }}>
+                <Alert>{error.message}</Alert>
+              </div>
+            )}
+
+            <div className="form-actions" style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving ? 'Saving...' : isEdit ? 'Update Module' : 'Create Module'}
+              </Button>
+              <Button type="button" onClick={() => navigate('/company/assessment-modules')}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+      </Card>
+
+      {/* Success Modal: Next Steps Guidance */}
+      {showCreatedModal && (
+        <Modal
+          title="🎉 Assessment Module Created!"
+          onClose={() => navigate('/company/assessment-modules')}
+          actions={
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', width: '100%', flexWrap: 'nowrap' }}>
+              <Button
+                onClick={() => navigate('/company/assessment-modules')}
+                style={{ whiteSpace: 'nowrap', padding: '8px 14px', fontSize: '13px' }}
+              >
+                View Modules
+              </Button>
+              <Button
+                onClick={() => navigate('/company/jobs')}
+                style={{ whiteSpace: 'nowrap', padding: '8px 14px', fontSize: '13px' }}
+              >
+                View Job Vacancies
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => navigate('/company/jobs/new')}
+                style={{ whiteSpace: 'nowrap', padding: '8px 16px', fontSize: '13px', fontWeight: 600 }}
+              >
+                + Create Job Vacancy Now →
+              </Button>
+            </div>
+          }
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <p style={{ margin: 0, fontSize: '14.5px', color: '#1e293b' }}>
+              Your assessment module <strong>&quot;{createdModule?.name}&quot;</strong> ({createdModule?.assessment_type === 'sop_sequence' ? 'SOP Sequence' : 'Single Action'}) has been successfully configured!
+            </p>
+            <div style={{ padding: '14px 16px', background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, fontSize: '13.5px', color: '#166534', lineHeight: 1.6 }}>
+              <strong>👉 Recommended Next Step:</strong><br />
+              Attach this module to an active job vacancy so candidate applications can take the practical assessment, or create a brand new job vacancy!
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
