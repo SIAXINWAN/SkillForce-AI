@@ -14,9 +14,17 @@ class WorkforceSeeder extends Seeder
 {
     public function run(): void
     {
-        $company = User::where('email', 'company@skillforce.test')->first();
-        $student1 = User::where('email', 'student@skillforce.test')->first();
-        $student2 = User::where('email', 'student2@skillforce.test')->first();
+        $company = User::where('email', 'fightillendx7@gmail.com')->first()
+            ?? User::where('email', 'company@skillforce.test')->first()
+            ?? User::where('role', 'company')->first();
+
+        $student1 = User::where('email', 'happysia7@gmail.com')->first()
+            ?? User::where('email', 'student@skillforce.test')->first()
+            ?? User::where('role', 'student')->first();
+
+        $student2 = User::where('email', 'student2@skillforce.test')->first()
+            ?? User::where('role', 'student')->skip(1)->first()
+            ?? $student1;
 
         $worker1 = Worker::create([
             'company_id' => $company->id,

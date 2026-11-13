@@ -12,8 +12,13 @@ class JobSeeder extends Seeder
 {
     public function run(): void
     {
-        $company = User::where('email', 'company@skillforce.test')->first();
-        $student = User::where('email', 'student@skillforce.test')->first();
+        $company = User::where('email', 'fightillendx7@gmail.com')->first()
+            ?? User::where('email', 'company@skillforce.test')->first()
+            ?? User::where('role', 'company')->first();
+
+        $student = User::where('email', 'happysia7@gmail.com')->first()
+            ?? User::where('email', 'student@skillforce.test')->first()
+            ?? User::where('role', 'student')->first();
 
         $job = JobVacancy::create([
             'company_id' => $company->id,
@@ -22,6 +27,7 @@ class JobSeeder extends Seeder
             'requirements' => 'Basic wiring knowledge, safety awareness.',
             'location' => 'Demo City',
             'employment_type' => 'contract',
+            'contract_duration' => 6,
             'status' => 'open',
             'closing_date' => '2026-12-31',
         ]);
