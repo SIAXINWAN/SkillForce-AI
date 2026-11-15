@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Company\AssignmentController;
+use App\Http\Controllers\Api\Company\BadgeController;
 use App\Http\Controllers\Api\Company\ClientOrderController;
 use App\Http\Controllers\Api\Company\ReceiptController;
 use App\Http\Controllers\Api\Company\ReceiptPaymentController;
@@ -41,4 +42,11 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
     Route::post('receipts/pay', [ReceiptPaymentController::class, 'pay']);
     Route::get('receipts/{id}/download-proof', [ReceiptPaymentController::class, 'downloadProof']);
     Route::get('receipts/payment-history', [ReceiptPaymentController::class, 'history']);
+
+    Route::prefix('badges')->group(function () {
+        Route::get('/', [BadgeController::class, 'index']);
+        Route::post('/', [BadgeController::class, 'store']);
+        Route::get('/{id}', [BadgeController::class, 'show']);
+        Route::get('/{id}/download', [BadgeController::class, 'download']);
+    });
 });

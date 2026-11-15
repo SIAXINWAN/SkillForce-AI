@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Student\BadgeController;
 use App\Http\Controllers\Api\Student\PortfolioController;
 use App\Http\Controllers\Api\Student\ReceiptController;
 use App\Http\Controllers\Api\Student\TaskController;
@@ -24,4 +25,10 @@ Route::prefix('student')->middleware(['auth:sanctum', 'role:student'])->group(fu
     Route::get('receipts/{id}/download', [ReceiptController::class, 'download']);
     Route::get('receipts/{id}/download-proof', [ReceiptController::class, 'downloadStudentProof']);
     Route::delete('receipts/{id}', [ReceiptController::class, 'destroy']);
+
+    Route::prefix('badges')->group(function () {
+        Route::get('/', [BadgeController::class, 'index']);
+        Route::get('/{id}', [BadgeController::class, 'show']);
+        Route::get('/{id}/download', [BadgeController::class, 'download']);
+    });
 });
