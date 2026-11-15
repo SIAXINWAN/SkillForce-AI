@@ -7,20 +7,22 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
-        Schema::create('expense_badges', function (Blueprint $table) {
+        Schema::create('achievements', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('worker_id')
+                ->constrained('workers')
+                ->cascadeOnDelete();
             $table->foreignId('assignment_id')
+                ->nullable()
                 ->constrained('order_assignments')
-                ->cascadeOnDelete();
-            $table->foreignId('student_id')
-                ->constrained('users')
-                ->cascadeOnDelete();
-            $table->foreignId('company_id')
-                ->constrained('users')
                 ->cascadeOnDelete();
             $table->string('title');
             $table->text('description');
-            $table->string('badge_image');
+            $table->text('feedback')->nullable();
+            $table->string('type'); // badge or certificate
+            $table->string('file_type'); // image or pdf
+            $table->string('file_path');
+            $table->string('verification_hash')->unique();
             $table->timestamp('issued_at');
             $table->timestamps();
         });
@@ -28,6 +30,6 @@ return new class extends Migration {
 
     public function down(): void
     {
-        Schema::dropIfExists('expense_badges');
+        Schema::dropIfExists('achievements');
     }
 };
