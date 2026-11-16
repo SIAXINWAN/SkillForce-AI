@@ -1,8 +1,9 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Suspense, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
 import { MENUS } from '../../utils/roles';
+import Modal from '../ui/Modal';
 import NotificationBell from './NotificationBell';
 import ErrorBoundary from '../common/ErrorBoundary';
 
@@ -185,6 +186,27 @@ export default function AppLayout() {
     });
   };
 
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogoutConfirm = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+      setShowLogoutModal(false);
+    }
+  };
+
+  const menuItems = useMemo(() => {
+    const list = MENUS[user.role] || [];
+    if (user.role === 'student' && !user.is_worker) {
+      return list.filter((m) => !m.workerOnly);
+    }
+    return list;
+  }, [user.role, user.is_worker]);
+
   const profilePath =
     user.role === 'company'
       ? '/company/profile'
@@ -247,7 +269,7 @@ export default function AppLayout() {
         <div className="sidebar-content">
           {/* Main Navigation Menu (Includes Account -> My Profile) */}
           <div className="sidebar-nav">
-            {MENUS[user.role].map((m, idx) => {
+            {menuItems.map((m, idx) => {
               if (m.section) {
                 return collapsed ? (
                   <div key={`sec-${idx}`} className="sidebar-divider" />
@@ -303,7 +325,7 @@ export default function AppLayout() {
             <button
               type="button"
               className="sidebar-link sidebar-logout-btn"
-              onClick={logout}
+              onClick={() => setShowLogoutModal(true)}
               title={collapsed ? 'Logout' : undefined}
               aria-label="Logout"
             >
@@ -326,6 +348,22 @@ export default function AppLayout() {
           </Suspense>
         </ErrorBoundary>
       </main>
+
+      {showLogoutModal && (
+        <Modal
+          title="Sign Out"
+          size="sm"
+          onClose={() => !loggingOut && setShowLogoutModal(false)}
+          onConfirm={handleLogoutConfirm}
+          confirmText={loggingOut ? 'Signing out...' : 'Log Out'}
+          confirmVariant="danger"
+          busy={loggingOut}
+        >
+          <p style={{ margin: 0, color: '#475569', fontSize: '14px', lineHeight: 1.5 }}>
+            Are you sure you want to sign out of your Talentry account?
+          </p>
+        </Modal>
+      )}
     </div>
   );
 

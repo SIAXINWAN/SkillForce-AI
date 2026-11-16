@@ -46,7 +46,8 @@ export default function LoginPage() {
           <img
             src="/talentry-logo-full.jpg"
             alt="Talentry Logo"
-            style={{ maxWidth: 240, height: 'auto', display: 'inline-block' }}
+            className="auth-brand-logo"
+            style={{ maxWidth: 240, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
           />
         </div>
         <Card title="Sign in to Talentry">

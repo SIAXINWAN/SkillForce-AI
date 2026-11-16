@@ -125,40 +125,46 @@ export default function StudentDashboardView({ data }) {
             <div>
               <strong style={{ fontSize: '15px', color: '#0f172a' }}>Welcome to Talentry TVET Career Platform!</strong>
               <p className="text-muted" style={{ margin: '2px 0 0', fontSize: '13px' }}>
-                Get certified with SkillCam AI and land hands-on apprenticeship roles in 3 easy steps:
+                Complete practical skill assessments and land hands-on apprenticeship roles in 3 easy steps:
               </p>
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
-            <div style={{ padding: '14px', borderRadius: 8, background: '#eff6ff', border: '1px solid #bfdbfe' }}>
-              <div style={{ fontWeight: 700, fontSize: '13px', color: '#1e40af' }}>1. Explore TVET Jobs</div>
-              <div style={{ fontSize: '12px', color: '#3b82f6', marginTop: 4 }}>
-                Browse verified employer vacancies matching your electrical, welding, or mechanical specialization.
+            <div style={{ padding: '14px', borderRadius: 8, background: '#eff6ff', border: '1px solid #bfdbfe', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '13px', color: '#1e40af' }}>1. Explore TVET Jobs</div>
+                <div style={{ fontSize: '12px', color: '#3b82f6', marginTop: 4, lineHeight: 1.5 }}>
+                  Browse verified employer vacancies matching your electrical, welding, or mechanical specialization.
+                </div>
               </div>
-              <Button size="sm" variant="primary" style={{ marginTop: 10 }} onClick={() => navigate('/student/jobs')}>
+              <Button size="sm" variant="primary" style={{ marginTop: 12 }} onClick={() => navigate('/student/jobs')}>
                 Browse Jobs →
               </Button>
             </div>
 
-            <div style={{ padding: '14px', borderRadius: 8, background: '#f5f3ff', border: '1px solid #ddd6fe' }}>
-              <div style={{ fontWeight: 700, fontSize: '13px', color: '#5b21b6' }}>2. Take SkillCam Assessment</div>
-              <div style={{ fontSize: '12px', color: '#6d28d9', marginTop: 4 }}>
-                Perform real workshop tasks in front of your webcam to prove your practical capability.
+            <div style={{ padding: '14px', borderRadius: 8, background: '#f5f3ff', border: '1px solid #ddd6fe', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '13px', color: '#5b21b6' }}>2. Practical Assessment</div>
+                <div style={{ fontSize: '12px', color: '#6d28d9', marginTop: 4, lineHeight: 1.5 }}>
+                  Perform real workshop tasks in front of your webcam to prove your practical skills to employers.
+                </div>
               </div>
-              <Button size="sm" variant="secondary" style={{ marginTop: 10 }} onClick={() => navigate('/student/applications')}>
-                My Assessments →
-              </Button>
+              <div style={{ marginTop: 12, padding: '6px 10px', background: 'rgba(255,255,255,0.7)', border: '1px dashed #c4b5fd', borderRadius: 6, fontSize: '11.5px', color: '#6d28d9', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span>🔒</span> Unlocks when invited by employer
+              </div>
             </div>
 
-            <div style={{ padding: '14px', borderRadius: 8, background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
-              <div style={{ fontWeight: 700, fontSize: '13px', color: '#166534' }}>3. Build Digital Portfolio</div>
-              <div style={{ fontSize: '12px', color: '#15803d', marginTop: 4 }}>
-                Get hired, complete verified tasks, log proofs, and earn shareable workplace credential badges.
+            <div style={{ padding: '14px', borderRadius: 8, background: '#f0fdf4', border: '1px solid #bbf7d0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '13px', color: '#166534' }}>3. Digital Portfolio</div>
+                <div style={{ fontSize: '12px', color: '#15803d', marginTop: 4, lineHeight: 1.5 }}>
+                  Get hired, complete verified tasks, log proofs, and earn shareable workplace credential badges.
+                </div>
               </div>
-              <Button size="sm" variant="secondary" style={{ marginTop: 10 }} onClick={() => navigate('/student/portfolio')}>
-                View Portfolio →
-              </Button>
+              <div style={{ marginTop: 12, padding: '6px 10px', background: 'rgba(255,255,255,0.7)', border: '1px dashed #86efac', borderRadius: 6, fontSize: '11.5px', color: '#15803d', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span>🔒</span> Unlocks upon employment & tasks
+              </div>
             </div>
           </div>
         </Card>

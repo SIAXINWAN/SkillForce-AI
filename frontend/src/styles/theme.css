@@ -154,12 +154,26 @@ h2 { font-size: 16px; margin: 0; }
   height: 34px;
   object-fit: contain;
   flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
 }
 .brand-wordmark-img {
   height: 22px;
   width: auto;
   object-fit: contain;
   display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+.auth-brand-logo {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
 }
 .brand-title-text {
   font-size: 19px;

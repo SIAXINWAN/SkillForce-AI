@@ -54,18 +54,26 @@ export default function CompanyDashboardView({ data }) {
             style={{
               padding: '16px',
               borderRadius: 10,
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
+              background: isNewCompany ? '#eff6ff' : '#f8fafc',
+              border: isNewCompany ? '1.5px solid #3b82f6' : '1px solid #e2e8f0',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
               gap: 12,
+              boxShadow: isNewCompany ? '0 2px 8px rgba(59, 130, 246, 0.15)' : 'none',
             }}
           >
             <div>
-              <span className="badge badge-blue" style={{ fontSize: '11px', marginBottom: 8, display: 'inline-block' }}>
-                Step 1 · AI Vision
-              </span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span className="badge badge-blue" style={{ fontSize: '11px' }}>
+                  Step 1 · AI Vision
+                </span>
+                {isNewCompany && (
+                  <span className="badge badge-green" style={{ fontSize: '10px', fontWeight: 700 }}>
+                    Start Here
+                  </span>
+                )}
+              </div>
               <div style={{ fontWeight: 700, fontSize: '14px', color: '#1e293b' }}>
                 Train Custom AI Model
               </div>
@@ -73,7 +81,11 @@ export default function CompanyDashboardView({ data }) {
                 Record webcam samples to teach AI your workshop tools, safety PPE, or hand gestures.
               </div>
             </div>
-            <Button size="sm" onClick={() => navigate('/company/ai-models/train')}>
+            <Button
+              size="sm"
+              variant={isNewCompany ? 'primary' : 'secondary'}
+              onClick={() => navigate('/company/ai-models/train')}
+            >
               Train Model →
             </Button>
           </div>
@@ -131,7 +143,11 @@ export default function CompanyDashboardView({ data }) {
                 Bind assessment modules. Candidates perform live in SkillCam before you interview and hire.
               </div>
             </div>
-            <Button size="sm" variant="primary" onClick={() => navigate('/company/jobs/new')}>
+            <Button
+              size="sm"
+              variant={isNewCompany ? 'secondary' : 'primary'}
+              onClick={() => navigate('/company/jobs/new')}
+            >
               Post Job Vacancy →
             </Button>
           </div>

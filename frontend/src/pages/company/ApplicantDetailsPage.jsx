@@ -22,6 +22,24 @@ function summarizeTimeline(timeline) {
   return segments;
 }
 
+function formatInterviewTime(isoString) {
+  if (!isoString) return '-';
+  try {
+    const d = new Date(isoString);
+    return d.toLocaleString('en-US', {
+      weekday: 'short',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    });
+  } catch {
+    return isoString;
+  }
+}
+
 export default function ApplicantDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -188,7 +206,9 @@ export default function ApplicantDetailsPage() {
       <Alert>{error}</Alert>
       <Card>
         <h2>{data.student?.name}</h2>
-        <p className="text-muted">{data.student?.email} · {data.student?.institution || '-'} · {data.student?.programme || '-'}</p>
+        <p className="text-muted">
+          {[data.student?.email, data.student?.institution, data.student?.programme].filter(Boolean).join(' · ')}
+        </p>
         <p><strong>Cover note:</strong> {data.cover_note || 'No cover note.'}</p>
 
         {/* Candidate Resume */}
@@ -551,6 +571,62 @@ export default function ApplicantDetailsPage() {
           {status === 'rejected' && (
             <div style={{ marginTop: 12, padding: '10px 16px', background: '#fef2f2', border: '1px solid #fecdd3', borderRadius: 8, color: '#dc2626', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
               ✕ Candidate application was Rejected.
+            </div>
+          )}
+
+          {/* Scheduled Interview Details Card */}
+          {data.interview && (
+            <div
+              style={{
+                marginTop: 14,
+                padding: '16px 20px',
+                background: '#f0f9ff',
+                border: '1.5px solid #bae6fd',
+                borderRadius: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: '18px' }}>📅</span>
+                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#0369a1' }}>
+                    Scheduled Interview Information
+                  </span>
+                </div>
+                <span className="badge badge-purple" style={{ fontSize: '11px', fontWeight: 600 }}>
+                  Confirmed Session
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginTop: 4 }}>
+                <div style={{ background: '#ffffff', padding: '10px 14px', borderRadius: 8, border: '1px solid #e0f2fe' }}>
+                  <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+                    Date & Time
+                  </div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0c4a6e', marginTop: 2 }}>
+                    🕒 {formatInterviewTime(data.interview.at)}
+                  </div>
+                </div>
+                <div style={{ background: '#ffffff', padding: '10px 14px', borderRadius: 8, border: '1px solid #e0f2fe' }}>
+                  <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+                    Location / Meeting Link / Notes
+                  </div>
+                  <div style={{ fontSize: '13px', color: '#334155', marginTop: 2, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                    {data.interview.details ? (
+                      data.interview.details.startsWith('http') ? (
+                        <a href={data.interview.details} target="_blank" rel="noopener noreferrer" style={{ color: '#0284c7', fontWeight: 600, textDecoration: 'underline' }}>
+                          🔗 {data.interview.details}
+                        </a>
+                      ) : (
+                        <span>📍 {data.interview.details}</span>
+                      )
+                    ) : (
+                      <span className="text-muted" style={{ fontStyle: 'italic' }}>No additional meeting link or notes provided.</span>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
