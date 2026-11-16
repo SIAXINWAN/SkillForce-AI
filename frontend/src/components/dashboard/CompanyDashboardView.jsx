@@ -159,10 +159,10 @@ export default function CompanyDashboardView({ data }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
-              Operations & Performance Analytics
+              Performance & Pipeline Analytics
             </h2>
             <p className="text-muted" style={{ margin: '3px 0 0', fontSize: '13px' }}>
-              Toggle between recruitment funnel (Before Hired) and worker execution & claims (After Hired)
+              Comprehensive insights across talent acquisition and active workforce operations
             </p>
           </div>
 
@@ -195,7 +195,7 @@ export default function CompanyDashboardView({ data }) {
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>🎯</span> Before Hired (Recruitment)
+              <span>🎯</span> Talent Acquisition
             </button>
             <button
               type="button"
@@ -216,7 +216,7 @@ export default function CompanyDashboardView({ data }) {
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>💼</span> After Hired (Worker Ops)
+              <span>💼</span> Workforce Operations
             </button>
           </div>
         </div>
