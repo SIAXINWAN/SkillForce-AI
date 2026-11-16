@@ -16,6 +16,9 @@ import PaymentHistoryPage from '../pages/company/PaymentHistoryPage.jsx';
 import ReceiptListPage from '../pages/company/ReceiptListPage.jsx';
 import ReceiptDetailPage from '../pages/company/ReceiptDetailPage.jsx';
 import ReceiptPayPage from '../pages/company/ReceiptPayPage.jsx';
+import AchievementListPage from '../pages/company/AchievementListPage.jsx';
+import AchievementCreatePage from '../pages/company/AchievementCreatePage.jsx';
+import AchievementDetailPage from '../pages/company/AchievementDetailPage.jsx';
 
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,
@@ -36,5 +39,8 @@ export default [
     <Route key="receipts" path="receipts" element={<ReceiptListPage/>} />,
     <Route key="receipts-detail" path="receipts/:id" element={<ReceiptDetailPage/>} />,
     <Route key="receipts-pay" path="receipts/pay" element={<ReceiptPayPage/>} />,
-    <Route key="payment-history" path="receipts/payment-history" element={<PaymentHistoryPage/>} />
+    <Route key="payment-history" path="receipts/payment-history" element={<PaymentHistoryPage/>} />,
+    <Route key="achievements" path="badges" element={<AchievementListPage/>} />,
+    <Route key="achievements-new" path="badges/new" element={<AchievementCreatePage/>} />,
+    <Route key="achievements-detail" path="badges/:id" element={<AchievementDetailPage/>} />
 ];

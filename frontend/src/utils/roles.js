@@ -20,6 +20,7 @@ export const MENUS = {
     { to: '/company/reviews', label: 'Task Reviews' },
     { to: '/company/receipts', label: 'Expense Receipts' },
     { to: '/company/receipts/payment-history', label: 'Payment History' },
+    { to: '/company/badges', label: 'Achievement' },
     { to: '/company/profile', label: 'My Profile' },
   ],
   student: [
