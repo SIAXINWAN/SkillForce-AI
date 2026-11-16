@@ -1,29 +1,78 @@
-import {useState} from 'react';
-import {useNavigate, useParams} from 'react-router-dom';
-import {useQuery} from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
-import {parseApiError} from '../../utils/apiError';
+import { parseApiError } from '../../utils/apiError';
 import {
     Alert, Badge, Button, Card,
 } from '../../components/ui';
 import ProgressLogList from './ProgressLogList';
-import {formatDateTime} from '../../utils/format';
+import { formatDateTime } from '../../utils/format';
 import ProgressLogPopup from "./ProgressLogPopup.jsx";
 
 export default function TaskDetailPage() {
-    const {id} = useParams();
+    const { id } = useParams();
     const navigate = useNavigate();
     const [notice] = useState('');
     const [popupOpen, setPopupOpen] = useState(false);
-    const {data, isLoading: loading, error: queryError, refetch} = useQuery({
+    const [downloadError, setDownloadError] = useState('');
+
+    const { data, isLoading: loading, error: queryError, refetch } = useQuery({
         queryKey: ['student-task', id],
         queryFn: async () => (await client.get(`/student/tasks/${id}`)).data.data,
     });
-    const error = queryError ? parseApiError(queryError).message : '';
+    const error = (queryError ? parseApiError(queryError).message : '') || downloadError;
+
+    const [receipts, setReceipts] = useState([]);
+    const [receiptsLoading, setReceiptsLoading] = useState(false);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const loadReceipts = async () => {
+            setReceiptsLoading(true);
+            try {
+                const res = await client.get(`/student/tasks/${id}/receipts`);
+                if (isMounted) {
+                    setReceipts(res.data?.data?.items || []);
+                }
+            } catch {
+                if (isMounted) setReceipts([]);
+            } finally {
+                if (isMounted) setReceiptsLoading(false);
+            }
+        };
+
+        loadReceipts();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [id]);
 
     const handleLogCreated = () => {
         setPopupOpen(false);
         refetch();
+    };
+
+    const downloadReceipt = async (receiptId) => {
+        try {
+            const res = await client.get(`/student/receipts/${receiptId}/download`, {
+                responseType: 'blob',
+            });
+            const url = window.URL.createObjectURL(new Blob([res.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            const disposition = res.headers['content-disposition'] || '';
+            const filenameMatch = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+            link.setAttribute('download', filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : `receipt-${receiptId}`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+        } catch (err) {
+            setDownloadError(parseApiError(err).message);
+        }
     };
 
     if (loading) return <div className="empty-state">Loading...</div>;
@@ -120,6 +169,57 @@ export default function TaskDetailPage() {
             </div>
 
             <div style={{height: 16}}/>
+            <Card title="Receipts for This Task">
+                {receiptsLoading ? (
+                    <div className="empty-state">Loading receipts...</div>
+                ) : receipts.length === 0 ? (
+                    <div className="empty-state">No receipts for this task yet.</div>
+                ) : (
+                    <div style={{display: 'flex', flexDirection: 'column', gap: 6}}>
+                        {receipts.map((r) => (
+                            <div
+                                key={r.id}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    padding: 8,
+                                    border: '1px solid #e5e7e5',
+                                    borderRadius: 4,
+                                    background: '#fafafa',
+                                    cursor: 'pointer',
+                                }}
+                                onClick={() => navigate(`/student/receipts/${r.id}`)}
+                            >
+                                <div style={{flex: 1, minWidth: 0, marginRight: 12}}>
+                                    <p style={{margin: 0, fontSize: '0.9em', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                                        {r.description ?? 'No description'}
+                                    </p>
+                                    <p style={{margin: 2, fontSize: '0.85em', color: '#6B7280'}}>
+                                        RM {Number(r.amount || 0).toFixed(2)} · {r.expense_date ?? '-'}
+                                    </p>
+                                </div>
+                                <div style={{display: 'flex', gap: 6, alignItems: 'center'}}>
+                                    <Badge status={r.status} />
+                                    <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            downloadReceipt(r.id);
+                                        }}
+                                        title="Download receipt file"
+                                    >
+                                        Download
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </Card>
+
+            <div style={{height: 16}}/>
 
             <div style={{display: 'flex', gap: 24, flexWrap: 'wrap'}}>
                 <div style={{flex: canSubmitOrLog ? 1 : 1, minWidth: 280, width: canSubmitOrLog ? '50%' : '100%'}}>
@@ -134,6 +234,12 @@ export default function TaskDetailPage() {
                                             disabled={isLocked}
                                             title={isLocked ? 'Progress must be 100% to submit' : undefined}>
                                         Submit Work
+                                    </Button>
+                                )}
+                                {!isWorkerInactive && canSubmitOrLog && (
+                                    <Button variant="secondary" onClick={() => navigate(`/student/tasks/${id}/receipts`)}
+                                            title="Submit expense receipt for this task">
+                                        Submit Receipt
                                     </Button>
                                 )}
                                 {!isWorkerInactive && (

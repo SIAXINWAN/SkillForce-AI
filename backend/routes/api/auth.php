@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\Company\BadgeController as CompanyBadgeController;
 use App\Http\Controllers\Api\Company\ProfileController as CompanyProfileController;
+use App\Http\Controllers\Api\Student\BadgeController as StudentBadgeController;
 use App\Http\Controllers\Api\Student\ProfileController as StudentProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,3 +37,5 @@ $rolePing = fn(string $role) => fn() => response()->json([
 Route::middleware(['auth:sanctum', 'role:superadmin'])->get('admin/ping', $rolePing('superadmin'));
 Route::middleware(['auth:sanctum', 'role:company'])->get('company/ping', $rolePing('company'));
 Route::middleware(['auth:sanctum', 'role:student'])->get('student/ping', $rolePing('student'));
+
+Route::get('badges/{hash}/verify', [StudentBadgeController::class, 'verify']);

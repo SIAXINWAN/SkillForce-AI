@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\Company\AssignmentController;
+use App\Http\Controllers\Api\Company\BadgeController;
 use App\Http\Controllers\Api\Company\ClientOrderController;
+use App\Http\Controllers\Api\Company\ReceiptController;
+use App\Http\Controllers\Api\Company\ReceiptPaymentController;
 use App\Http\Controllers\Api\Company\ReviewController;
 use App\Http\Controllers\Api\Company\WorkerController;
 use App\Http\Controllers\Api\Student\TaskProgressLogController;
@@ -27,4 +30,23 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
 
     Route::get('assignments/{id}/progress-log', [TaskProgressLogController::class, 'companyIndex']);
     Route::get('proof-files/{id}', [TaskProgressLogController::class, 'downloadCompany']);
+
+    Route::prefix('receipts')->group(function () {
+        Route::get('/', [ReceiptController::class, 'index']);
+        Route::get('/payment-history', [ReceiptPaymentController::class, 'history']);
+        Route::get('/{id}', [ReceiptController::class, 'show']);
+        Route::get('/{id}/download', [ReceiptController::class, 'download']);
+        Route::patch('/{id}/approve', [ReceiptController::class, 'approve']);
+        Route::patch('/{id}/reject', [ReceiptController::class, 'reject']);
+    });
+    Route::post('receipts/pay', [ReceiptPaymentController::class, 'pay']);
+    Route::get('receipts/{id}/download-proof', [ReceiptPaymentController::class, 'downloadProof']);
+    Route::get('receipts/payment-history', [ReceiptPaymentController::class, 'history']);
+
+    Route::prefix('badges')->group(function () {
+        Route::get('/', [BadgeController::class, 'index']);
+        Route::post('/', [BadgeController::class, 'store']);
+        Route::get('/{id}', [BadgeController::class, 'show']);
+        Route::get('/{id}/download', [BadgeController::class, 'download']);
+    });
 });

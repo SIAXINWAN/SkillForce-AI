@@ -23,6 +23,10 @@ import AssignmentCreatePage from '../pages/company/AssignmentCreatePage';
 import AssignmentUpdatePage from '../pages/company/AssignmentUpdatePage';
 import CandidateResumePage from '../pages/company/CandidateResumePage';
 import CompanyNotificationsPage from '../pages/company/CompanyNotificationsPage';
+import PaymentHistoryPage from '../pages/company/PaymentHistoryPage.jsx';
+import ReceiptListPage from '../pages/company/ReceiptListPage.jsx';
+import ReceiptDetailPage from '../pages/company/ReceiptDetailPage.jsx';
+import ReceiptPayPage from '../pages/company/ReceiptPayPage.jsx';
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
@@ -50,4 +54,8 @@ export default [
   <Route key="company-modules" path="assessment-modules" element={<CompanyAssessmentModuleListPage />} />,
   <Route key="company-modules-new" path="assessment-modules/new" element={<CompanyAssessmentModuleFormPage />} />,
   <Route key="company-modules-edit" path="assessment-modules/:id/edit" element={<CompanyAssessmentModuleFormPage />} />,
+  <Route key="receipts" path="receipts" element={<ReceiptListPage />} />,
+  <Route key="receipts-detail" path="receipts/:id" element={<ReceiptDetailPage />} />,
+  <Route key="receipts-pay" path="receipts/pay" element={<ReceiptPayPage />} />,
+  <Route key="payment-history" path="receipts/payment-history" element={<PaymentHistoryPage />} />,
 ];

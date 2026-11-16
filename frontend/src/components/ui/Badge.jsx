@@ -6,7 +6,7 @@ const COLORS = {
   hired: 'green', approved: 'green', completed: 'green', active: 'green',
   rejected: 'red', cancelled: 'red', suspended: 'red', closed: 'red',
   passed: 'green', failed: 'red', not_done: 'gray',
-  inactive: 'gray', uploaded: 'green', missing: 'red',
+  inactive: 'gray', uploaded: 'green', missing: 'red', paid: 'green',
   // Availability colors
   available: 'green',
   busy: 'orange',
