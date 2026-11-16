@@ -8,6 +8,7 @@ use App\Http\Resources\ApplicationResource;
 use App\Models\Application;
 use App\Models\Worker;
 use App\Services\ApplicationEventBuilder;
+use App\Services\NotificationService;
 use App\Services\ResumeFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,33 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApplicationController extends Controller
 {
+    // List all candidates across all company jobs (GET /company/applications)
+    public function candidates(Request $request): JsonResponse
+    {
+        $companyJobIds = $request->user()->jobVacancies()->pluck('id');
+
+        $query = Application::whereIn('job_vacancy_id', $companyJobIds)
+            ->with(['student.studentProfile', 'jobVacancy', 'assessmentResults.assessmentModule']);
+
+        if ($jobId = $request->query('job_id')) {
+            $query->where('job_vacancy_id', $jobId);
+        }
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($search = $request->query('search')) {
+            $query->whereHas('student', fn($q) => $q->where('name', 'like', "%{$search}%"));
+        }
+
+        $applications = $query
+            ->orderByRaw('job_match_percent is null')
+            ->orderByDesc('job_match_percent')
+            ->orderByDesc('id')
+            ->paginate(15);
+
+        return $this->paginated($applications, ApplicationResource::class);
+    }
+
     // List candidates of one job (GET /company/jobs/{id}/applications)
     public function index(Request $request, string $jobId): JsonResponse
     {
@@ -117,6 +145,8 @@ class ApplicationController extends Controller
                     'to_status' => $newStatus,
                     'changed_by' => $request->user()->id,
                 ]);
+
+                NotificationService::notifyStudentStatusChange($application, $newStatus, $event);
             } elseif ($interviewing && ($timeChanged || $detailsChanged)) {
                 $application->events()->create([
                     ...ApplicationEventBuilder::forInterviewUpdate($job->title, $companyName),
@@ -125,6 +155,8 @@ class ApplicationController extends Controller
                     'to_status' => $newStatus,
                     'changed_by' => $request->user()->id,
                 ]);
+
+                NotificationService::notifyStudentInterviewUpdated($application);
             }
 
             // Hired students automatically become workers of the company
@@ -155,13 +187,31 @@ class ApplicationController extends Controller
 
     private function transform(Application $application): array
     {
-        return (new ApplicationResource(
-            $application->load([
-                'jobVacancy.company.companyProfile',
-                'student.studentProfile',
-                'assessmentResults.assessmentModule',
-                'events' => fn($q) => $q->latest('id'),
-            ])
-        ))->resolve();
+        $application->load([
+            'jobVacancy.company.companyProfile',
+            'jobVacancy.assessmentModules',
+            'student.studentProfile',
+            'assessmentResults.assessmentModule',
+            'events' => fn($q) => $q->latest('id'),
+        ]);
+
+        // Self-healing check: if any result is stuck in 'processing' for > 10s, execute and finalize
+        foreach ($application->assessmentResults as $r) {
+            if (($r->raw_result['vlm_status'] ?? null) === 'processing') {
+                $completedAt = $r->completed_at ? \Carbon\Carbon::parse($r->completed_at) : null;
+                if ($completedAt && $completedAt->diffInSeconds(now()) >= 10) {
+                    \App\Jobs\ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+                        $r->id,
+                        $r->assessment_module_id,
+                        $r->raw_result['keyframes_payload'] ?? [],
+                        $r->raw_result['metrics'] ?? ['score' => $r->skillcam_score, 'passed' => $r->passed],
+                        $r->raw_result['keyframe_urls'] ?? []
+                    );
+                }
+            }
+        }
+        $application->refresh();
+
+        return (new ApplicationResource($application))->resolve();
     }
 }

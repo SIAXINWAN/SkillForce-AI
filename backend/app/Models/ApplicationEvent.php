@@ -10,7 +10,12 @@ class ApplicationEvent extends Model
 
     protected function casts(): array
     {
-        return ['notify_student' => 'boolean', 'read_at' => 'datetime'];
+        return [
+            'notify_student' => 'boolean',
+            'notify_company' => 'boolean',
+            'read_at' => 'datetime',
+            'company_read_at' => 'datetime',
+        ];
     }
 
     public function application()

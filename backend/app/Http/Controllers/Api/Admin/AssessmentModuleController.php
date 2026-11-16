@@ -7,6 +7,7 @@ use App\Http\Requests\AssessmentModuleRequest;
 use App\Http\Resources\AssessmentModuleResource;
 use App\Models\ApplicationAssessmentResult;
 use App\Models\AssessmentModule;
+use App\Services\GeminiEvaluationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,7 +15,8 @@ class AssessmentModuleController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = AssessmentModule::query()->with('aiModel')->withCount('jobVacancies');
+        // Admin only manages global/public assessment modules
+        $query = AssessmentModule::query()->whereNull('owner_company_id')->with('aiModel')->withCount('jobVacancies');
 
         if ($search = $request->query('search')) {
             $query->where('name', 'like', "%{$search}%");
@@ -35,12 +37,12 @@ class AssessmentModuleController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        return $this->success($this->transform(AssessmentModule::findOrFail($id)));
+        return $this->success($this->transform(AssessmentModule::whereNull('owner_company_id')->findOrFail($id)));
     }
 
     public function update(AssessmentModuleRequest $request, string $id): JsonResponse
     {
-        $module = AssessmentModule::findOrFail($id);
+        $module = AssessmentModule::whereNull('owner_company_id')->findOrFail($id);
         $module->update($request->validated());
 
         return $this->success($this->transform($module), 'Assessment module updated');
@@ -48,7 +50,7 @@ class AssessmentModuleController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        $module = AssessmentModule::findOrFail($id);
+        $module = AssessmentModule::whereNull('owner_company_id')->findOrFail($id);
 
         $inUse = $module->jobVacancies()->exists()
             || ApplicationAssessmentResult::where('assessment_module_id', $module->id)->exists();
@@ -60,6 +62,23 @@ class AssessmentModuleController extends Controller
         $module->delete();
 
         return $this->success(null, 'Assessment module deleted');
+    }
+
+    public function reviewRubrics(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => 'nullable|string|max:255',
+            'assessment_type' => 'nullable|string|in:single_action,sop_sequence',
+            'target_label' => 'nullable|string|max:100',
+            'instruction' => 'nullable|string',
+            'scoring_rubrics' => 'required|array',
+            'scoring_rubrics.*.title' => 'required|string|max:100',
+            'scoring_rubrics.*.weight' => 'required|numeric|min:1|max:100',
+            'scoring_rubrics.*.criteria' => 'required|string|max:500',
+        ]);
+
+        $result = GeminiEvaluationService::reviewRubrics($validated);
+        return $this->success($result);
     }
 
     private function transform(AssessmentModule $module): array

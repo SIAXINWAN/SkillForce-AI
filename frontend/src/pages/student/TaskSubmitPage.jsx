@@ -1,5 +1,6 @@
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
@@ -10,37 +11,17 @@ import { formatDateTime } from '../../utils/format';
 export default function TaskSubmitPage() {
     const {id} = useParams();
     const navigate = useNavigate();
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [notes, setNotes] = useState('');
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
-        let isMounted = true;
-
-        const fetchTask = async () => {
-            try {
-                const res = await client.get(`/student/tasks/${id}`);
-                if (isMounted) {
-                    setData(res.data.data);
-                    setNotes(res.data.data.student_notes || '');
-                    setError('');
-                }
-            } catch (err) {
-                if (isMounted) setError(parseApiError(err).message);
-            } finally {
-                if (isMounted) setLoading(false);
-            }
-        };
-
-        fetchTask();
-
-        return () => {
-            isMounted = false;
-        };
-    }, [id]);
+    const queryClient = useQueryClient();
+    const {data, isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['student-task', id],
+        queryFn: async () => (await client.get(`/student/tasks/${id}`)).data.data,
+    });
+    const resolvedError = queryError ? parseApiError(queryError).message : error;
 
     const submitTask = async (e) => {
         e.preventDefault();
@@ -52,7 +33,7 @@ export default function TaskSubmitPage() {
                 student_notes: notes,
             });
             setNotice('Task submitted.');
-            setData(res.data.data);
+            queryClient.setQueryData(['student-task', id], res.data.data);
         } catch (err) {
             setError(parseApiError(err).message);
         } finally {
@@ -74,7 +55,7 @@ export default function TaskSubmitPage() {
         <>
             <PageHeader title="Submit Work" action={<Button onClick={goBack}>Back</Button>}/>
             <Alert type="success">{notice}</Alert>
-            <Alert>{error}</Alert>
+            <Alert>{resolvedError}</Alert>
 
             <Card title="Task Information">
                 <p><strong>Task ID:</strong> {data.id}</p>
