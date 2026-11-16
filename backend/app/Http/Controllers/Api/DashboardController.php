@@ -345,7 +345,7 @@ class DashboardController extends Controller
             ],
             [
                 'key' => 'assessments',
-                'label' => 'SkillCam Assessments',
+                'label' => 'Practical Assessments',
                 'value' => $completedAssessments,
                 'subtext' => 'Verified practical visual tests',
                 'link' => '/student/applications',

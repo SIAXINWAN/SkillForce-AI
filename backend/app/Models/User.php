@@ -14,12 +14,30 @@ class User extends Authenticatable
 
     protected $hidden = ['password', 'remember_token'];
 
+    protected $appends = ['is_worker'];
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function getIsWorkerAttribute(): bool
+    {
+        if ($this->role !== 'student') {
+            return false;
+        }
+        if ($this->relationLoaded('worker')) {
+            return $this->worker !== null && $this->worker->status === 'active';
+        }
+        return Worker::where('student_id', $this->id)->where('status', 'active')->exists();
+    }
+
+    public function worker()
+    {
+        return $this->hasOne(Worker::class, 'student_id');
     }
 
     public function isSuperadmin(): bool

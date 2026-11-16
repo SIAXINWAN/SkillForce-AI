@@ -14,7 +14,7 @@ export default function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({
-    name: '', email: '', password: '', role: 'student', company_name: '',
+    name: '', email: '', password: '', password_confirmation: '', role: 'student', company_name: '',
   });
   const [error, setError] = useState({ message: '', errors: {} });
   const [saving, setSaving] = useState(false);
@@ -23,6 +23,13 @@ export default function RegisterPage() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    if (form.password !== form.password_confirmation) {
+      setError({
+        message: 'Passwords do not match.',
+        errors: { password_confirmation: ['The password confirmation does not match.'] },
+      });
+      return;
+    }
     setSaving(true);
     setError({ message: '', errors: {} });
     try {
@@ -46,7 +53,8 @@ export default function RegisterPage() {
           <img
             src="/talentry-logo-full.jpg"
             alt="Talentry Logo"
-            style={{ maxWidth: 240, height: 'auto', display: 'inline-block' }}
+            className="auth-brand-logo"
+            style={{ maxWidth: 240, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
           />
         </div>
         <Card title="Create an account">
@@ -64,6 +72,8 @@ export default function RegisterPage() {
               onChange={onChange} error={fieldError('email')} />
             <Input label="Password (min 8 characters)" name="password" type="password" required
               value={form.password} onChange={onChange} error={fieldError('password')} />
+            <Input label="Confirm Password" name="password_confirmation" type="password" required
+              value={form.password_confirmation} onChange={onChange} error={fieldError('password_confirmation')} />
             <Button type="submit" variant="primary" disabled={saving}>
               {saving ? 'Saving...' : 'Register'}
             </Button>
