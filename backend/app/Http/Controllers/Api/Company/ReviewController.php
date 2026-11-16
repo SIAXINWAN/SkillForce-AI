@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ReviewRequest;
 use App\Http\Resources\AssignmentResource;
 use App\Models\OrderAssignment;
-use App\Models\PortfolioEntry;
 use App\Models\TaskReview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,19 +55,6 @@ class ReviewController extends Controller
             'rating' => $data['decision'] === 'approved' ? $data['rating'] : null,
             'reviewed_at' => now(),
         ]);
-
-        if ($data['decision'] === 'approved') {
-            PortfolioEntry::create([
-                'student_id' => $assignment->worker->student_id,
-                'company_id' => $request->user()->id,
-                'order_assignment_id' => $assignment->id,
-                'title' => $assignment->title,
-                'description' => $assignment->details,
-                'rating' => $data['rating'],
-                'feedback' => $data['feedback'],
-                'completed_at' => now(),
-            ]);
-        }
 
         // Auto-complete order when all assignments are approved
         $order = $assignment->clientOrder;
