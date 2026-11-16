@@ -9,13 +9,23 @@ import StudentDashboardView from '../../components/dashboard/StudentDashboardVie
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `dashboard-data-${user?.id}`;
+
+  const [data, setData] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem(cacheKey);
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState(() => !sessionStorage.getItem(cacheKey));
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     try {
       const response = await client.get('/dashboard');
+      sessionStorage.setItem(cacheKey, JSON.stringify(response.data.data));
       setData(response.data.data);
       setError('');
     } catch (err) {
@@ -23,7 +33,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cacheKey]);
 
   useEffect(() => {
     load();

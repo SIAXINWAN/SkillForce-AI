@@ -66,17 +66,8 @@ class MeaningfulDashboardTest extends TestCase
 
     public function test_admin_dashboard_excludes_current_admin_from_total_users(): void
     {
-        // Add another co-admin to be counted
-        User::create([
-            'name' => 'Co Admin',
-            'email' => 'coadmin@skillforce.test',
-            'password' => Hash::make('password'),
-            'role' => 'superadmin',
-            'status' => 'active',
-        ]);
-
-        // Total users in DB: admin, company, student, co-admin = 4
-        // Excluded current admin: 3 users (company, student, coadmin)
+        // Total users in DB: admin (self), company, student
+        // Excluded current admin: 2 users (1 company, 1 student)
         $response = $this->actingAs($this->admin, 'sanctum')->getJson('/api/dashboard');
 
         $response->assertStatus(200);
@@ -86,13 +77,14 @@ class MeaningfulDashboardTest extends TestCase
 
         $userCard = collect($data['cards'])->firstWhere('key', 'users');
         $this->assertNotNull($userCard);
-        $this->assertEquals(3, $userCard['value']); // Must exclude self!
+        $this->assertEquals(2, $userCard['value']); // Must exclude self!
         $this->assertEquals('/admin/users', $userCard['link']);
 
-        // Check charts exist
+        // Check charts exist and ecosystem only has Students and Companies
         $this->assertArrayHasKey('charts', $data);
         $this->assertArrayHasKey('user_growth', $data['charts']);
         $this->assertArrayHasKey('ecosystem', $data['charts']);
+        $this->assertCount(2, $data['charts']['ecosystem']);
     }
 
     public function test_company_dashboard_identifies_new_vs_active_and_has_hiring_funnel(): void

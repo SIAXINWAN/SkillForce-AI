@@ -11,6 +11,7 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState({ message: '', errors: {} });
   const [saving, setSaving] = useState(false);
+  const [progress, setProgress] = useState(0);
 
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -20,9 +21,10 @@ export default function LoginPage() {
   const onSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setProgress(15);
     setError({ message: '', errors: {} });
     try {
-      const user = await login(form.email, form.password);
+      const user = await login(form.email, form.password, (p) => setProgress(p));
       const isValidDestination = fromPath && (
         (user.role === 'company' && fromPath.startsWith('/company')) ||
         (user.role === 'student' && fromPath.startsWith('/student')) ||
@@ -31,6 +33,7 @@ export default function LoginPage() {
       navigate(isValidDestination ? fromPath : HOME[user.role], { replace: true });
     } catch (err) {
       setError(parseApiError(err));
+      setProgress(0);
     } finally {
       setSaving(false);
     }
@@ -53,13 +56,34 @@ export default function LoginPage() {
             </div>
           )}
           <Alert>{error.message}</Alert>
+
+          {saving && (
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: '#2563eb', marginBottom: 6 }}>
+                <span>Authenticating & Preloading Dashboard...</span>
+                <span>{progress}%</span>
+              </div>
+              <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    width: `${progress}%`,
+                    height: '100%',
+                    background: 'linear-gradient(90deg, #2563eb, #3b82f6)',
+                    borderRadius: '4px',
+                    transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           <form onSubmit={onSubmit}>
             <Input label="Email" name="email" type="email" required value={form.email}
-              onChange={onChange} error={error.errors.email?.[0]} />
+              onChange={onChange} error={error.errors.email?.[0]} disabled={saving} />
             <Input label="Password" name="password" type="password" required value={form.password}
-              onChange={onChange} error={error.errors.password?.[0]} />
+              onChange={onChange} error={error.errors.password?.[0]} disabled={saving} />
             <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Signing in...' : 'Sign In'}
+              {saving ? `Signing in (${progress}%)...` : 'Sign In'}
             </Button>
           </form>
           <p className="text-muted">

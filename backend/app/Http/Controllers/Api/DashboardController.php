@@ -38,12 +38,11 @@ class DashboardController extends Controller
 
     private function getAdminDashboard(User $currentUser): array
     {
-        // Exclude current admin from user counting
-        $otherUsersQuery = User::where('id', '!=', $currentUser->id);
+        // Exclude current admin and count platform members (students and companies)
+        $otherUsersQuery = User::where('id', '!=', $currentUser->id)->whereIn('role', ['student', 'company']);
         $totalUsers = (clone $otherUsersQuery)->count();
         $totalStudents = (clone $otherUsersQuery)->where('role', 'student')->count();
         $totalCompanies = (clone $otherUsersQuery)->where('role', 'company')->count();
-        $totalAdmins = (clone $otherUsersQuery)->where('role', 'superadmin')->count();
 
         $activeAiModels = AiModel::where('status', 'active')->count();
         $totalAiModels = AiModel::count();
@@ -75,11 +74,10 @@ class DashboardController extends Controller
             ];
         }
 
-        // Ecosystem Overview Breakdown
+        // Ecosystem Overview Breakdown (Students vs Companies)
         $ecosystem = [
             ['name' => 'Students', 'count' => $totalStudents, 'color' => '#3b82f6'],
             ['name' => 'Companies', 'count' => $totalCompanies, 'color' => '#8b5cf6'],
-            ['name' => 'Co-Admins', 'count' => $totalAdmins, 'color' => '#10b981'],
         ];
 
         // Metric Cards with Interactive Links
@@ -210,7 +208,7 @@ class DashboardController extends Controller
             ],
         ];
 
-        // Hiring Funnel Data
+        // Hiring Funnel Data (Before Hired)
         $hiringFunnel = [
             ['stage' => 'Applied', 'count' => $totalApplicants, 'color' => '#3b82f6'],
             ['stage' => 'Shortlisted', 'count' => $shortlistedApplicants, 'color' => '#6366f1'],
@@ -218,13 +216,46 @@ class DashboardController extends Controller
             ['stage' => 'Hired', 'count' => $hiredCount, 'color' => '#10b981'],
         ];
 
-        // Application status distribution (Donut / Pie representation)
+        // Application status distribution (Before Hired)
         $statusDistribution = [
             ['label' => 'Pending', 'count' => $pendingApplicants, 'color' => '#f59e0b'],
             ['label' => 'Shortlisted', 'count' => $shortlistedApplicants, 'color' => '#3b82f6'],
             ['label' => 'Interviewing', 'count' => $interviewingApplicants, 'color' => '#8b5cf6'],
             ['label' => 'Hired', 'count' => $hiredCount, 'color' => '#10b981'],
             ['label' => 'Rejected', 'count' => $rejectedCount, 'color' => '#ef4444'],
+        ];
+
+        // Task order assignments execution pipeline (After Hired)
+        $assignmentsQuery = OrderAssignment::whereHas('clientOrder', function ($q) use ($company) {
+            $q->where('company_id', $company->id);
+        });
+        $totalAssignments = (clone $assignmentsQuery)->count();
+        $ongoingAssignments = (clone $assignmentsQuery)->where('status', 'assigned')->count();
+        $submittedAssignments = (clone $assignmentsQuery)->where('status', 'submitted')->count();
+        $completedAssignments = (clone $assignmentsQuery)->where('status', 'approved')->count();
+        $cancelledAssignments = (clone $assignmentsQuery)->where('status', 'cancelled')->count();
+
+        $taskPipeline = [
+            ['stage' => 'Assigned / In Progress', 'count' => $ongoingAssignments, 'color' => '#3b82f6'],
+            ['stage' => 'Submitted (Under Review)', 'count' => $submittedAssignments, 'color' => '#f59e0b'],
+            ['stage' => 'Approved (Done)', 'count' => $completedAssignments, 'color' => '#10b981'],
+            ['stage' => 'Cancelled / Closed', 'count' => $cancelledAssignments, 'color' => '#94a3b8'],
+        ];
+
+        // Expense receipts distribution (After Hired)
+        $receiptsQuery = ExpenseReceipt::whereHas('assignment.clientOrder', function ($q) use ($company) {
+            $q->where('company_id', $company->id);
+        });
+        $pendingReceipts = (clone $receiptsQuery)->where('status', 'pending')->count();
+        $approvedReceipts = (clone $receiptsQuery)->where('status', 'approved')->count();
+        $paidReceipts = (clone $receiptsQuery)->where('status', 'paid')->count();
+        $rejectedReceipts = (clone $receiptsQuery)->where('status', 'rejected')->count();
+
+        $receiptDistribution = [
+            ['label' => 'Pending Review', 'count' => $pendingReceipts, 'color' => '#f59e0b'],
+            ['label' => 'Approved (Unpaid)', 'count' => $approvedReceipts, 'color' => '#3b82f6'],
+            ['label' => 'Reimbursed (Paid)', 'count' => $paidReceipts, 'color' => '#10b981'],
+            ['label' => 'Rejected', 'count' => $rejectedReceipts, 'color' => '#ef4444'],
         ];
 
         // Recent 5 Applications
@@ -248,11 +279,23 @@ class DashboardController extends Controller
                 'role' => 'company',
                 'is_new_company' => $isNewCompany,
                 'company_name' => $company->companyProfile?->company_name ?? $company->name,
+                'active_workers' => $activeWorkersCount,
             ],
             'cards' => $cards,
             'charts' => [
                 'hiring_funnel' => $hiringFunnel,
                 'status_distribution' => $statusDistribution,
+                'before_hired' => [
+                    'hiring_funnel' => $hiringFunnel,
+                    'status_distribution' => $statusDistribution,
+                ],
+                'after_hired' => [
+                    'task_pipeline' => $taskPipeline,
+                    'receipt_distribution' => $receiptDistribution,
+                    'total_assignments' => $totalAssignments,
+                    'total_orders' => $totalOrdersCount,
+                    'active_workers' => $activeWorkersCount,
+                ],
             ],
             'recent_applications' => $recentApplications,
         ];

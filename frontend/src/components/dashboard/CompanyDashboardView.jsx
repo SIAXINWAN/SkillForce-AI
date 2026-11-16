@@ -1,11 +1,23 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MetricCard, FunnelBarChart, DonutProgressChart } from './DashboardCharts';
 import { Button, Card } from '../ui';
 
 export default function CompanyDashboardView({ data }) {
   const navigate = useNavigate();
+  const [analyticsMode, setAnalyticsMode] = useState('before_hired'); // 'before_hired' | 'after_hired'
   const { overview = {}, cards = [], charts = {}, recent_applications = [] } = data;
   const isNewCompany = overview.is_new_company;
+
+  const beforeHired = charts.before_hired || {
+    hiring_funnel: charts.hiring_funnel || [],
+    status_distribution: charts.status_distribution || [],
+  };
+
+  const afterHired = charts.after_hired || {
+    task_pipeline: [],
+    receipt_distribution: [],
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -142,21 +154,107 @@ export default function CompanyDashboardView({ data }) {
         ))}
       </div>
 
-      {/* Visual Analytics Section: Hiring Funnel & Status Breakdown */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 20 }}>
-        <FunnelBarChart
-          stages={charts.hiring_funnel}
-          title="Recruitment Pipeline Funnel"
-          subtitle="Conversion from applied candidates to successfully hired TVET workers"
-          onStageClick={() => navigate('/company/applications')}
-        />
+      {/* Visual Analytics Section with Before Hired / After Hired Switch */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
+              Operations & Performance Analytics
+            </h2>
+            <p className="text-muted" style={{ margin: '3px 0 0', fontSize: '13px' }}>
+              Toggle between recruitment funnel (Before Hired) and worker execution & claims (After Hired)
+            </p>
+          </div>
 
-        <DonutProgressChart
-          items={charts.status_distribution}
-          title="Application Status Breakdown"
-          subtitle="Current distribution across all candidate submissions"
-          totalLabel="Applications"
-        />
+          {/* Mode Switch Toggle */}
+          <div
+            style={{
+              display: 'inline-flex',
+              padding: '4px',
+              borderRadius: '10px',
+              background: '#f1f5f9',
+              border: '1px solid #e2e8f0',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setAnalyticsMode('before_hired')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 14px',
+                borderRadius: '8px',
+                border: 'none',
+                background: analyticsMode === 'before_hired' ? '#ffffff' : 'transparent',
+                color: analyticsMode === 'before_hired' ? '#1e293b' : '#64748b',
+                fontWeight: 600,
+                fontSize: '13px',
+                boxShadow: analyticsMode === 'before_hired' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <span>🎯</span> Before Hired (Recruitment)
+            </button>
+            <button
+              type="button"
+              onClick={() => setAnalyticsMode('after_hired')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 14px',
+                borderRadius: '8px',
+                border: 'none',
+                background: analyticsMode === 'after_hired' ? '#ffffff' : 'transparent',
+                color: analyticsMode === 'after_hired' ? '#1e293b' : '#64748b',
+                fontWeight: 600,
+                fontSize: '13px',
+                boxShadow: analyticsMode === 'after_hired' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <span>💼</span> After Hired (Worker Ops)
+            </button>
+          </div>
+        </div>
+
+        {/* Dynamic Analytics Visuals */}
+        {analyticsMode === 'before_hired' ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 20 }}>
+            <FunnelBarChart
+              stages={beforeHired.hiring_funnel}
+              title="Recruitment Pipeline Funnel"
+              subtitle="Conversion from applied candidates to successfully hired TVET workers"
+              onStageClick={() => navigate('/company/applications')}
+            />
+
+            <DonutProgressChart
+              items={beforeHired.status_distribution}
+              title="Candidate Application Status"
+              subtitle="Current distribution across all candidate submissions"
+              totalLabel="Applications"
+            />
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 20 }}>
+            <FunnelBarChart
+              stages={afterHired.task_pipeline}
+              title="Worker Task Execution Pipeline"
+              subtitle="Delivery status across all client order task assignments"
+              onStageClick={() => navigate('/company/reviews')}
+            />
+
+            <DonutProgressChart
+              items={afterHired.receipt_distribution}
+              title="Worker Expense Claims Status"
+              subtitle="Reimbursement status of receipts submitted by TVET workers"
+              totalLabel="Claims"
+            />
+          </div>
+        )}
       </div>
 
       {/* Recent Candidate Submissions */}
