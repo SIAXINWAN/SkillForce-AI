@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
@@ -9,9 +10,11 @@ import {
 export default function BadgeDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { user } = useAuth();
     const [badge, setBadge] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
 
     useEffect(() => {
         let isMounted = true;
@@ -40,6 +43,15 @@ export default function BadgeDetailPage() {
         const cleanPath = filePath.replace(/^\//, '');
         return `${apiBase}/storage/${cleanPath}`;
     };
+
+    const copyToClipboard = (text) => {
+        navigator.clipboard.writeText(text).then(() => {
+            setNotice('Badge link copied to clipboard.');
+            setTimeout(() => setNotice(''), 3000);
+        });
+    };
+
+    const badgeLink = user && badge ? `${window.location.origin}/portfolio/${user.id}/${badge.id}` : '';
 
     const downloadBadge = async () => {
         try {
@@ -74,8 +86,16 @@ export default function BadgeDetailPage() {
         <>
             <PageHeader
                 title={badge.title}
-                action={<Button onClick={() => navigate('/student/portfolio')} variant="secondary">Back to Portfolio</Button>}
+                action={
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <Button variant="secondary" onClick={() => navigate('/student/portfolio')}>Back to Portfolio</Button>
+                        <Button variant="secondary" onClick={() => copyToClipboard(badgeLink)} disabled={!badgeLink}>
+                            Share Badge
+                        </Button>
+                    </div>
+                }
             />
+            <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
 
             {badge.assignment ? (

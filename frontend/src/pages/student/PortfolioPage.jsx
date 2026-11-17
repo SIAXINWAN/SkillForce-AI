@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
@@ -8,11 +9,13 @@ import {
 
 export default function PortfolioPage() {
     const navigate = useNavigate();
+    const { user } = useAuth();
     const [badges, setBadges] = useState([]);
     const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
 
     const imageUrl = (filePath) => {
         if (!filePath) return null;
@@ -48,11 +51,26 @@ export default function PortfolioPage() {
         setLoading(true);
     };
 
+    const copyToClipboard = (text) => {
+        navigator.clipboard.writeText(text).then(() => {
+            setNotice('Portfolio link copied to clipboard.');
+            setTimeout(() => setNotice(''), 3000);
+        });
+    };
+
+    const portfolioLink = user ? `${window.location.origin}/portfolio/${user.id}` : '';
+
     return (
         <>
             <PageHeader title="Digital Portfolio" action={
-                <Button variant="secondary" onClick={() => navigate('/student/tasks')}>Back to Tasks</Button>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <Button variant="secondary" onClick={() => navigate('/student/tasks')}>Back to Tasks</Button>
+                    <Button variant="secondary" onClick={() => copyToClipboard(portfolioLink)} disabled={!portfolioLink}>
+                        Share Portfolio
+                    </Button>
+                </div>
             } />
+            <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
             <Card>
                 {loading ? (
