@@ -117,6 +117,27 @@ Only the Tech Lead can add or modify migrations. Other members must create an Is
 - `student_notes` (nullable)
 - `submitted_at` (nullable)
 
+**expense_receipts** (Expense proofs submitted by students)
+
+- `assignment_id` (FK to `order_assignments`, cascade delete)
+- `student_id` (FK to `users`, cascade delete)
+- `amount` (decimal 10,2)
+- `expense_date` (date)
+- `description` (text)
+- `receipt_file` (string, path in private storage)
+- `status`: `pending` | `approved` | `rejected` | `paid` (default: `pending`)
+- `company_notes` (text, nullable)
+- `payment_id` (FK to `expense_payments`, nullable)
+- `student_confirmed_at` (timestamp, nullable)
+
+**expense_payments** (Company payment records for receipts)
+
+- `company_id` (FK to `users`, cascade delete)
+- `amount` (decimal 10,2)
+- `payment_proof_file` (string, path in private storage)
+- `paid_at` (timestamp)
+
+
 ## M5 Verification and Portfolio
 
 **task_reviews** (One record per review, preserving revision history)
@@ -128,11 +149,36 @@ Only the Tech Lead can add or modify migrations. Other members must create an Is
 - `rating` (tinyint 1–5, required when approved)
 - `reviewed_at`
 
-**portfolio_entries** (Automatically created when an assignment is approved)
+**task_progress_logs** (Student progress updates with optional image proof)
 
-- `student_id` (FK to `users`)
-- `company_id` (FK to `users`)
-- `order_assignment_id` (FK to `order_assignments`, unique)
-- `title`, `description`
-- `rating`, `feedback` (copied from the review)
-- `completed_at`
+- `order_assignment_id` (FK to `order_assignments`, cascade delete)
+- `progress_percent` (unsigned tiny integer, 0–100, nullable)
+- `caption` (text, nullable)
+- `private_note` (text, nullable — company CANNOT see this)
+
+**task_proof_files** (Image/PDF proof files attached to progress logs)
+
+- `task_progress_log_id` (FK to `task_progress_logs`, cascade delete)
+- `path` (string, path in private storage disk)
+- `original_name` (string)
+- `mime_type` (string)
+- `size_bytes` (unsigned integer)
+
+## M6 Badges / Achievements
+
+**achievements** (Badges and certificates issued by companies to workers)
+
+- `worker_id` (FK to `workers`)
+- `assignment_id` (FK to `order_assignments`, nullable)
+- `title`
+- `description`
+- `feedback` (nullable)
+- `type`: `badge` | `certificate`
+- `file_type`: `image` | `pdf`
+- `file_path` (path in public storage disk)
+- `verification_hash` (unique, 32 random chars — used for public verification)
+- `issued_at` (timestamp)
+- `timestamps`
+
+Relationships: `worker` → belongs to Worker; `worker.student` → belongs to User; `worker.company` → belongs to User; `assignment` → belongs to OrderAssignment (nullable).
+

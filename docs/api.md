@@ -556,27 +556,203 @@ Assignment:
 | POST   | /company/assignments/{id}/cancel | -                                                                                        | Only from assigned, in_progress, needs_correction                                                                                                                                |
 | DELETE | /company/assignments/{id}        | -                                                                                        | 422 if it was ever submitted or has reviews (cancel instead)                                                                                                                     |
 
-## 9. Tasks, review and portfolio (M5) — In Progress
+## 9. Tasks, review and portfolio (M5) — Done
 
 All endpoints require `role:student` unless noted.
 
-### Student
+### Student — Tasks
 
-| Method | URL                          | Body                                                     | Notes                                                                                      |
-|--------|------------------------------|----------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| GET    | /student/tasks               | `?status=`                                               | My assignments, paginated                                                                  |
-| GET    | /student/tasks/{id}          | -                                                        | Task detail with review history. 404 if not own task                                       |
-| PATCH  | /student/tasks/{id}/progress | `{ "progress_percent": 0-100, "student_notes?": "..." }` | 0-100. Task must be in `assigned`, `in_progress`, or `needs_correction` status             |
-| POST   | /student/tasks/{id}/submit   | `{ "student_notes?": "..." }`                            | status becomes `submitted`. `progress_percent` locked to `100`. Students can never approve |
-| GET    | /student/portfolio           | `?page=`                                                 | My verified portfolio entries, paginated                                                   |
-| DELETE | /student/tasks/{id}          | -                                                        | Removes own cancelled task. 422 if not cancelled. 404 if not own                           |
+| Method | URL                          | Body / Query                                                     | Notes                                                                                      |
+|--------|------------------------------|------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| GET    | /student/tasks               | `?status=&search=&page=`                                         | My assignments, paginated. Default excludes `cancelled`. `search` matches title/details/client name |
+| GET    | /student/tasks/{id}          | -                                                                | Task detail with review history. 404 if not own task                                       |
+| PATCH  | /student/tasks/{id}/progress | `{ "progress_percent": 0-100, "student_notes?": "..." }`         | 0-100. Task must be in `assigned`, `in_progress`, or `needs_correction` status             |
+| POST   | /student/tasks/{id}/submit   | `{ "student_notes?": "..." }`                                    | status becomes `submitted`. `progress_percent` locked to `100`. Students can never approve |
+| DELETE | /student/tasks/{id}          | -                                                                | Removes own cancelled task. 422 if not cancelled. 404 if not own                           |
 
-### Company
+### Student — Progress Logs
 
-| Method | URL                              | Body                                                                                  | Notes                                                                                                            |
-|--------|----------------------------------|---------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
-| GET    | /company/reviews                 | `?page=`                                                                              | Assignments in `submitted` status, paginated                                                                     |
-| POST   | /company/assignments/{id}/review | `{ "decision": "approved\|correction_requested", "feedback": "...", "rating?": 1-5 }` | decision: approved / correction_requested. Rating 1-5 required when approved. Approved creates a portfolio entry |
+| Method | URL                                     | Body / Query                                                       | Notes                                                                              |
+|--------|-----------------------------------------|--------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| POST   | /student/tasks/{id}/progress-log        | multipart/form-data: progress_percent?, caption?, private_note?, files[] | 201. At least one field required. Max 5 files, 5 MB each, image/PDF. Company-visible fields set task to `in_progress` |
+| GET    | /student/tasks/{id}/progress-log        | `?page=`                                                           | Own progress logs with proof files, paginated                                      |
+| GET    | /proof-files/{id}                       | -                                                                  | Download own proof file (private storage)                                          |
+
+### Student — Portfolio
+
+| Method | URL                 | Query   | Notes                                                                 |
+|--------|---------------------|---------|-----------------------------------------------------------------------|
+| GET    | /student/portfolio  | `?page=` | My verified portfolio entries, paginated. **No longer auto-created on task approval.** |
+
+### Company — Reviews
+
+| Method | URL                              | Body / Query                                               | Notes                                                                                                            |
+|--------|----------------------------------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| GET    | /company/reviews                 | `?status=&search=&page=`                                   | Assignments in `submitted` status, paginated. `search` matches assignment title                                 |
+| POST   | /company/assignments/{id}/review | `{ "decision": "approved\|correction_requested", "feedback": "...", "rating?": 1-5 }` | decision: approved / correction_requested. Rating 1-5 required when approved |
+
+### Company — Progress Logs
+
+| Method | URL                                     | Query   | Notes                                                                              |
+|--------|-----------------------------------------|---------|------------------------------------------------------------------------------------|
+| GET    | /company/assignments/{id}/progress-log  | `?page=` | Company-visible progress logs (private_note hidden), paginated                     |
+| GET    | /proof-files/{id}                       | -       | Download company-visible proof file (private storage)                              |
 
 correction_requested: resets progress_percent to 0
 submit (student): locks progress_percent to 100
+
+Progress log rules:
+- `progress_percent`: integer 0–100
+- `caption`: max 1000 characters
+- `private_note`: max 2000 characters — company CANNOT see this
+- `files`: max 5 files per log, max 5 MB each, image/PDF only (jpg, jpeg, png, webp, pdf)
+- Cannot add progress log if assignment status is `submitted`, `approved`, `needs_correction`, or `cancelled`
+- Cannot add progress log if worker status is `inactive`
+- Company-visible fields (progress_percent, caption, files) set task status to `in_progress` when moving from `assigned`
+
+**Request body examples:**
+
+PATCH `/student/tasks/{id}/progress`:
+```json
+{
+  "progress_percent": 75,
+  "student_notes": "Working on wiring, almost done"
+}
+```
+
+POST `/student/tasks/{id}/submit`:
+```json
+{
+  "student_notes": "Task completed and ready for review"
+}
+```
+
+POST `/company/assignments/{id}/review`:
+```json
+{
+  "decision": "approved",
+  "feedback": "Great workmanship and safety compliance",
+  "rating": 5
+}
+```
+
+
+## 10. Badges / Achievements (M6) — Done
+
+Badges and certificates are issued by companies to workers (students). They share the same `achievements` table; `type` distinguishes `badge` (image) from `certificate` (image or PDF). Each issued item gets a unique `verification_hash` for public verification.
+
+### Achievement object
+
+```json
+{
+  "id": 1,
+  "title": "Skilled Electrician Associate",
+  "description": "Completed multiple electrical wiring assignments with excellent quality",
+  "feedback": "Excellent workmanship and safety compliance",
+  "type": "badge",
+  "file_type": "image",
+  "file_path": "badges/6vv76zIFRVmpo80ggfGmnFwbgeKwoMkjeqfaSUtm.jpg",
+  "verification_hash": "bjNgqwC7Ba9k56KmaZSfBtkbj70P6nQx",
+  "issued_at": "2026-11-15T11:48:30.000000Z",
+  "created_at": "2026-11-15T11:47:54.000000Z",
+  "company": {
+    "id": 2,
+    "name": "Demo Company",
+    "email": "company@skillforce.test"
+  },
+  "student": {
+    "id": 4,
+    "name": "Demo Student 2",
+    "email": "student2@skillforce.test"
+  },
+  "worker": {
+    "id": 2
+  },
+  "assignment": {
+    "id": 6,
+    "title": "Install outdoor security light"
+  }
+}
+```
+
+`file_type`: `image` or `pdf`. `type`: `badge` or `certificate`. A `badge` must have `file_type: image`; a `certificate` may have `file_type: image` or `pdf`. Max file size: 5 MB.
+
+### Company (role:company)
+
+| Method | URL | Body / Query | Notes |
+|--------|-----|--------------|-------|
+| GET | /company/badges | `?search=&type=&page=` | Own workers' achievements. `search` matches title, description, or student name. `type` filters `badge` \| `certificate`. Paginated |
+| POST | /company/badges | multipart/form-data: title, description, feedback?, type, file_type, file, worker_id, assignment_id? | 201. Badge → image only; Certificate → image or PDF. `worker_id` must belong to this company |
+
+POST `/company/badges` (multipart/form-data fields):
+```
+title=Skilled Electrician Associate
+description=Completed multiple electrical wiring assignments with excellent quality
+feedback=Excellent workmanship and safety compliance
+type=badge
+file_type=image
+file=<binary file>
+worker_id=2
+assignment_id=6
+```
+
+| GET | /company/badges/{id} | - | 404 if not own worker's achievement |
+| GET | /company/badges/{id}/download | - | Returns file as download. Sets `Content-Disposition` header |
+
+### Student (role:student)
+
+| Method | URL | Query | Notes |
+|--------|-----|-------|-------|
+| GET | /student/badges | `?type=&page=` | Own worker's achievements. `type` filters `badge` \| `certificate`. Paginated |
+| GET | /student/badges/{id} | - | 404 if not own worker's achievement |
+| GET | /student/badges/{id}/download | - | Returns file as download. Sets `Content-Disposition` header |
+
+### Public (no auth required)
+
+| Method | URL | Notes |
+|--------|-----|-------|
+| GET | /api/badges/{hash}/verify | Public verification by `verification_hash`. Returns full achievement object |
+| GET | /api/public/portfolio/{student_id} | Public portfolio list for a student. Paginated. Supports `?type=` filter |
+| GET | /api/public/portfolio/{student_id}/{badge_id} | Public single badge detail for a student |
+| GET | /api/public/portfolio/{student_id}/{badge_id}/download | Public badge file download |
+
+**Note:** All public endpoints are prefixed with `/api/` in the URL but are served without authentication middleware. The frontend axios client already sets `baseURL` to `/api`, so frontend calls use `/public/portfolio/...` etc.
+
+## 11. Expense Receipts (M4) — Done
+
+Receipts are expense proofs submitted by students and paid/approved by companies.
+
+### Student — Receipts
+
+| Method | URL | Body / Query | Notes |
+|--------|-----|--------------|-------|
+| POST | /student/tasks/{id}/receipts | multipart/form-data: receipt_file, amount, expense_date, description | 201. Links receipt to a task |
+
+POST `/student/tasks/{id}/receipts` (multipart/form-data fields):
+```
+receipt_file=<binary file>
+amount=150.00
+expense_date=2026-10-25
+description=Electrical wiring materials
+```
+
+| GET | /student/tasks/{id}/receipts | - | Receipts for a specific task |
+| GET | /student/receipts | `?page=` | Own receipts, paginated |
+| GET | /student/receipts/{id} | - | Receipt detail |
+| GET | /student/receipts/{id}/download | - | Download receipt file |
+| GET | /student/receipts/{id}/download-proof | - | Download proof file (payment proof) |
+| DELETE | /student/receipts/{id} | - | Delete own receipt |
+
+### Company — Receipts
+
+| Method | URL | Body / Query | Notes |
+|--------|-----|--------------|-------|
+| GET | /company/receipts | `?page=` | All receipts for company's workers, paginated |
+| GET | /company/receipts/{id} | - | Receipt detail |
+| GET | /company/receipts/{id}/download | - | Download receipt file |
+| PATCH | /company/receipts/{id}/approve | - | Approve receipt |
+| PATCH | /company/receipts/{id}/reject | - | Reject receipt |
+| POST | /company/receipts/pay | - | Mark receipts as paid |
+| GET | /company/receipts/{id}/download-proof | - | Download payment proof |
+| GET | /company/receipts/payment-history | `?page=` | Payment history, paginated |
+

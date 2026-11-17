@@ -174,12 +174,11 @@
 
 | Action | Allowed When | Effect |
 |--------|--------------|--------|
-| Approve | assignment status is `submitted` | assignment status → `approved`, creates portfolio entry |
+| Approve | assignment status is `submitted` | assignment status → `approved` |
 | Correction requested | assignment status is `submitted` | assignment status → `needs_correction`, progress_percent → 0 |
 
 **Rules:**
 - Company can only review `submitted` assignments
-- Approving creates a portfolio entry for the student
 - Rating 1–5 required when approving
 - Rating must be null when correction is requested
 
@@ -205,14 +204,15 @@
 
 | Field | Rules |
 |-------|-------|
-| title | From assignment title |
-| description | From assignment details |
-| rating | From review rating |
-| feedback | From review feedback |
-| completed_at | From review timestamp |
+| title | From assignment title (if linked to an assignment) |
+| description | From assignment details (if linked) |
+| rating | From review rating (nullable) |
+| feedback | From review feedback (nullable) |
+| completed_at | From review timestamp (nullable) |
 
 **Rules:**
-- Automatically created when assignment is `approved`
+- No longer auto-created when an assignment is approved
+- Created manually by companies when issuing badges/certificates
 - One portfolio entry per assignment (unique constraint on `order_assignment_id`)
 - Student can view their own portfolio entries
 
@@ -225,4 +225,39 @@
 
 ---
 
-**Document Status:** M1–M3 sections are placeholders. M4–M5 sections reflect the current implementation. Update as business rules evolve.
+## M6 — Badges / Achievements
+
+### Issuance Rules (Company Side)
+
+| Rule | Description |
+|------|-------------|
+| Who can issue | Role `company` only, via `POST /company/badges` |
+| Worker eligibility | `worker_id` must belong to the issuing company |
+| Assignment (optional) | `assignment_id` must belong to the same worker; if provided, links the badge to a specific task |
+| Badge type | `type: badge` requires `file_type: image` |
+| Certificate type | `type: certificate` allows `file_type: image` or `pdf` |
+| File size | Max 5 MB |
+| File types | JPG, JPEG, PNG, PDF |
+| Verification hash | Auto-generated unique 32-char string on creation |
+| Issued at | Set to `now()` on creation |
+
+### Public Verification
+
+| Rule | Description |
+|------|-------------|
+| No auth | `GET /api/badges/{hash}/verify` requires no authentication |
+| Result | Returns full achievement object including company, student, assignment |
+| Public portfolio | `GET /api/public/portfolio/{student_id}` lists all achievements for a student (no auth) |
+| Public detail | `GET /api/public/portfolio/{student_id}/{badge_id}` returns a single achievement (no auth) |
+| Public download | `GET /api/public/portfolio/{student_id}/{badge_id}/download` serves the badge file (no auth) |
+
+### Portfolio vs Achievements
+
+- Portfolio entries are **no longer** auto-created when an assignment is approved
+- Achievements are the single source of truth for badges/certificates issued by companies
+- A student's public portfolio is their collection of issued achievements
+- Companies issue badges directly; the badge record links back to the optional assignment/task
+
+---
+
+**Document Status:** M1–M3 sections are placeholders. M4–M6 sections reflect the current implementation. Update as business rules evolve.
