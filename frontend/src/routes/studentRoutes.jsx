@@ -8,6 +8,7 @@ import TaskDetailPage from '../pages/student/TaskDetailPage';
 import TaskSubmitPage from '../pages/student/TaskSubmitPage.jsx'
 import PortfolioPage from "../pages/student/PortfolioPage.jsx";
 import PortfolioDetailPage from "../pages/student/PortfolioDetailPage.jsx";
+import BadgeDetailPage from "../pages/student/BadgeDetailPage.jsx";
 import SubmitReceiptPage from "../pages/student/SubmitReceiptPage.jsx";
 import ReceiptListPage from "../pages/student/ReceiptListPage.jsx";
 import ReceiptDetailPage from "../pages/student/ReceiptDetailPage.jsx";
@@ -22,6 +23,7 @@ export default [
     <Route key="task-submit" path="tasks/:id/submit" element={<TaskSubmitPage/>}/>,
     <Route key="portfolio" path="portfolio" element={<PortfolioPage/>}/>,
     <Route key="portfolio-detail" path="portfolio/:id" element={<PortfolioDetailPage />} />,
+    <Route key="badges-detail" path="badges/:id" element={<BadgeDetailPage />} />,
     <Route key="receipts-submit" path="tasks/:id/receipts" element={<SubmitReceiptPage />} />,
     <Route key="receipts" path="receipts" element={<ReceiptListPage />} />,
     <Route key="receipts-detail" path="receipts/:id" element={<ReceiptDetailPage />} />,
