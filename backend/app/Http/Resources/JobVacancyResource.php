@@ -16,6 +16,7 @@ class JobVacancyResource extends JsonResource
             'requirements' => $this->requirements,
             'location' => $this->location,
             'employment_type' => $this->employment_type,
+            'contract_duration' => $this->contract_duration ? (int) $this->contract_duration : null,
             'status' => $this->status,
             'closing_date' => $this->closing_date?->format('Y-m-d'),
             'company' => $this->whenLoaded('company', fn() => [
@@ -30,6 +31,9 @@ class JobVacancyResource extends JsonResource
                     'name' => $m->name,
                     'weight' => (int) $m->pivot->weight,
                     'is_required' => (bool) $m->pivot->is_required,
+                    'attempt_limit' => $m->pivot->attempt_limit ?? 'one',
+                    'result_policy' => $m->pivot->attempt_limit === 'many' ? ($m->pivot->result_policy ?? 'last') : null,
+                    'notify_student_before_retake' => (bool) ($m->pivot->notify_student_before_retake ?? false),
                 ])->values()
             ),
             'applications_count' => $this->whenCounted('applications'),

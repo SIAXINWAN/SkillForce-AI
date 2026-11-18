@@ -7,7 +7,8 @@ use App\Http\Controllers\Api\AiModelFileController;
 use App\Http\Controllers\Api\Student\AssessmentController as StudentAssessmentController;
 use Illuminate\Support\Facades\Route;
 
-// Public: model files used by the browser (only these three file names are allowed)
+// Global model files remain public for baseline compatibility. Private model files
+// are authorized by AiModelFileController and require a Sanctum token.
 Route::get('ai-models/{id}/files/{file}', [AiModelFileController::class, 'show'])
     ->where('file', 'model\.json|metadata\.json|weights\.bin');
 
@@ -16,6 +17,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:superadmin'])->group(f
     // Multipart update must use POST
     Route::post('ai-models/{id}', [AdminAiModelController::class, 'update']);
 
+    Route::post('assessment-modules/review-rubrics', [AdminAssessmentModuleController::class, 'reviewRubrics']);
     Route::apiResource('assessment-modules', AdminAssessmentModuleController::class);
     Route::get('users', [AdminUserController::class, 'index']);
     Route::patch('users/{id}/status', [AdminUserController::class, 'updateStatus']);

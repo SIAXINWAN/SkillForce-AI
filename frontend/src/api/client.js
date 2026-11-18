@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const client = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
-  timeout: 15000,
+  timeout: 30000,
   headers: { Accept: 'application/json' },
 });
 
@@ -23,5 +23,8 @@ client.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+// Backward-compatibility no-op function for any existing callers
+export function clearGetCache() {}
 
 export default client;

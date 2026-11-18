@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { HOME } from './utils/roles';
 import AppLayout from './components/layout/AppLayout';
 import ProtectedRoute from './components/layout/ProtectedRoute';
+import ErrorBoundary from './components/common/ErrorBoundary';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import ComingSoon from './pages/common/ComingSoon';
@@ -25,33 +26,35 @@ const guarded = (role) => (
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<RootRedirect />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<RootRedirect />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
 
-          {publicRoutes}
+            {publicRoutes}
 
-          <Route path="/admin" element={guarded('superadmin')}>
-            {adminRoutes}
-            <Route path="*" element={<ComingSoon />} />
-          </Route>
+            <Route path="/admin" element={guarded('superadmin')}>
+              {adminRoutes}
+              <Route path="*" element={<ComingSoon />} />
+            </Route>
 
-          <Route path="/company" element={guarded('company')}>
-            {companyRoutes}
-            <Route path="*" element={<ComingSoon />} />
-          </Route>
+            <Route path="/company" element={guarded('company')}>
+              {companyRoutes}
+              <Route path="*" element={<ComingSoon />} />
+            </Route>
 
-          <Route path="/student" element={guarded('student')}>
-            {studentRoutes}
-            <Route path="*" element={<ComingSoon />} />
-          </Route>
+            <Route path="/student" element={guarded('student')}>
+              {studentRoutes}
+              <Route path="*" element={<ComingSoon />} />
+            </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

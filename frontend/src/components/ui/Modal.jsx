@@ -8,17 +8,30 @@ export default function Modal({
   confirmText = 'Confirm',
   confirmVariant = 'primary',
   busy = false,
+  size = 'md',
+  actions,
 }) {
+  const sizeClass = size === 'lg' ? ' modal-lg' : size === 'xl' ? ' modal-xl' : size === 'sm' ? ' modal-sm' : '';
   return (
     <div className="modal-overlay">
-      <div className="modal">
+      <div className={`modal${sizeClass}`}>
         <h2>{title}</h2>
         <div className="modal-body">{children}</div>
         <div className="modal-actions">
-          <Button onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant={confirmVariant} onClick={onConfirm} disabled={busy}>
-            {busy ? 'Working...' : confirmText}
-          </Button>
+          {actions || (
+            <>
+              {onClose && (
+                <Button onClick={onClose} disabled={busy}>
+                  {onConfirm ? 'Cancel' : 'Close'}
+                </Button>
+              )}
+              {onConfirm && (
+                <Button variant={confirmVariant} onClick={onConfirm} disabled={busy}>
+                  {busy ? 'Working...' : confirmText}
+                </Button>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>

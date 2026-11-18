@@ -1,14 +1,16 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import client from '../api/client';
+import client, { clearGetCache } from '../api/client';
 
 const AuthContext = createContext(null);
 
 async function preloadDashboard(userId) {
   try {
     const response = await client.get('/dashboard');
-    sessionStorage.setItem(`dashboard-stats-${userId}`, JSON.stringify(response.data.data.stats));
+    sessionStorage.setItem(`dashboard-data-${userId}`, JSON.stringify(response.data.data));
+    return response.data.data;
   } catch (error) {
     console.error('Dashboard data could not be preloaded.', error);
+    return null;
   }
 }
 
@@ -31,16 +33,20 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const saveSession = async (data) => {
+  const saveSession = async (data, onProgress) => {
     localStorage.setItem('token', data.token);
     setUser(data.user);
+    if (onProgress) onProgress(70);
     await preloadDashboard(data.user.id);
+    if (onProgress) onProgress(100);
     return data.user;
   };
 
-  const login = async (email, password) => {
+  const login = async (email, password, onProgress) => {
+    if (onProgress) onProgress(25);
     const res = await client.post('/auth/login', { email, password });
-    return saveSession(res.data.data);
+    if (onProgress) onProgress(50);
+    return saveSession(res.data.data, onProgress);
   };
 
   const register = async (payload) => {
@@ -55,6 +61,7 @@ export function AuthProvider({ children }) {
       /* token may inactive，ignore */
     }
     localStorage.removeItem('token');
+    clearGetCache();
     setUser(null);
   };
 

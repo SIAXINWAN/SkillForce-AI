@@ -3,15 +3,20 @@ import { useAuth } from '../../context/AuthContext';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { Alert, Card, PageHeader } from '../../components/ui';
+import AdminDashboardView from '../../components/dashboard/AdminDashboardView';
+import CompanyDashboardView from '../../components/dashboard/CompanyDashboardView';
+import StudentDashboardView from '../../components/dashboard/StudentDashboardView';
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const cacheKey = `dashboard-stats-${user.id}`;
-  const [stats, setStats] = useState(() => {
+  const cacheKey = `dashboard-data-${user?.id}`;
+
+  const [data, setData] = useState(() => {
     try {
-      return JSON.parse(sessionStorage.getItem(cacheKey)) || [];
+      const cached = sessionStorage.getItem(cacheKey);
+      return cached ? JSON.parse(cached) : null;
     } catch {
-      return [];
+      return null;
     }
   });
   const [loading, setLoading] = useState(() => !sessionStorage.getItem(cacheKey));
@@ -20,9 +25,8 @@ export default function DashboardPage() {
   const load = useCallback(async () => {
     try {
       const response = await client.get('/dashboard');
-      const latestStats = response.data.data.stats;
-      sessionStorage.setItem(cacheKey, JSON.stringify(latestStats));
-      setStats(latestStats);
+      sessionStorage.setItem(cacheKey, JSON.stringify(response.data.data));
+      setData(response.data.data);
       setError('');
     } catch (err) {
       setError(parseApiError(err).message);
@@ -32,26 +36,34 @@ export default function DashboardPage() {
   }, [cacheKey]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 
+  const role = user?.role;
+
   return (
     <>
-      <PageHeader title="Dashboard" />
-      <Card>Welcome, {user.name}. Your role is {user.role}.</Card>
+      <PageHeader
+        title={
+          role === 'superadmin'
+            ? 'Platform Operations & Analytics'
+            : role === 'company'
+            ? 'Talent & Operations Dashboard'
+            : 'TVET Career & Learning Dashboard'
+        }
+      />
+
       <Alert>{error}</Alert>
-      <div className="dashboard-stats">
-        {loading && stats.length === 0 ? (
-          <Card>Loading...</Card>
-        ) : (
-          stats.map((stat) => (
-            <Card key={stat.key} title={stat.label}>
-              <div className="dashboard-stat-value">{stat.value}</div>
-            </Card>
-          ))
-        )}
-      </div>
+
+      {loading && !data ? (
+        <Card>Loading dashboard analytics...</Card>
+      ) : data ? (
+        <>
+          {role === 'superadmin' && <AdminDashboardView data={data} />}
+          {role === 'company' && <CompanyDashboardView data={data} />}
+          {role === 'student' && <StudentDashboardView data={data} />}
+        </>
+      ) : null}
     </>
   );
 }

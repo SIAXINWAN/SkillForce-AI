@@ -14,6 +14,8 @@ const COLORS = {
   // Achievement colors
   badge: 'blue',
   certificate: 'purple',
+  student: 'blue',
+  company: 'purple',
 };
 
 const LABELS = { hold_kiv: 'Hold/KIV' };

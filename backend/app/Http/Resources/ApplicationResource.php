@@ -33,8 +33,15 @@ class ApplicationResource extends JsonResource
                 'id' => $this->jobVacancy->id,
                 'title' => $this->jobVacancy->title,
                 'employment_type' => $this->jobVacancy->employment_type,
+                'contract_duration' => $this->jobVacancy->contract_duration ? (int) $this->jobVacancy->contract_duration : null,
                 'company_name' => $this->jobVacancy->company?->companyProfile?->company_name
                     ?? $this->jobVacancy->company?->name,
+                'has_assessment_modules' => (bool) ($this->jobVacancy->relationLoaded('assessmentModules')
+                    ? $this->jobVacancy->assessmentModules->isNotEmpty()
+                    : $this->jobVacancy->assessmentModules()->exists()),
+                'assessment_modules_count' => (int) ($this->jobVacancy->relationLoaded('assessmentModules')
+                    ? $this->jobVacancy->assessmentModules->count()
+                    : $this->jobVacancy->assessmentModules()->count()),
             ]),
 
             'student' => $this->whenLoaded('student', fn() => [
@@ -51,14 +58,28 @@ class ApplicationResource extends JsonResource
             'assessment_results' => $this->whenLoaded(
                 'assessmentResults',
                 fn() =>
-                $this->assessmentResults->map(fn($r) => [
-                    'assessment_module_id' => $r->assessment_module_id,
-                    'module_name' => $r->assessmentModule?->name,
-                    'prediction_confidence' => (float) $r->prediction_confidence,
-                    'skillcam_score' => (float) $r->skillcam_score,
-                    'passed' => (bool) $r->passed,
-                    'completed_at' => $r->completed_at?->toISOString(),
-                ])->values()
+                $this->assessmentResults->map(function ($r) {
+                    $pivot = $this->jobVacancy?->assessmentModules?->firstWhere('id', $r->assessment_module_id)?->pivot;
+                    return [
+                        'assessment_module_id' => $r->assessment_module_id,
+                        'module_name' => $r->assessmentModule?->name,
+                        'weight' => $pivot ? (int) $pivot->weight : 1,
+                        'is_required' => $pivot ? (bool) $pivot->is_required : true,
+                        'assessment_type' => $r->assessmentModule?->assessment_type ?? (!empty($r->assessmentModule?->sop_sequence) ? 'sop_sequence' : 'single_action'),
+                        'prediction_confidence' => (float) $r->prediction_confidence,
+                        'skillcam_score' => (float) $r->skillcam_score,
+                        'machine_score' => isset($r->raw_result['machine_score']) ? (float) $r->raw_result['machine_score'] : null,
+                        'vlm_status' => $r->raw_result['vlm_status'] ?? 'completed',
+                        'vlm_quality_score' => isset($r->raw_result['vlm_quality_score']) ? (float) $r->raw_result['vlm_quality_score'] : null,
+                        'scoring_rubrics' => $r->raw_result['scoring_rubrics'] ?? ($r->raw_result['ai_evaluation']['rubric_scores'] ?? []),
+                        'passed' => (bool) $r->passed,
+                        'evidence_url' => $r->evidence_path ? url('storage/' . $r->evidence_path) : null,
+                        'timeline' => $r->raw_result['timeline'] ?? [],
+                        'sop' => $r->raw_result['sop'] ?? null,
+                        'ai_evaluation' => $r->raw_result['ai_evaluation'] ?? null,
+                        'completed_at' => $r->completed_at?->toISOString(),
+                    ];
+                })->values()
             ),
 
             // Newest first. Students only see events that notified them; the company sees everything
