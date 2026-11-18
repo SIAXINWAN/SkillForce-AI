@@ -143,6 +143,13 @@ function MenuIcon({ label, className = 'sidebar-nav-svg' }) {
           <line x1="6" y1="15" x2="10" y2="15" />
         </svg>
       );
+    case 'Achievement':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="8" r="6" />
+          <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+        </svg>
+      );
     default:
       return (
         <svg {...props}>

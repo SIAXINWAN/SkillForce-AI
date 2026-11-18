@@ -29,6 +29,7 @@ export const MENUS = {
     { to: '/company/reviews', label: 'Task Reviews' },
     { to: '/company/receipts', label: 'Expense Receipts', end: true },
     { to: '/company/receipts/payment-history', label: 'Payment History' },
+    { to: '/company/badges', label: 'Achievement' },
     { section: 'Account' },
     { to: '/company/profile', label: 'My Profile' },
   ],

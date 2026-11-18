@@ -26,8 +26,8 @@ class StoreBadgeRequest extends FormRequest
                 if ($type === 'badge' && $fileType !== 'image') {
                     $fail('Badge must have an image file type.');
                 }
-                if ($type === 'certificate' && $fileType !== 'pdf') {
-                    $fail('Certificate must have a PDF file type.');
+                if ($type === 'certificate' && !in_array($fileType, ['image', 'pdf'])) {
+                    $fail('Certificate must have an image or PDF file type.');
                 }
             }],
             'worker_id' => ['required', 'integer', 'exists:workers,id'],

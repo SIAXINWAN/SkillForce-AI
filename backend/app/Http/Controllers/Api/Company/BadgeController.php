@@ -18,8 +18,9 @@ class BadgeController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Achievement::query()
-            ->join('workers', 'achievements.worker_id', '=', 'workers.id')
-            ->where('workers.company_id', $request->user()->id)
+            ->whereHas('worker', function ($q) use ($request) {
+                $q->where('company_id', $request->user()->id);
+            })
             ->with(['worker.student', 'assignment'])
             ->latest('achievements.issued_at');
 

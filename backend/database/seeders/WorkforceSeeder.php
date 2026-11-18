@@ -156,16 +156,16 @@ class WorkforceSeeder extends Seeder
             'reviewed_at' => now()->subDays(3),
         ]);
 
-        PortfolioEntry::create([
-            'student_id' => $student2->id,
-            'company_id' => $company->id,
-            'order_assignment_id' => $approved->id,
-            'title' => $approved->title,
-            'description' => $approved->details,
-            'rating' => 5,
-            'feedback' => 'Neat wiring and good safety awareness.',
-            'completed_at' => now()->subDays(3),
-        ]);
+//        PortfolioEntry::create([
+//            'student_id' => $student2->id,
+//            'company_id' => $company->id,
+//            'order_assignment_id' => $approved->id,
+//            'title' => $approved->title,
+//            'description' => $approved->details,
+//            'rating' => 5,
+//            'feedback' => 'Neat wiring and good safety awareness.',
+//            'completed_at' => now()->subDays(3),
+//        ]);
 
         OrderAssignment::create([
             'client_order_id' => $order2->id,

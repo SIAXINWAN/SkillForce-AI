@@ -11,7 +11,11 @@ const COLORS = {
   available: 'green',
   busy: 'orange',
   unavailable: 'red',
-  student: 'blue', company: 'purple',
+  // Achievement colors
+  badge: 'blue',
+  certificate: 'purple',
+  student: 'blue',
+  company: 'purple',
 };
 
 const LABELS = { hold_kiv: 'Hold/KIV' };

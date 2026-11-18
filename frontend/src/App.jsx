@@ -10,6 +10,7 @@ import ComingSoon from './pages/common/ComingSoon';
 import adminRoutes from './routes/adminRoutes';
 import companyRoutes from './routes/companyRoutes';
 import studentRoutes from './routes/studentRoutes';
+import publicRoutes from './routes/publicRoutes';
 
 function RootRedirect() {
   const { user, loading } = useAuth();
@@ -32,6 +33,8 @@ export default function App() {
             <Route path="/" element={<RootRedirect />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+
+            {publicRoutes}
 
             <Route path="/admin" element={guarded('superadmin')}>
               {adminRoutes}

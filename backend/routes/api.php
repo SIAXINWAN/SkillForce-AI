@@ -18,6 +18,7 @@ require __DIR__ . '/api/assessment.php';
 require __DIR__ . '/api/workforce.php';
 require __DIR__.'/api/users.php';
 require __DIR__ . '/api/tasks.php';
+require __DIR__ . '/api/public.php';
 Route::middleware('auth:sanctum')->get('/dashboard', [\App\Http\Controllers\Api\DashboardController::class, 'show']);
 // Dev-only routes (never registered outside the local environment)
 if (app()->environment('local')) {
