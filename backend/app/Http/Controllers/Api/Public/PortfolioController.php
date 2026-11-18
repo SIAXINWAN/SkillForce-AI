@@ -17,7 +17,7 @@ class PortfolioController extends Controller
         $worker = Worker::where('student_id', $studentId)->first();
 
         if (!$worker) {
-            return $this->paginated(collect([])->paginate(15), BadgeResource::class);
+            return $this->paginated(Achievement::whereNull('id')->paginate(15), BadgeResource::class);
         }
 
         $query = Achievement::query()
