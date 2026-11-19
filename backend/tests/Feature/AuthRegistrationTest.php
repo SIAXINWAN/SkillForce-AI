@@ -16,8 +16,8 @@ class AuthRegistrationTest extends TestCase
         $response = $this->postJson('/api/auth/register', [
             'name' => 'John Doe',
             'email' => 'john@test.com',
-            'password' => 'secret123',
-            'password_confirmation' => 'mismatch456',
+            'password' => 'Secret123!',
+            'password_confirmation' => 'mismatch456!',
             'role' => 'student',
         ]);
 
@@ -30,8 +30,8 @@ class AuthRegistrationTest extends TestCase
         $response = $this->postJson('/api/auth/register', [
             'name' => 'John Doe',
             'email' => 'john@test.com',
-            'password' => 'secret123',
-            'password_confirmation' => 'secret123',
+            'password' => 'Secret123!',
+            'password_confirmation' => 'Secret123!',
             'role' => 'student',
         ]);
 
