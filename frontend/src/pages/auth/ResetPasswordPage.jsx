@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { Alert, Button, Card, Input } from '../../components/ui';
+import PasswordRequirements, { checkPasswordStrength } from '../../components/auth/PasswordRequirements';
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -15,16 +16,34 @@ export default function ResetPasswordPage() {
     password: '',
     password_confirmation: '',
   });
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState({ message: '', errors: {} });
 
-  const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const onChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    if (error.errors[e.target.name]) {
+      setError((prev) => {
+        const next = { ...prev.errors };
+        delete next[e.target.name];
+        return { ...prev, errors: next };
+      });
+    }
+  };
+
   const fieldError = (name) => error.errors[name]?.[0];
+
+  const pwd = form.password || '';
+  const { isStrong: isPasswordStrong } = checkPasswordStrength(pwd);
+  const passwordsMatch = !!pwd && !!form.password_confirmation && pwd === form.password_confirmation;
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    if (form.password.length < 8) {
-      setError({ message: 'Password must be at least 8 characters long.', errors: {} });
+    if (!isPasswordStrong) {
+      setError({
+        message: 'Password does not meet the security requirements.',
+        errors: { password: ['Please meet all password requirements listed below.'] },
+      });
       return;
     }
     if (form.password !== form.password_confirmation) {
@@ -59,13 +78,13 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
+      <div className="auth-card" style={{ maxWidth: 440 }}>
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <img
             src="/talentry-logo-full.jpg"
             alt="Talentry Logo"
             className="auth-brand-logo"
-            style={{ maxWidth: 240, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
+            style={{ maxWidth: 220, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
           />
         </div>
 
@@ -89,35 +108,59 @@ export default function ResetPasswordPage() {
                 Resetting password for <strong style={{ color: '#1e293b' }}>{email}</strong>.
               </p>
 
-              <form onSubmit={onSubmit}>
+              <form onSubmit={onSubmit} noValidate>
                 <Input
-                  label="New Password (min 8 characters)"
+                  label="New Password"
                   name="password"
                   type="password"
                   required
-                  placeholder="Enter new password"
+                  placeholder="Enter new strong password"
                   value={form.password}
                   onChange={onChange}
+                  onFocus={() => setPasswordFocused(true)}
+                  onBlur={() => setPasswordFocused(false)}
                   error={fieldError('password')}
                 />
+
+                {/* Interactive Password Requirements Checklist */}
+                <PasswordRequirements password={form.password} isFocused={passwordFocused} />
 
                 <Input
                   label="Confirm New Password"
                   name="password_confirmation"
                   type="password"
                   required
-                  placeholder="Re-enter new password"
+                  placeholder="Repeat new password"
                   value={form.password_confirmation}
                   onChange={onChange}
                   error={fieldError('password_confirmation')}
                 />
 
-                <Button type="submit" variant="primary" disabled={saving}>
+                {/* Password Match Confirmation Status */}
+                {form.password_confirmation && (
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      marginTop: '-6px',
+                      marginBottom: '14px',
+                      color: passwordsMatch ? '#15803d' : '#b91c1c',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      fontWeight: 500,
+                    }}
+                  >
+                    <span>{passwordsMatch ? '✓' : '✕'}</span>
+                    <span>{passwordsMatch ? 'Passwords match' : 'Passwords do not match'}</span>
+                  </div>
+                )}
+
+                <Button type="submit" variant="primary" disabled={saving} style={{ width: '100%', marginTop: 8 }}>
                   {saving ? 'Resetting password...' : 'Update Password'}
                 </Button>
               </form>
 
-              <p className="text-muted" style={{ marginTop: 16 }}>
+              <p className="text-muted" style={{ marginTop: 16, textAlign: 'center' }}>
                 Remember your password? <Link to="/login">Sign in</Link>
               </p>
             </>

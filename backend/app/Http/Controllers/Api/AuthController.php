@@ -5,16 +5,92 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\VerifyRegistrationOtpRequest;
+use App\Mail\RegistrationOtpMail;
 use App\Models\CompanyProfile;
 use App\Models\StudentProfile;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 
 class AuthController extends Controller
 {
+    /**
+     * Send a 6-digit registration OTP to the applicant's email address.
+     */
+    public function sendRegistrationOtp(RegisterRequest $request): JsonResponse
+    {
+        $email = strtolower(trim($request->input('email')));
+        $throttleKey = 'registration_otp_throttle:' . md5($email);
+
+        if (Cache::has($throttleKey)) {
+            return $this->error('A verification code was recently sent. Please wait 60 seconds before requesting another.', 429);
+        }
+
+        $otp = sprintf('%06d', random_int(100000, 999999));
+        $cacheKey = 'registration_otp:' . md5($email);
+
+        Cache::put($cacheKey, Hash::make($otp), now()->addMinutes(10));
+        Cache::put($throttleKey, true, now()->addSeconds(60));
+
+        Mail::to($email)->send(new RegistrationOtpMail($otp, $request->input('name')));
+
+        return $this->success(null, 'Verification code sent to your email.');
+    }
+
+    /**
+     * Verify the 6-digit OTP and complete registration.
+     */
+    public function verifyRegistrationOtp(VerifyRegistrationOtpRequest $request): JsonResponse
+    {
+        $email = strtolower(trim($request->input('email')));
+        $cacheKey = 'registration_otp:' . md5($email);
+        $cachedHash = Cache::get($cacheKey);
+
+        if (! $cachedHash) {
+            return $this->error('The verification code has expired or is invalid. Please request a new one.', 422);
+        }
+
+        if (! Hash::check($request->input('otp'), $cachedHash)) {
+            return $this->error('Invalid verification code. Please check your email and try again.', 422);
+        }
+
+        Cache::forget($cacheKey);
+        Cache::forget('registration_otp_throttle:' . md5($email));
+
+        $data = $request->validated();
+
+        $user = DB::transaction(function () use ($data) {
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'role' => $data['role'],
+                'email_verified_at' => now(),
+            ]);
+
+            if ($data['role'] === 'company') {
+                CompanyProfile::create([
+                    'user_id' => $user->id,
+                    'company_name' => $data['company_name'],
+                ]);
+            } else {
+                StudentProfile::create(['user_id' => $user->id]);
+            }
+
+            return $user;
+        });
+
+        return $this->success([
+            'user' => $this->withProfile($user),
+            'token' => $user->createToken('api')->plainTextToken,
+        ], 'Registered and verified successfully', 201);
+    }
+
     public function register(RegisterRequest $request): JsonResponse
     {
         $data = $request->validated();
@@ -25,6 +101,7 @@ class AuthController extends Controller
                 'email' => $data['email'],
                 'password' => $data['password'],
                 'role' => $data['role'],
+                'email_verified_at' => now(),
             ]);
 
             if ($data['role'] === 'company') {

@@ -71,6 +71,28 @@ h2 { font-size: 16px; margin: 0; }
   background: var(--color-surface);
 }
 .input:focus { outline: 2px solid var(--color-primary); outline-offset: -1px; }
+.input-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+.input-action-btn:hover {
+  color: var(--color-text);
+  background-color: #f3f4f6;
+}
+.input-clear-btn:hover {
+  color: var(--color-danger);
+  background-color: #fee2e2;
+}
 .field { margin-bottom: var(--space-3); }
 .field label { display: block; margin-bottom: var(--space-1); font-weight: 600; }
 .field .required { color: var(--color-danger); }

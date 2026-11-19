@@ -54,6 +54,11 @@ export function AuthProvider({ children }) {
     return saveSession(res.data.data);
   };
 
+  const verifyRegistrationOtp = async (payload) => {
+    const res = await client.post('/auth/register/verify-otp', payload);
+    return saveSession(res.data.data);
+  };
+
   const logout = async () => {
     try {
       await client.post('/auth/logout');
@@ -66,7 +71,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, verifyRegistrationOtp, logout }}>
       {children}
     </AuthContext.Provider>
   );

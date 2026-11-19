@@ -72,6 +72,7 @@ export default function ForgotPasswordPage() {
                   placeholder="name@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  onClear={() => setEmail('')}
                 />
                 <Button type="submit" variant="primary" disabled={saving}>
                   {saving ? 'Sending link...' : 'Send Reset Link'}
