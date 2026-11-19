@@ -56,6 +56,11 @@ export default function LoginPage() {
               🔒 <strong>Account Switch Required:</strong> The link you clicked requires an authorized account. Please sign in with your account to proceed.
             </div>
           )}
+          {location.state?.resetSuccess && (
+            <div style={{ marginBottom: 16, padding: '10px 14px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '6px', fontSize: '13px', color: '#166534', lineHeight: 1.5 }}>
+              ✅ <strong>Password Updated:</strong> Your password has been reset successfully. Please sign in with your new password.
+            </div>
+          )}
           <Alert>{error.message}</Alert>
 
           {saving && (
@@ -83,6 +88,11 @@ export default function LoginPage() {
               onChange={onChange} error={error.errors.email?.[0]} disabled={saving} />
             <Input label="Password" name="password" type="password" required value={form.password}
               onChange={onChange} error={error.errors.password?.[0]} disabled={saving} />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -6, marginBottom: 16 }}>
+              <Link to="/forgot-password" style={{ fontSize: '12.5px', color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}>
+                Forgot password?
+              </Link>
+            </div>
             <Button type="submit" variant="primary" disabled={saving}>
               {saving ? `Signing in (${progress}%)...` : 'Sign In'}
             </Button>
