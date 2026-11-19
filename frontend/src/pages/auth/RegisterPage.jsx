@@ -5,44 +5,12 @@ import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../utils/apiError';
 import { HOME } from '../../utils/roles';
 import { Alert, Button, Card, Input, Select, Modal } from '../../components/ui';
+import PasswordRequirements, { checkPasswordStrength } from '../../components/auth/PasswordRequirements';
 
 const ROLE_OPTIONS = [
   { value: 'student', label: 'Student / TVET Trainee' },
   { value: 'company', label: 'Company' },
 ];
-
-function RequirementItem({ ok, label }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '6px',
-        color: ok ? '#15803d' : '#64748b',
-        fontWeight: ok ? 600 : 400,
-        transition: 'color 0.2s',
-      }}
-    >
-      <span
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 14,
-          height: 14,
-          borderRadius: '50%',
-          background: ok ? '#dcfce7' : '#e2e8f0',
-          color: ok ? '#15803d' : '#94a3b8',
-          fontSize: '10px',
-          fontWeight: 700,
-        }}
-      >
-        {ok ? '✓' : '•'}
-      </span>
-      <span>{label}</span>
-    </div>
-  );
-}
 
 export default function RegisterPage() {
   const { verifyRegistrationOtp } = useAuth();
@@ -59,6 +27,7 @@ export default function RegisterPage() {
 
   const [error, setError] = useState({ message: '', errors: {} });
   const [sendingOtp, setSendingOtp] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
 
   // OTP Modal State
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -97,12 +66,7 @@ export default function RegisterPage() {
 
   // Password Strength Indicators
   const pwd = form.password || '';
-  const hasMinLength = pwd.length >= 8;
-  const hasUppercase = /[A-Z]/.test(pwd);
-  const hasLowercase = /[a-z]/.test(pwd);
-  const hasNumber = /[0-9]/.test(pwd);
-  const hasSpecial = /[!@#$%^&*(),.?":{}|<>_\-=+~`[\]\\/]/.test(pwd);
-  const isPasswordStrong = hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecial;
+  const { isStrong: isPasswordStrong } = checkPasswordStrength(pwd);
   const passwordsMatch = !!pwd && !!form.password_confirmation && pwd === form.password_confirmation;
 
   // First step: Validate and send OTP
@@ -290,34 +254,13 @@ export default function RegisterPage() {
               placeholder="Create a strong password"
               value={form.password}
               onChange={onChange}
+              onFocus={() => setPasswordFocused(true)}
+              onBlur={() => setPasswordFocused(false)}
               error={fieldError('password')}
             />
 
-            {/* Interactive Password Requirements Checklist */}
-            {form.password && (
-              <div
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '6px',
-                  padding: '10px 14px',
-                  marginTop: '-4px',
-                  marginBottom: '14px',
-                  fontSize: '12px',
-                }}
-              >
-                <div style={{ fontWeight: 600, color: '#475569', marginBottom: '6px' }}>
-                  Password Security Requirements:
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 8px' }}>
-                  <RequirementItem ok={hasMinLength} label="8+ characters" />
-                  <RequirementItem ok={hasUppercase} label="Uppercase (A-Z)" />
-                  <RequirementItem ok={hasLowercase} label="Lowercase (a-z)" />
-                  <RequirementItem ok={hasNumber} label="Number (0-9)" />
-                  <RequirementItem ok={hasSpecial} label="Special character (!@#...)" />
-                </div>
-              </div>
-            )}
+            {/* Interactive Password Requirements Checklist (expands on focus, retracts on blur/completion) */}
+            <PasswordRequirements password={form.password} isFocused={passwordFocused} />
 
             <Input
               label="Confirm Password"
@@ -407,7 +350,6 @@ export default function RegisterPage() {
                   maxLength={6}
                   value={otp}
                   onChange={(e) => {
-                    // Only allow numeric input up to 6 digits
                     const val = e.target.value.replace(/\D/g, '').slice(0, 6);
                     setOtp(val);
                     if (otpError) setOtpError('');

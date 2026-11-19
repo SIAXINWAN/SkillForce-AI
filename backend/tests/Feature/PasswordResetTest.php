@@ -77,8 +77,8 @@ class PasswordResetTest extends TestCase
         $response = $this->postJson('/api/auth/reset-password', [
             'email' => $user->email,
             'token' => $plainToken,
-            'password' => 'newsecretpassword123',
-            'password_confirmation' => 'newsecretpassword123',
+            'password' => 'NewSecretPass123!',
+            'password_confirmation' => 'NewSecretPass123!',
         ]);
 
         $response->assertStatus(200)
@@ -91,13 +91,13 @@ class PasswordResetTest extends TestCase
 
         // Old password no longer works
         $user->refresh();
-        $this->assertTrue(Hash::check('newsecretpassword123', $user->password));
+        $this->assertTrue(Hash::check('NewSecretPass123!', $user->password));
         $this->assertFalse(Hash::check('oldpassword123', $user->password));
 
         // Can log in with new password
         $loginRes = $this->postJson('/api/auth/login', [
             'email' => $user->email,
-            'password' => 'newsecretpassword123',
+            'password' => 'NewSecretPass123!',
         ]);
         $loginRes->assertStatus(200);
     }
@@ -122,8 +122,8 @@ class PasswordResetTest extends TestCase
         $response = $this->postJson('/api/auth/reset-password', [
             'email' => $user->email,
             'token' => $plainToken,
-            'password' => 'newsecretpassword123',
-            'password_confirmation' => 'newsecretpassword123',
+            'password' => 'NewSecretPass123!',
+            'password_confirmation' => 'NewSecretPass123!',
         ]);
 
         $response->assertStatus(422)
@@ -149,8 +149,8 @@ class PasswordResetTest extends TestCase
         $response = $this->postJson('/api/auth/reset-password', [
             'email' => $user->email,
             'token' => 'wrong-token',
-            'password' => 'newsecretpassword123',
-            'password_confirmation' => 'newsecretpassword123',
+            'password' => 'NewSecretPass123!',
+            'password_confirmation' => 'NewSecretPass123!',
         ]);
 
         $response->assertStatus(422)
@@ -162,8 +162,8 @@ class PasswordResetTest extends TestCase
         $response = $this->postJson('/api/auth/reset-password', [
             'email' => 'anyone@skillforce.test',
             'token' => 'some-token',
-            'password' => 'newsecretpassword123',
-            'password_confirmation' => 'mismatched123',
+            'password' => 'NewSecretPass123!',
+            'password_confirmation' => 'mismatched123!',
         ]);
 
         $response->assertStatus(422)
