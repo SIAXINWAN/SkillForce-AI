@@ -160,6 +160,29 @@
   mix-blend-mode: multiply;
 }
 
+.landing-step-graphic {
+  height: 110px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.landing-feature-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  margin-bottom: 14px;
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  border: 1px solid #bfdbfe;
+}
+
 .landing-pill {
   display: inline-flex;
   align-items: center;
@@ -816,5 +839,582 @@
 
   .landing-hero-title {
     font-size: 34px;
+  }
+}
+
+/* Landing page visual refresh */
+.landing-container {
+  max-width: 1240px;
+  padding-right: 28px;
+  padding-left: 28px;
+}
+
+.landing-nav {
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom-color: rgba(226, 232, 240, 0.8);
+}
+
+.landing-nav-inner {
+  height: 74px;
+}
+
+.landing-brand img.brand-icon {
+  border-radius: 10px;
+}
+
+.landing-brand img.brand-wordmark {
+  height: 25px;
+}
+
+.landing-nav-links {
+  gap: 24px;
+}
+
+.landing-nav-links a {
+  font-size: 13.5px;
+  transition: color 0.15s ease;
+}
+
+.landing-btn-ghost,
+.landing-btn-primary,
+.landing-btn-secondary {
+  border-radius: 10px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.landing-btn-primary {
+  background: var(--color-primary);
+  box-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.65);
+}
+
+.landing-btn-primary:hover {
+  background: var(--color-primary-hover);
+}
+
+.landing-btn-secondary {
+  border-color: #d7dee8;
+}
+
+.landing-hero {
+  padding: 78px 0 82px;
+  background:
+    radial-gradient(ellipse at 86% 16%, rgba(37, 99, 235, 0.09), transparent 34%),
+    radial-gradient(ellipse at 8% 94%, rgba(16, 185, 129, 0.06), transparent 36%),
+    #f8fafc;
+}
+
+.landing-hero-grid {
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: 56px;
+}
+
+.landing-pill {
+  background: #ffffff;
+  border-color: #dbeafe;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
+.landing-hero-title {
+  max-width: 590px;
+  font-size: clamp(48px, 5.2vw, 66px);
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+  margin-bottom: 20px;
+}
+
+.landing-hero-title span {
+  background-image: linear-gradient(110deg, #2563eb 8%, #0ea5e9 94%);
+}
+
+.landing-hero-subtitle {
+  max-width: 490px;
+  font-size: 17px;
+  line-height: 1.7;
+  color: #536174;
+  margin-bottom: 28px;
+}
+
+.landing-hero-ctas {
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.landing-hero-ctas .landing-btn-primary,
+.landing-hero-ctas .landing-btn-secondary {
+  padding: 12px 17px;
+  font-size: 13.5px;
+}
+
+.landing-hero-meta {
+  gap: 10px 18px;
+  font-size: 12px;
+  color: #536174;
+}
+
+.skillcam-demo-card {
+  padding: 18px;
+  border-radius: 22px;
+  background: #101b2c;
+  border-color: #25364e;
+  box-shadow: 0 32px 72px -34px rgba(15, 23, 42, 0.66);
+}
+
+.skillcam-demo-header {
+  margin-bottom: 14px;
+  font-size: 10.5px;
+}
+
+.skillcam-camera-stage {
+  height: 250px;
+  border-radius: 14px;
+}
+
+.skillcam-demo-step {
+  border-radius: 10px;
+}
+
+.skillcam-demo-scorebar {
+  border-radius: 12px;
+}
+
+.skillcam-scenario-btn {
+  min-height: 34px;
+  padding: 6px 14px;
+}
+
+.landing-stats-strip {
+  padding: 26px 0;
+}
+
+.landing-stats-grid {
+  gap: 12px;
+}
+
+.landing-stat-item {
+  border-right: 1px solid #e8edf4;
+}
+
+.landing-stat-item:last-child {
+  border-right: 0;
+}
+
+.landing-stat-num {
+  font-size: 29px;
+}
+
+.landing-section,
+.landing-section-alt {
+  padding: 88px 0;
+}
+
+.landing-section-alt {
+  background: #f7f9fc;
+  border-color: #edf1f6;
+}
+
+.landing-section-header {
+  max-width: 700px;
+  margin-bottom: 44px;
+}
+
+.landing-section-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.landing-section-title {
+  font-size: clamp(30px, 3.4vw, 40px);
+  letter-spacing: -0.035em;
+}
+
+.landing-section-desc {
+  font-size: 16px;
+}
+
+.landing-compare-card,
+.landing-step-card,
+.landing-feature-card,
+.landing-role-panel {
+  border-color: #e6ebf2;
+  border-radius: 18px;
+}
+
+.landing-compare-card {
+  padding: 30px;
+}
+
+.landing-compare-card.solution {
+  background: linear-gradient(145deg, #eff6ff 0%, #ffffff 66%);
+}
+
+.landing-steps-grid {
+  gap: 18px;
+}
+
+.landing-step-card {
+  min-height: 190px;
+  box-shadow: 0 10px 28px -24px rgba(15, 23, 42, 0.45);
+}
+
+.landing-step-body {
+  padding: 26px;
+}
+
+.landing-passport-card {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  margin-bottom: 24px;
+  overflow: hidden;
+  border: 1px solid #e6ebf2;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px -24px rgba(15, 23, 42, 0.45);
+}
+
+.landing-passport-image {
+  width: 100%;
+  height: 260px;
+  display: block;
+  object-fit: cover;
+}
+
+.landing-passport-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 30px 36px;
+}
+
+.landing-features-grid {
+  gap: 14px;
+}
+
+.landing-feature-card {
+  padding: 22px;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.landing-feature-card:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 16px 30px -22px rgba(37, 99, 235, 0.45);
+}
+
+.landing-feature-icon {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: #eff6ff;
+  font-size: 22px;
+}
+
+.landing-tabs {
+  gap: 8px;
+}
+
+.landing-tab-btn {
+  border-radius: 10px;
+  padding: 11px 20px;
+}
+
+.landing-role-panel {
+  padding: 34px;
+  gap: 40px;
+  box-shadow: 0 18px 40px -34px rgba(15, 23, 42, 0.5);
+}
+
+.landing-role-photo {
+  border-radius: 14px;
+}
+
+.landing-role-photo img {
+  min-height: 290px;
+}
+
+.landing-cta-banner {
+  padding: 76px 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.24), transparent 55%),
+    #101b2c;
+}
+
+.landing-footer {
+  padding: 30px 0;
+}
+
+.landing-btn-primary:focus-visible,
+.landing-btn-secondary:focus-visible,
+.landing-btn-ghost:focus-visible,
+.landing-nav-links a:focus-visible,
+.landing-footer-links a:focus-visible,
+.landing-tab-btn:focus-visible,
+.skillcam-scenario-btn:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+@media (max-width: 960px) {
+  .landing-hero {
+    padding: 58px 0 64px;
+  }
+
+  .landing-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .landing-hero-title {
+    max-width: 680px;
+    font-size: clamp(44px, 7vw, 60px);
+  }
+
+  .landing-hero-subtitle {
+    max-width: 620px;
+  }
+
+  .landing-nav-links {
+    display: flex;
+    gap: 14px;
+  }
+
+  .landing-nav-links a {
+    font-size: 12px;
+  }
+
+  .landing-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .landing-features-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .landing-stat-item:nth-child(2) {
+    border-right: 0;
+  }
+
+  .landing-passport-card {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .landing-container {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .landing-nav-inner {
+    height: 66px;
+    gap: 10px;
+  }
+
+  .landing-nav-links {
+    display: none;
+  }
+
+  .landing-brand {
+    gap: 8px;
+  }
+
+  .landing-brand img.brand-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .landing-brand img.brand-wordmark {
+    height: 21px;
+  }
+
+  .landing-nav-actions {
+    gap: 4px;
+  }
+
+  .landing-btn-ghost {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .landing-nav-actions .landing-btn-primary {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+
+  .landing-hero {
+    padding: 44px 0 48px;
+  }
+
+  .landing-hero-title {
+    font-size: clamp(42px, 11vw, 56px);
+  }
+
+  .landing-hero-subtitle {
+    font-size: 15.5px;
+  }
+
+  .landing-hero-ctas {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .landing-hero-ctas .landing-btn-primary,
+  .landing-hero-ctas .landing-btn-secondary {
+    justify-content: center;
+  }
+
+  .landing-hero-meta {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .skillcam-demo-card {
+    padding: 13px;
+    border-radius: 17px;
+  }
+
+  .skillcam-camera-stage {
+    height: 210px;
+  }
+
+  .skillcam-detect-pill {
+    max-width: 64%;
+    font-size: 9px;
+  }
+
+  .skillcam-demo-step {
+    gap: 7px;
+    padding: 8px;
+    font-size: 11px;
+  }
+
+  .skillcam-demo-time {
+    font-size: 10px;
+  }
+
+  .landing-stats-grid {
+    gap: 8px 0;
+  }
+
+  .landing-stat-item {
+    padding: 12px 8px;
+  }
+
+  .landing-stat-num {
+    font-size: 25px;
+  }
+
+  .landing-stat-label {
+    font-size: 12px;
+  }
+
+  .landing-stat-sub {
+    font-size: 11px;
+  }
+
+  .landing-section,
+  .landing-section-alt {
+    padding: 64px 0;
+  }
+
+  .landing-section-header {
+    margin-bottom: 30px;
+  }
+
+  .landing-section-title {
+    font-size: 30px;
+  }
+
+  .landing-compare-grid,
+  .landing-steps-grid,
+  .landing-features-grid,
+  .landing-flagship-grid,
+  .landing-role-panel,
+  .landing-passport-card {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-compare-card {
+    padding: 22px;
+  }
+
+  .landing-passport-image {
+    height: 210px;
+  }
+
+  .landing-passport-body {
+    padding: 24px;
+  }
+
+  .landing-tabs {
+    flex-direction: column;
+  }
+
+  .landing-tab-btn {
+    width: 100%;
+  }
+
+  .landing-role-panel {
+    padding: 22px;
+    gap: 24px;
+  }
+
+  .landing-role-photo img {
+    height: 220px;
+    min-height: 0;
+  }
+
+  .landing-cta-banner {
+    padding: 58px 0;
+  }
+
+  .landing-cta-banner h2 {
+    font-size: 29px !important;
+  }
+
+  .landing-footer-inner {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .landing-brand img.brand-wordmark {
+    height: 18px;
+  }
+
+  .landing-hero-title {
+    font-size: 40px;
+  }
+
+  .landing-pill {
+    font-size: 10px;
+    padding: 6px 10px;
+  }
+
+  .skillcam-demo-header {
+    font-size: 9px;
+  }
+
+  .skillcam-scenario-btn {
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+
+  .landing-footer-inner {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-page *,
+  .landing-page *::before,
+  .landing-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

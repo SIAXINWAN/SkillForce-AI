@@ -37,7 +37,6 @@ function CountUp({ end, suffix = '', duration = 1200 }) {
 
     const tick = (now) => {
       const progress = Math.min(1, (now - startTime) / duration);
-      // Ease-out cubic
       const eased = 1 - Math.pow(1 - progress, 3);
       setValue(Math.round(eased * end));
       if (progress < 1) {
@@ -121,30 +120,24 @@ const ROLE_CONTENT = {
 
 export default function LandingPage() {
   const [activeRole, setActiveRole] = useState('student');
-  const [scenarioIdx, setScenarioIdx] = useState(0);
-  const [activeStepIdx, setActiveStepIdx] = useState(0);
+  const [tick, setTick] = useState(0);
 
-  // Auto-advance active step every 1.25s, auto-switch camera scenario every 3.75s
+  // Single deterministic timer: avoids React StrictMode double-update bugs
   useEffect(() => {
-    const stepTimer = setInterval(() => {
-      setActiveStepIdx((prev) => {
-        if (prev >= 2) {
-          setScenarioIdx((s) => (s + 1) % SKILLCAM_SCENARIOS.length);
-          return 0;
-        }
-        return prev + 1;
-      });
-    }, 1250);
-
-    return () => clearInterval(stepTimer);
+    const timer = setInterval(() => {
+      setTick((t) => t + 1);
+    }, 1300);
+    return () => clearInterval(timer);
   }, []);
 
+  const scenarioIdx = Math.floor(tick / 3) % SKILLCAM_SCENARIOS.length;
+  const activeStepIdx = tick % 3;
   const currentScenario = SKILLCAM_SCENARIOS[scenarioIdx];
   const roleData = ROLE_CONTENT[activeRole];
 
   return (
     <div className="landing-page">
-      {/* Sticky Navbar (Single Brand Logo Location) */}
+      {/* Sticky Navbar */}
       <header className="landing-nav">
         <div className="landing-container landing-nav-inner">
           <Link to="/" className="landing-brand">
@@ -170,10 +163,14 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* 1. Hero Banner (No Duplicate Logo) */}
+      {/* 1. Hero Banner (With Large Full Talentry Brand Title Logo) */}
       <section className="landing-hero">
         <div className="landing-container landing-hero-grid">
           <div>
+            <div className="landing-hero-logo-wrap">
+              <img src="/talentry-logo-full.jpg" alt="Talentry — Show Your Skills. Land the Role." />
+            </div>
+
             <div className="landing-pill" style={{ display: 'flex', width: 'fit-content' }}>
               <span>✨</span> AI-Powered TVET Skill Verification &amp; Internship Platform
             </div>
@@ -215,7 +212,12 @@ export default function LandingPage() {
               </div>
 
               <div className="skillcam-camera-stage">
-                <img src={currentScenario.image} alt={currentScenario.label} />
+                <img
+                  key={currentScenario.id}
+                  src={currentScenario.image}
+                  alt={currentScenario.label}
+                  style={{ objectPosition: 'center 20%' }}
+                />
                 <div className="skillcam-reticle" />
                 <div className="skillcam-scan-line" />
                 <div className="skillcam-hud-overlay">
@@ -290,10 +292,7 @@ export default function LandingPage() {
                   key={sc.id}
                   type="button"
                   className={`skillcam-scenario-btn ${scenarioIdx === idx ? 'active' : ''}`}
-                  onClick={() => {
-                    setScenarioIdx(idx);
-                    setActiveStepIdx(0);
-                  }}
+                  onClick={() => setTick(idx * 3)}
                 >
                   {sc.label}
                 </button>
@@ -337,7 +336,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 2. Why Talentry (Clean Comparison — No Duplicate Photos) */}
+      {/* 2. Why Talentry (Visual Pipeline Diagram + Comparison) */}
       <section id="why-talentry" className="landing-section">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -348,6 +347,45 @@ export default function LandingPage() {
             <p className="landing-section-desc">
               See practical mastery in action before day one of onboarding.
             </p>
+          </div>
+
+          {/* Crisp SVG AI Pipeline Graphic */}
+          <div style={{ background: 'linear-gradient(90deg, #eff6ff, #f5f3ff, #ecfdf5)', border: '1px solid #dbeafe', borderRadius: 16, padding: '22px 28px', marginBottom: 28, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 18, alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+                <rect width="48" height="48" rx="12" fill="#2563EB" fillOpacity="0.12" />
+                <rect x="10" y="15" width="20" height="18" rx="4" stroke="#2563EB" strokeWidth="2.5" />
+                <path d="M30 21L38 16V32L30 27V21Z" stroke="#2563EB" strokeWidth="2.5" strokeLinejoin="round" />
+              </svg>
+              <div>
+                <strong style={{ display: 'block', fontSize: 14.5 }}>1. Continuous Video</strong>
+                <span style={{ fontSize: 12.5, color: '#475569' }}>Recorded directly via webcam</span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+                <rect width="48" height="48" rx="12" fill="#7C3AED" fillOpacity="0.12" />
+                <path d="M13 18H35M13 24H29M13 30H23" stroke="#7C3AED" strokeWidth="2.5" strokeLinecap="round" />
+                <circle cx="33" cy="30" r="4" stroke="#7C3AED" strokeWidth="2.5" />
+              </svg>
+              <div>
+                <strong style={{ display: 'block', fontSize: 14.5 }}>2. Timestamped Sentences</strong>
+                <span style={{ fontSize: 12.5, color: '#475569' }}>Gemini transcribes every action</span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+                <rect width="48" height="48" rx="12" fill="#16A34A" fillOpacity="0.12" />
+                <path d="M24 11L35 16V24C35 30.6 30.3 36.2 24 38C17.7 36.2 13 30.6 13 24V16L24 11Z" stroke="#16A34A" strokeWidth="2.5" strokeLinejoin="round" />
+                <path d="M19 24L22.5 27.5L30 20" stroke="#16A34A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <div>
+                <strong style={{ display: 'block', fontSize: 14.5 }}>3. Rubric &amp; SOP Score</strong>
+                <span style={{ fontSize: 12.5, color: '#475569' }}>Verified pass/fail &amp; evidence</span>
+              </div>
+            </div>
           </div>
 
           <div className="landing-compare-grid">
@@ -376,7 +414,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 3. How It Works (Clean Numbered Cards) */}
+      {/* 3. How It Works (Rich SVG Graphics per Step) */}
       <section id="how-it-works" className="landing-section-alt">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -386,37 +424,60 @@ export default function LandingPage() {
 
           <div className="landing-steps-grid">
             <div className="landing-step-card">
+              <div className="landing-step-graphic">
+                <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+                  <rect x="14" y="14" width="44" height="44" rx="12" fill="#DBEAFE" />
+                  <rect x="22" y="24" width="28" height="8" rx="4" fill="#2563EB" />
+                  <rect x="22" y="36" width="20" height="6" rx="3" fill="#60A5FA" />
+                  <circle cx="48" cy="46" r="8" fill="#1D4ED8" />
+                  <path d="M45 46L47.5 48.5L52 44" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
               <div className="landing-step-body">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-                  <span style={{ width: 38, height: 38, borderRadius: 10, background: '#eff6ff', color: '#2563eb', fontWeight: 800, fontSize: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>1</span>
-                  <h3 style={{ margin: 0, fontSize: '18px' }}>Explore &amp; Apply</h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                  <span className="badge badge-blue">Step 1</span>
+                  <h3 style={{ margin: 0, fontSize: '17.5px' }}>Explore &amp; Apply</h3>
                 </div>
-                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '14px' }}>
-                  Students browse open internships and apply with their profile, while companies define practical requirements.
+                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '13.5px' }}>
+                  Students browse open internships and apply, while companies define practical SOP criteria.
                 </p>
               </div>
             </div>
 
             <div className="landing-step-card">
+              <div className="landing-step-graphic" style={{ background: 'linear-gradient(135deg, #f5f3ff 0%, #f8fafc 100%)' }}>
+                <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+                  <rect x="12" y="18" width="48" height="36" rx="10" fill="#EDE9FE" stroke="#7C3AED" strokeWidth="2" />
+                  <circle cx="36" cy="36" r="9" stroke="#7C3AED" strokeWidth="2.5" />
+                  <circle cx="36" cy="36" r="4" fill="#7C3AED" />
+                  <circle cx="51" cy="25" r="3" fill="#EF4444" />
+                </svg>
+              </div>
               <div className="landing-step-body">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-                  <span style={{ width: 38, height: 38, borderRadius: 10, background: '#f5f3ff', color: '#7c3aed', fontWeight: 800, fontSize: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>2</span>
-                  <h3 style={{ margin: 0, fontSize: '18px' }}>Demonstrate via SkillCam</h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                  <span className="badge" style={{ background: '#f5f3ff', color: '#6d28d9' }}>Step 2</span>
+                  <h3 style={{ margin: 0, fontSize: '17.5px' }}>Demonstrate via SkillCam</h3>
                 </div>
-                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '14px' }}>
-                  Record a short demonstration directly in the browser. Gemini AI transcribes actions and scores SOP compliance.
+                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '13.5px' }}>
+                  Record a short demo in the browser. Gemini AI transcribes actions and scores SOP compliance.
                 </p>
               </div>
             </div>
 
             <div className="landing-step-card">
+              <div className="landing-step-graphic" style={{ background: 'linear-gradient(135deg, #ecfdf5 0%, #f8fafc 100%)' }}>
+                <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+                  <path d="M36 12L54 20V34C54 45.5 46.2 55.4 36 59C25.8 55.4 18 45.5 18 34V20L36 12Z" fill="#DCFCE7" stroke="#16A34A" strokeWidth="2.5" />
+                  <path d="M28 36L33.5 41.5L45 30" stroke="#16A34A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
               <div className="landing-step-body">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-                  <span style={{ width: 38, height: 38, borderRadius: 10, background: '#ecfdf5', color: '#16a34a', fontWeight: 800, fontSize: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>3</span>
-                  <h3 style={{ margin: 0, fontSize: '18px' }}>Onboard &amp; Get Certified</h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                  <span className="badge badge-green">Step 3</span>
+                  <h3 style={{ margin: 0, fontSize: '17.5px' }}>Onboard &amp; Get Certified</h3>
                 </div>
-                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '14px' }}>
-                  Complete daily tasks, log attendance, and earn verified employer badges backed by real practical evidence.
+                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '13.5px' }}>
+                  Complete daily tasks, log attendance, and earn verified employer badges backed by real evidence.
                 </p>
               </div>
             </div>
@@ -424,7 +485,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4. Feature Spotlight (Unique Passport Visual + 4 Compact Cards) */}
+      {/* 4. Feature Spotlight (Unique Passport Visual + 4 Graphic Icon Cards) */}
       <section id="features" className="landing-section">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -447,7 +508,7 @@ export default function LandingPage() {
 
           <div className="landing-features-grid">
             <div className="landing-feature-card">
-              <div className="landing-feature-icon">🎬</div>
+              <div className="landing-feature-badge">🎬</div>
               <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Zero-Training Video AI</h3>
               <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
                 Write SOP rules in plain English — Gemini AI watches video and grades automatically.
@@ -455,7 +516,7 @@ export default function LandingPage() {
             </div>
 
             <div className="landing-feature-card">
-              <div className="landing-feature-icon">⚡</div>
+              <div className="landing-feature-badge">⚡</div>
               <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Edge Vision Option</h3>
               <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
                 Train custom browser vision models for real-time confidence meters during drills.
@@ -463,7 +524,7 @@ export default function LandingPage() {
             </div>
 
             <div className="landing-feature-card">
-              <div className="landing-feature-icon">📍</div>
+              <div className="landing-feature-badge">📍</div>
               <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>GPS &amp; QR Attendance</h3>
               <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
                 Verified workshop clock-ins and streamlined digital leave approvals.
@@ -471,7 +532,7 @@ export default function LandingPage() {
             </div>
 
             <div className="landing-feature-card">
-              <div className="landing-feature-icon">💳</div>
+              <div className="landing-feature-badge">💳</div>
               <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Expense &amp; Payouts</h3>
               <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
                 Receipt uploads, mentor approvals &amp; payment slips with full audit logs.
@@ -481,7 +542,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 5. Role Switcher with Unique Photos */}
+      {/* 5. Role Switcher with Properly Framed Photos */}
       <section id="roles" className="landing-section-alt">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -530,7 +591,11 @@ export default function LandingPage() {
             </div>
 
             <div className="landing-role-photo">
-              <img src={roleData.image} alt={roleData.imageAlt} />
+              <img
+                src={roleData.image}
+                alt={roleData.imageAlt}
+                style={{ objectPosition: 'center top' }}
+              />
             </div>
           </div>
         </div>

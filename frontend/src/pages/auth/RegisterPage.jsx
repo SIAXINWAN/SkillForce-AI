@@ -191,49 +191,43 @@ export default function RegisterPage() {
   const fieldError = (name) => error.errors[name]?.[0];
 
   return (
-    <div className="auth-split-shell">
-      {/* Left Brand Showcase Panel */}
-      <div className="auth-split-brand">
-        <div>
+    <div className="auth-centered-bg">
+      <div className="auth-centered-box" style={{ maxWidth: 490 }}>
+        <div style={{ textAlign: 'center', marginBottom: 14 }}>
           <Link to="/" style={{ display: 'inline-block' }}>
-            <img src="/talentry-white-logo.png" alt="Talentry" style={{ height: 38, width: 'auto' }} />
+            <img
+              src="/talentry-white-logo.png"
+              alt="Talentry"
+              style={{ height: 40, width: 'auto' }}
+            />
           </Link>
-          <h1 style={{ fontSize: '34px', fontWeight: 800, lineHeight: 1.2, marginTop: 32, marginBottom: 12, color: '#ffffff' }}>
-            Start Your Journey <br />
-            with Talentry.
-          </h1>
-          <p style={{ fontSize: '15.5px', color: '#cbd5e1', lineHeight: 1.6, maxWidth: 440, margin: 0 }}>
-            Whether you&apos;re a TVET trainee proving your skills or an employer hiring job-ready technicians, set up your account in seconds.
-          </p>
         </div>
 
-        <div className="auth-split-visual">
-          <img src="/images/student-internship.jpg" alt="TVET Trainee at Workshop" />
-        </div>
-
-        <ul className="auth-split-highlights">
-          <li><span style={{ color: '#4ade80', fontWeight: 800 }}>✓</span><span>Zero-training AI video assessments for companies</span></li>
-          <li><span style={{ color: '#4ade80', fontWeight: 800 }}>✓</span><span>Direct matching to real technical internships</span></li>
-          <li><span style={{ color: '#4ade80', fontWeight: 800 }}>✓</span><span>GPS/QR attendance, 5-star reviews &amp; verified badges</span></li>
-        </ul>
-      </div>
-
-      {/* Right Form Panel (Compact to fit 15.6" screen without scrolling) */}
-      <div className="auth-split-form-area">
-        <div className="auth-split-form-box" style={{ maxWidth: 510 }}>
-          <Card title="Create your Talentry Account">
+        <Card title="Create your Talentry Account">
           <Alert>{error.message}</Alert>
 
           <form onSubmit={onInitiateRegister} noValidate>
-            <Select
-              label="I am registering as"
-              name="role"
-              required
-              value={form.role}
-              onChange={onChange}
-              options={ROLE_OPTIONS}
-              error={fieldError('role')}
-            />
+            <div style={{ marginBottom: 10 }}>
+              <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
+                I am registering as <span style={{ color: 'var(--color-danger)' }}>*</span>
+              </label>
+              <div className="auth-role-toggle">
+                <button
+                  type="button"
+                  className={`auth-role-pill ${form.role === 'student' ? 'active' : ''}`}
+                  onClick={() => setForm((f) => ({ ...f, role: 'student' }))}
+                >
+                  🎓 Student / Trainee
+                </button>
+                <button
+                  type="button"
+                  className={`auth-role-pill ${form.role === 'company' ? 'active' : ''}`}
+                  onClick={() => setForm((f) => ({ ...f, role: 'company' }))}
+                >
+                  🏢 Company / Employer
+                </button>
+              </div>
+            </div>
 
             <Input
               label="Full name"
@@ -324,11 +318,10 @@ export default function RegisterPage() {
             </Button>
           </form>
 
-          <p className="text-muted" style={{ marginTop: 18, textAlign: 'center', marginBottom: 0 }}>
+          <p className="text-muted" style={{ marginTop: 14, textAlign: 'center', marginBottom: 0 }}>
             Already have an account? <Link to="/login" style={{ color: '#2563eb', fontWeight: 600 }}>Sign in</Link>
           </p>
         </Card>
-      </div>
       </div>
 
       {/* OTP Verification Modal */}
