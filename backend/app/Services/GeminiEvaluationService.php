@@ -248,7 +248,7 @@ class GeminiEvaluationService
             . "- Safety violations or technique deficiencies\n\n"
             . "STEP 3 — STRUCTURED SCORING & PROOF TIMESTAMP:\n"
             . "Score each rubric criterion from 0 to 100 based on what you observed in the video.\n"
-            . "Set best_proof_timestamp_sec to the exact second in the video where the candidate most clearly performs the requested target action or key SOP step.\n"
+            . "Set best_proof_timestamp_sec to the exact midpoint second where the candidate is STEADILY holding or performing the requested target action or key SOP step (avoid transition frames at the start or end).\n"
             . "Do NOT assume PPE is required unless stated in the Employer Scope.\n\n"
             . "Return ONLY valid JSON with this exact schema:\n"
             . "{\n"

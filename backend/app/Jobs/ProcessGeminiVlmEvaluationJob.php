@@ -110,7 +110,13 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                     $selectedEvidencePath = $bestFrame['path'];
                 }
                 if (!empty($bestFrame['url'])) {
-                    $aiEvaluation['keyframe_urls'] = [$bestFrame['url']];
+                    $aiEvaluation['keyframe_urls'] = [
+                        [
+                            'url' => $bestFrame['url'],
+                            'stage' => 'AI-Selected Proof',
+                            'time' => $bestFrame['time_sec'] ?? $targetSec,
+                        ],
+                    ];
                     $aiEvaluation['best_proof_time_sec'] = $bestFrame['time_sec'] ?? $targetSec;
                 }
             }

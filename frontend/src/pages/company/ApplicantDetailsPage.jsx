@@ -1133,7 +1133,11 @@ export default function ApplicantDetailsPage() {
                         gap: 12,
                       }}
                     >
-                      {urls.map((kf, i) => (
+                      {urls.map((kf, i) => {
+                        const imgUrl = typeof kf === 'string' ? kf : kf?.url;
+                        const imgStage = typeof kf === 'string' ? 'Proof Snapshot' : (kf?.stage || 'Proof Snapshot');
+                        const imgTime = typeof kf === 'string' ? null : kf?.time;
+                        return (
                         <div
                           key={i}
                           style={{
@@ -1160,8 +1164,8 @@ export default function ApplicantDetailsPage() {
                             }}
                           >
                             <img
-                              src={kf.url}
-                              alt={kf.stage}
+                              src={imgUrl}
+                              alt={imgStage}
                               style={{
                                 width: '100%',
                                 height: '100%',
@@ -1179,10 +1183,11 @@ export default function ApplicantDetailsPage() {
                               fontWeight: 600,
                             }}
                           >
-                            {kf.stage} {kf.time != null ? `(${kf.time}s)` : ''}
+                            {imgStage} {imgTime != null ? `(${imgTime}s)` : ''}
                           </span>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   );
                 })()
