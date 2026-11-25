@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import client from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../utils/apiError';
@@ -15,13 +15,15 @@ const ROLE_OPTIONS = [
 export default function RegisterPage() {
   const { verifyRegistrationOtp } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialRole = searchParams.get('role') === 'company' ? 'company' : 'student';
 
   const [form, setForm] = useState({
     name: '',
     email: '',
     password: '',
     password_confirmation: '',
-    role: 'student',
+    role: initialRole,
     company_name: '',
   });
 
