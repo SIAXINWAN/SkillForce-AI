@@ -15,8 +15,8 @@ class AssessmentResultRequest extends FormRequest
     {
         return [
             'assessment_module_id' => ['required', 'integer'],
-            // Target-label confidence of every analysed frame, 0-100
-            'frame_confidences' => ['required', 'array', 'min:5', 'max:600'],
+            // Target-label confidence of every analysed frame, 0-100 (required for teachable_machine engine)
+            'frame_confidences' => ['required_without:video', 'nullable', 'array', 'min:5', 'max:600'],
             'frame_confidences.*' => ['required', 'numeric', 'between:0,100'],
             // Base64 captured screenshot evidence
             'evidence_image' => ['nullable', 'string'],
@@ -27,6 +27,8 @@ class AssessmentResultRequest extends FormRequest
             'keyframes.*.stage' => ['nullable', 'string'],
             'keyframes.*.time' => ['nullable', 'numeric'],
             'keyframes.*.image' => ['nullable', 'string'],
+            // Phase 3 Video VLM: full video file upload (WebM/MP4, max 25MB)
+            'video' => ['nullable', 'file', 'mimetypes:video/webm,video/mp4,video/x-matroska', 'max:25600'],
         ];
     }
 }

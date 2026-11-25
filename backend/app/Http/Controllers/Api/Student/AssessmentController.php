@@ -37,7 +37,8 @@ class AssessmentController extends Controller
                         $m->id,
                         $result->raw_result['keyframes_payload'] ?? [],
                         $result->raw_result['metrics'] ?? ['score' => $result->skillcam_score, 'passed' => $result->passed],
-                        $result->raw_result['keyframe_urls'] ?? []
+                        $result->raw_result['keyframe_urls'] ?? [],
+                        $result->raw_result['video_path'] ?? null
                     );
                     if ($healed) {
                         $result = $healed;
@@ -61,12 +62,13 @@ class AssessmentController extends Controller
                 'result_policy' => $m->pivot->attempt_limit === 'many' ? ($m->pivot->result_policy ?? 'last') : null,
                 'notify_student_before_retake' => (bool) ($m->pivot->notify_student_before_retake ?? false),
                 'ai_model' => [
-                    'id' => $m->aiModel->id,
-                    'name' => $m->aiModel->name,
-                    'target_label' => $m->aiModel->target_label,
-                    'model_url' => url("/api/ai-models/{$m->aiModel->id}/files/model.json"),
-                    'metadata_url' => url("/api/ai-models/{$m->aiModel->id}/files/metadata.json"),
+                    'id' => $m->aiModel?->id,
+                    'name' => $m->aiModel?->name,
+                    'target_label' => $m->aiModel?->target_label,
+                    'model_url' => $m->aiModel ? url("/api/ai-models/{$m->aiModel->id}/files/model.json") : null,
+                    'metadata_url' => $m->aiModel ? url("/api/ai-models/{$m->aiModel->id}/files/metadata.json") : null,
                 ],
+                'evaluation_engine' => $m->evaluation_engine ?? 'teachable_machine',
                 'result' => $result ? $this->formatResult($result) : null,
             ];
         })->values();
@@ -103,6 +105,15 @@ class AssessmentController extends Controller
         if (! $module) {
             return $this->error('This assessment module is not part of the job.', 422);
         }
+
+        $isVideoVlm = $module->usesVideoVlm();
+
+        // ===== VIDEO VLM ENGINE PATH =====
+        if ($isVideoVlm) {
+            return $this->storeVideoVlmResult($request, $application, $module, $data);
+        }
+
+        // ===== TEACHABLE MACHINE ENGINE PATH (original) =====
 
         // SOP sequence verification (Phase 1 Noise-Filtered Subsequence State Machine)
         $sopResult = null;
@@ -339,6 +350,126 @@ class AssessmentController extends Controller
                 : null,
             'assessment_complete' => $isComplete,
         ], 'Assessment result saved', 201);
+    }
+
+    /**
+     * Handle Phase 3 Continuous Video VLM assessment submission.
+     */
+    private function storeVideoVlmResult(
+        AssessmentResultRequest $request,
+        Application $application,
+        $module,
+        array $data
+    ): JsonResponse {
+        if (!$request->hasFile('video')) {
+            return $this->error('A recorded video demonstration is required for this assessment.', 422);
+        }
+
+        $videoFile = $request->file('video');
+        $ext = $videoFile->getClientOriginalExtension() ?: 'webm';
+        $nowTime = time();
+        $videoFilename = "app_{$application->id}_mod_{$module->id}_{$nowTime}.{$ext}";
+        $videoPath = $videoFile->storeAs('evidence/videos', $videoFilename, 'public');
+        $videoUrl = url("storage/{$videoPath}");
+
+        // Optional thumbnail screenshot evidence
+        $evidencePath = null;
+        if (!empty($data['evidence_image']) && preg_match('/^data:image\/(\w+);base64,/', $data['evidence_image'], $type)) {
+            $imageData = substr($data['evidence_image'], strpos($data['evidence_image'], ',') + 1);
+            $imgExt = strtolower($type[1]) === 'png' ? 'png' : 'jpg';
+            $binary = base64_decode($imageData);
+            if ($binary !== false) {
+                $evidencePath = "evidence/app_{$application->id}_mod_{$module->id}_{$nowTime}.{$imgExt}";
+                \Illuminate\Support\Facades\Storage::disk('public')->put($evidencePath, $binary);
+            }
+        }
+
+        $initialAiEvaluation = [
+            'overall_rating' => 'Analyzing',
+            'summary' => 'Video demonstration uploaded successfully. Gemini AI is analyzing your continuous actions and generating a timestamped report.',
+            'engine' => 'video_vlm',
+            'video_url' => $videoUrl,
+        ];
+
+        try {
+            $result = DB::transaction(function () use ($application, $module, $evidencePath, $videoPath, $videoUrl, $initialAiEvaluation) {
+                $existingResult = ApplicationAssessmentResult::where('application_id', $application->id)
+                    ->where('assessment_module_id', $module->id)
+                    ->first();
+
+                $attemptLimit = $module->pivot->attempt_limit ?? $module->attempt_limit ?? 'one';
+                $resultPolicy = $module->pivot->result_policy ?? $module->result_policy ?? 'last';
+
+                if ($attemptLimit === 'one' && $existingResult) {
+                    throw new \RuntimeException('This assessment allows only one attempt.');
+                }
+
+                $updateData = [
+                    'prediction_confidence' => 0,
+                    'skillcam_score' => 0,
+                    'passed' => false,
+                    'raw_result' => [
+                        'engine' => 'video_vlm',
+                        'vlm_status' => 'processing',
+                        'vlm_quality_score' => null,
+                        'scoring_rubrics' => [],
+                        'action_timeline' => [],
+                        'video_path' => $videoPath,
+                        'video_url' => $videoUrl,
+                        'ai_evaluation' => $initialAiEvaluation,
+                    ],
+                    'completed_at' => now(),
+                ];
+                if ($evidencePath) {
+                    $updateData['evidence_path'] = $evidencePath;
+                }
+
+                if (!$existingResult) {
+                    $result = ApplicationAssessmentResult::create(array_merge([
+                        'application_id' => $application->id,
+                        'assessment_module_id' => $module->id,
+                        'evidence_path' => $evidencePath,
+                    ], $updateData));
+                } elseif ($resultPolicy === 'last') {
+                    $existingResult->update($updateData);
+                    $result = $existingResult->fresh();
+                } else {
+                    $existingResult->update($updateData);
+                    $result = $existingResult->fresh();
+                }
+
+                return $result;
+            });
+
+            // Dispatch asynchronous Gemini Video VLM evaluation after HTTP response is sent
+            ProcessGeminiVlmEvaluationJob::dispatchAfterResponse(
+                $result->id,
+                $module->id,
+                [],
+                ['score' => 0, 'passed' => false, 'sop' => null],
+                [],
+                $videoPath
+            );
+        } catch (\RuntimeException $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        $isComplete = JobMatchCalculator::isComplete(
+            $this->moduleArrays($application),
+            $this->scoreMap($application)
+        );
+
+        if ($isComplete) {
+            NotificationService::notifyCompanyAssessmentsCompleted($application);
+        }
+
+        return $this->success([
+            'result' => $this->formatResult($result),
+            'job_match_percent' => $application->job_match_percent !== null
+                ? (float) $application->job_match_percent
+                : null,
+            'assessment_complete' => $isComplete,
+        ], 'Video assessment uploaded and queued for AI evaluation', 201);
     }
 
     private function formatResult(ApplicationAssessmentResult $r): array

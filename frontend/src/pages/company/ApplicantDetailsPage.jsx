@@ -1036,6 +1036,74 @@ export default function ApplicantDetailsPage() {
               </div>
             )}
 
+            {/* Phase 3 Video VLM: Full Recorded Video & Temporal Action Sentence Log */}
+            {(proofEvidence.raw_result?.video_url || proofEvidence.ai_evaluation?.video_url) && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>
+                    🎬 Full Video Demonstration (Gemini VLM Analyzed):
+                  </div>
+                  <video
+                    src={proofEvidence.raw_result?.video_url || proofEvidence.ai_evaluation?.video_url}
+                    controls
+                    style={{
+                      width: '100%',
+                      maxHeight: '340px',
+                      borderRadius: 8,
+                      background: '#0f172a',
+                      border: '1px solid #cbd5e1',
+                    }}
+                  />
+                </div>
+
+                {Array.isArray(proofEvidence.raw_result?.action_timeline || proofEvidence.ai_evaluation?.action_timeline) &&
+                  (proofEvidence.raw_result?.action_timeline || proofEvidence.ai_evaluation?.action_timeline).length > 0 && (
+                  <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>
+                      📝 AI Timestamped Action Observations:
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {(proofEvidence.raw_result?.action_timeline || proofEvidence.ai_evaluation?.action_timeline).map((item, idx) => {
+                        const isOk = item.status === 'compliant';
+                        const isMinor = item.status === 'minor_defect';
+                        return (
+                          <div
+                            key={idx}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: 10,
+                              padding: '7px 10px',
+                              background: '#ffffff',
+                              borderRadius: 6,
+                              border: `1px solid ${isOk ? '#bbf7d0' : isMinor ? '#fde68a' : '#fecdd3'}`,
+                              fontSize: '12.5px',
+                            }}
+                          >
+                            <span
+                              className="badge"
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                background: isOk ? '#dcfce7' : isMinor ? '#fef3c7' : '#fee2e2',
+                                color: isOk ? '#166534' : isMinor ? '#92400e' : '#991b1b',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {item.timestamp || '--:--'}
+                            </span>
+                            <span style={{ color: '#334155', lineHeight: 1.45, flex: 1 }}>
+                              {item.action_sentence}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Core Visual Evidence: 3 Keyframe Snapshots Across Timeline */}
             <div>
               <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AssessmentModule;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class GeminiEvaluationService
 {
@@ -19,11 +20,11 @@ class GeminiEvaluationService
     public static function evaluate(AssessmentModule $module, array $keyframes, array $metrics): array
     {
         $apiKey = config('skillforce.gemini.api_key');
-        $modelName = config('skillforce.gemini.model', 'gemini-1.5-flash');
+        $modelName = config('skillforce.gemini.model', 'gemini-3.5-flash');
 
         if (!empty($apiKey) && !empty($keyframes)) {
             // Support fallback model chain in case configured model is invalid or unavailable
-            $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-2.0-flash', 'gemini-1.5-flash'])));
+            $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-3.5-flash-lite', 'gemini-3.0-flash'])));
             foreach ($candidateModels as $candidateModel) {
                 try {
                     $vlmResult = self::callGeminiApi($apiKey, $candidateModel, $module, $keyframes, $metrics);
@@ -42,6 +43,304 @@ class GeminiEvaluationService
         $fallback = self::generateIntelligentFallback($module, $keyframes, $metrics);
         $fallback['provider'] = 'rule_engine';
         return $fallback;
+    }
+
+    /**
+     * Phase 3: Evaluate student performance from a full continuous video recording.
+     * Uses Gemini's native video understanding with Chain-of-Observation pipeline:
+     * 1. Temporal Action Captioning (describe actions with timestamps)
+     * 2. SOP Rule Verification (compare observations against standards)
+     * 3. Structured Rubric Scoring with evidence chain
+     *
+     * @param AssessmentModule $module
+     * @param string $videoPath Local storage path to the uploaded video file
+     * @param array $metrics    Array with 'score', 'passed', 'sop' (may be empty for video_vlm)
+     * @return array
+     */
+    public static function evaluateVideo(AssessmentModule $module, string $videoPath, array $metrics = []): array
+    {
+        $apiKey = config('skillforce.gemini.api_key');
+        $modelName = config('skillforce.gemini.model', 'gemini-3.5-flash');
+
+        if (empty($apiKey)) {
+            return self::generateVideoFallback($module, $metrics);
+        }
+
+        // Step 1: Upload video to Gemini File API for processing
+        $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-3.5-flash-lite', 'gemini-3.0-flash'])));
+
+        try {
+            $fileUri = self::uploadVideoToGeminiFileApi($apiKey, $videoPath);
+            if (!$fileUri) {
+                Log::warning('Gemini File API upload failed, returning fallback.');
+                return self::generateVideoFallback($module, $metrics);
+            }
+
+            // Step 2: Call Gemini with the uploaded video URI
+            foreach ($candidateModels as $candidateModel) {
+                try {
+                    $result = self::callGeminiVideoApi($apiKey, $candidateModel, $module, $fileUri, $metrics);
+                    if ($result && !empty($result['summary'])) {
+                        $result['provider'] = 'gemini';
+                        $result['model'] = $candidateModel;
+                        $result['engine'] = 'video_vlm';
+                        return $result;
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning("Gemini video evaluation failed on {$candidateModel}: " . $e->getMessage());
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gemini video evaluation pipeline failed: ' . $e->getMessage());
+        }
+
+        return self::generateVideoFallback($module, $metrics);
+    }
+
+    /**
+     * Upload video file to Google Gemini File API for multimodal processing.
+     * Returns the file URI (e.g. "files/abc123") that can be referenced in generateContent.
+     */
+    private static function uploadVideoToGeminiFileApi(string $apiKey, string $videoPath): ?string
+    {
+        $disk = Storage::disk('public')->exists($videoPath)
+            ? Storage::disk('public')
+            : Storage::disk('local');
+
+        if (!$disk->exists($videoPath)) {
+            Log::warning("Video file not found at: {$videoPath}");
+            return null;
+        }
+
+        $fullPath = $disk->path($videoPath);
+        $fileSize = filesize($fullPath);
+        $mimeType = 'video/webm';
+        if (str_ends_with($videoPath, '.mp4')) {
+            $mimeType = 'video/mp4';
+        }
+
+        // Step 1: Initiate resumable upload
+        $initiateUrl = "https://generativelanguage.googleapis.com/upload/v1beta/files?key={$apiKey}";
+        $initiateResponse = Http::timeout(15)
+            ->withHeaders([
+                'X-Goog-Upload-Protocol' => 'resumable',
+                'X-Goog-Upload-Command' => 'start',
+                'X-Goog-Upload-Header-Content-Length' => $fileSize,
+                'X-Goog-Upload-Header-Content-Type' => $mimeType,
+                'Content-Type' => 'application/json',
+            ])
+            ->post($initiateUrl, [
+                'file' => [
+                    'display_name' => basename($videoPath),
+                ],
+            ]);
+
+        if (!$initiateResponse->successful()) {
+            Log::warning('Gemini File API initiation failed: ' . $initiateResponse->body());
+            return null;
+        }
+
+        $uploadUrl = $initiateResponse->header('X-Goog-Upload-URL');
+        if (!$uploadUrl) {
+            Log::warning('Gemini File API did not return upload URL.');
+            return null;
+        }
+
+        // Step 2: Upload the actual video bytes
+        $videoContent = file_get_contents($fullPath);
+        $uploadResponse = Http::timeout(60)
+            ->withHeaders([
+                'Content-Length' => $fileSize,
+                'X-Goog-Upload-Offset' => '0',
+                'X-Goog-Upload-Command' => 'upload, finalize',
+            ])
+            ->withBody($videoContent, $mimeType)
+            ->put($uploadUrl);
+
+        if (!$uploadResponse->successful()) {
+            Log::warning('Gemini File API upload failed: ' . $uploadResponse->body());
+            return null;
+        }
+
+        $fileUri = $uploadResponse->json('file.uri');
+        $fileState = $uploadResponse->json('file.state');
+
+        // Wait for processing if needed (poll up to 30s)
+        if ($fileState === 'PROCESSING' && $fileUri) {
+            $fileName = $uploadResponse->json('file.name');
+            $statusUrl = "https://generativelanguage.googleapis.com/v1beta/{$fileName}?key={$apiKey}";
+            for ($i = 0; $i < 15; $i++) {
+                sleep(2);
+                $statusResponse = Http::timeout(10)->get($statusUrl);
+                if ($statusResponse->successful()) {
+                    $state = $statusResponse->json('state');
+                    if ($state === 'ACTIVE') {
+                        break;
+                    }
+                    if ($state === 'FAILED') {
+                        Log::warning('Gemini File API processing failed for: ' . $fileName);
+                        return null;
+                    }
+                }
+            }
+        }
+
+        return $fileUri;
+    }
+
+    /**
+     * Call Gemini API with an uploaded video file for Chain-of-Observation evaluation.
+     */
+    private static function callGeminiVideoApi(
+        string $apiKey,
+        string $modelName,
+        AssessmentModule $module,
+        string $fileUri,
+        array $metrics
+    ): ?array {
+        $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent?key={$apiKey}";
+
+        $isSop = $module->assessment_type === 'sop_sequence' || !empty($module->sop_sequence);
+
+        $prompt = "You are an expert TVET practical skill evaluator reviewing a candidate's webcam video demonstration for an employer.\n"
+            . "CRITICAL INSTRUCTION: You MUST write your response strictly in English only. Never output Chinese or any other language.\n\n"
+            . "=== EVALUATION MODE: CONTINUOUS VIDEO ANALYSIS ===\n"
+            . "You are receiving a CONTINUOUS VIDEO recording (not still images). Analyze the entire video timeline chronologically.\n\n"
+            . "Task Name: {$module->name}\n"
+            . "Task Instruction: {$module->instruction}\n"
+            . "Assessment Mode: " . ($isSop ? "Sequential SOP Workflow" : "Single Action Demonstration") . "\n";
+
+        if ($isSop && !empty($module->sop_sequence)) {
+            $steps = $module->sop_sequence;
+            $prompt .= "Expected SOP Steps (must be performed in this exact order):\n";
+            foreach ($steps as $i => $step) {
+                $prompt .= "  Step " . ($i + 1) . ": {$step}\n";
+            }
+        }
+
+        if (!empty($module->evaluation_scope)) {
+            $prompt .= "Employer Inspection Scope: {$module->evaluation_scope}\n";
+        }
+
+        $rubrics = $module->scoring_rubrics;
+        $hasRubrics = !empty($rubrics) && is_array($rubrics);
+
+        if ($hasRubrics) {
+            $prompt .= "\nCompany Scoring Rubrics:\n";
+            foreach ($rubrics as $i => $r) {
+                $idx = $i + 1;
+                $title = $r['title'] ?? "Criterion {$idx}";
+                $w = $r['weight'] ?? 0;
+                $crit = $r['criteria'] ?? '';
+                $prompt .= "{$idx}. [{$title}] (Weight: {$w}%): {$crit}\n";
+            }
+        }
+
+        $prompt .= "\n=== YOUR CHAIN-OF-OBSERVATION TASK ===\n"
+            . "STEP 1 — TEMPORAL ACTION CAPTIONING:\n"
+            . "Watch the entire video chronologically. For each distinct action observed, output a timestamped observation sentence.\n"
+            . "Format: \"[MM:SS] Candidate does X with Y in Z manner.\"\n\n"
+            . "STEP 2 — SOP RULE VERIFICATION:\n"
+            . "Compare your observations against the expected SOP steps / task requirements. Identify:\n"
+            . "- Steps completed correctly (in order)\n"
+            . "- Steps missing or skipped\n"
+            . "- Steps performed out of sequence\n"
+            . "- Safety violations or technique deficiencies\n\n"
+            . "STEP 3 — STRUCTURED SCORING:\n"
+            . "Score each rubric criterion from 0 to 100 based on what you observed in the video.\n"
+            . "Do NOT assume PPE is required unless stated in the Employer Scope.\n\n"
+            . "Return ONLY valid JSON with this exact schema:\n"
+            . "{\n"
+            . "  \"overall_rating\": \"Excellent\" | \"Good\" | \"Pass\" | \"Needs Improvement\",\n"
+            . "  \"summary\": \"Direct 2-3 sentence executive summary for a busy hiring manager.\",\n"
+            . "  \"action_timeline\": [\n"
+            . "    {\n"
+            . "      \"timestamp\": \"00:04\",\n"
+            . "      \"action_sentence\": \"Candidate picks up tool X and positions it at 45-degree angle.\",\n"
+            . "      \"status\": \"compliant\" | \"minor_defect\" | \"violation\" | \"missing_step\"\n"
+            . "    }\n"
+            . "  ],\n"
+            . ($isSop ? "  \"sop_verification\": {\n"
+                . "    \"steps_completed\": [\"Step description\"],\n"
+                . "    \"steps_missing\": [\"Step description\"],\n"
+                . "    \"sequence_correct\": true,\n"
+                . "    \"violations\": [\"Description of violation\"]\n"
+                . "  },\n" : "")
+            . ($hasRubrics ? "  \"rubric_scores\": [\n"
+                . "    {\n"
+                . "      \"title\": \"Exact Rubric Title\",\n"
+                . "      \"weight\": 40,\n"
+                . "      \"score\": 85,\n"
+                . "      \"comment\": \"Evidence-based feedback referencing specific video moments.\"\n"
+                . "    }\n"
+                . "  ],\n" : "")
+            . "  \"vlm_quality_score\": 85.0\n"
+            . "}";
+
+        $parts = [
+            [
+                'fileData' => [
+                    'mimeType' => 'video/webm',
+                    'fileUri' => $fileUri,
+                ],
+            ],
+            ['text' => $prompt],
+        ];
+
+        $response = Http::timeout(60)->post($endpoint, [
+            'contents' => [
+                ['parts' => $parts],
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'temperature' => 0.2,
+            ],
+        ]);
+
+        if (!$response->successful()) {
+            Log::warning('Gemini Video API returned error: ' . $response->body());
+            return null;
+        }
+
+        $body = $response->json();
+        $text = $body['candidates'][0]['content']['parts'][0]['text'] ?? null;
+        if (!$text) return null;
+
+        $parsed = json_decode($text, true);
+        if (!is_array($parsed)) return null;
+
+        // Compute weighted quality score from rubric scores if present
+        if (!empty($parsed['rubric_scores']) && is_array($parsed['rubric_scores'])) {
+            $weightedSum = 0;
+            $totalWeight = 0;
+            foreach ($parsed['rubric_scores'] as $r) {
+                $w = (float) ($r['weight'] ?? 0);
+                $s = (float) ($r['score'] ?? 0);
+                $weightedSum += ($s * $w);
+                $totalWeight += $w;
+            }
+            if ($totalWeight > 0) {
+                $parsed['vlm_quality_score'] = round($weightedSum / $totalWeight, 1);
+            }
+        }
+
+        return $parsed;
+    }
+
+    /**
+     * Generate a fallback response for video VLM evaluation when Gemini API is unavailable.
+     */
+    private static function generateVideoFallback(AssessmentModule $module, array $metrics): array
+    {
+        return [
+            'overall_rating' => 'Pending Review',
+            'summary' => 'Video was recorded and saved successfully. AI video analysis is temporarily unavailable; a company reviewer will evaluate your demonstration manually.',
+            'action_timeline' => [],
+            'rubric_scores' => [],
+            'vlm_quality_score' => null,
+            'provider' => 'video_pending',
+            'engine' => 'video_vlm',
+        ];
     }
 
     /**
@@ -251,7 +550,7 @@ class GeminiEvaluationService
         $modelName = config('skillforce.gemini.model', 'gemini-1.5-flash');
 
         if (!empty($apiKey) && !empty($rubrics)) {
-            $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'])));
+            $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-3.5-flash-lite', 'gemini-3.0-flash'])));
             foreach ($candidateModels as $model) {
                 try {
                     $result = self::callGeminiRubricReview($apiKey, $model, $moduleName, $type, $target, $instruction, $rubrics);

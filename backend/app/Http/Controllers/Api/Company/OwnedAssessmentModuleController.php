@@ -21,7 +21,9 @@ class OwnedAssessmentModuleController extends Controller
     public function store(AssessmentModuleRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $this->assertModelAccess($request, (int) $data['ai_model_id']);
+        if (!empty($data['ai_model_id'])) {
+            $this->assertModelAccess($request, (int) $data['ai_model_id']);
+        }
 
         $module = $request->user()->ownedAssessmentModules()->create($data);
 
@@ -39,7 +41,9 @@ class OwnedAssessmentModuleController extends Controller
     {
         $module = $request->user()->ownedAssessmentModules()->findOrFail($id);
         $data = $request->validated();
-        $this->assertModelAccess($request, (int) $data['ai_model_id']);
+        if (!empty($data['ai_model_id'])) {
+            $this->assertModelAccess($request, (int) $data['ai_model_id']);
+        }
         $module->update($data);
 
         return $this->success((new AssessmentModuleResource($module->load('aiModel')))->resolve(), 'Assessment module updated');

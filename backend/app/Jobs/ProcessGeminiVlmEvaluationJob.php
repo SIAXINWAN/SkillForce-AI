@@ -18,7 +18,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 2;
-    public int $timeout = 40;
+    public int $timeout = 90; // Increased for video processing
 
     /**
      * @param int $resultId
@@ -26,13 +26,15 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
      * @param array $keyframes
      * @param array $metrics
      * @param array $keyframeUrls
+     * @param string|null $videoPath  Local storage path for video VLM engine
      */
     public function __construct(
         public int $resultId,
         public int $moduleId,
         public array $keyframes,
         public array $metrics,
-        public array $keyframeUrls = []
+        public array $keyframeUrls = [],
+        public ?string $videoPath = null
     ) {}
 
     public function handle(): void
@@ -42,7 +44,8 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             $this->moduleId,
             $this->keyframes,
             $this->metrics,
-            $this->keyframeUrls
+            $this->keyframeUrls,
+            $this->videoPath
         );
     }
 
@@ -54,7 +57,8 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
         int $moduleId,
         array $keyframes,
         array $metrics,
-        array $keyframeUrls = []
+        array $keyframeUrls = [],
+        ?string $videoPath = null
     ): ?ApplicationAssessmentResult {
         $result = ApplicationAssessmentResult::with('application.jobVacancy.assessmentModules')->find($resultId);
         $module = AssessmentModule::find($moduleId);
@@ -64,7 +68,17 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
         }
 
         try {
-            $aiEvaluation = GeminiEvaluationService::evaluate($module, $keyframes, $metrics);
+            // Route to the appropriate evaluation engine
+            $isVideoVlm = $module->usesVideoVlm() && !empty($videoPath);
+
+            if ($isVideoVlm) {
+                // Phase 3: Full video Chain-of-Observation evaluation
+                $aiEvaluation = GeminiEvaluationService::evaluateVideo($module, $videoPath, $metrics);
+            } else {
+                // Phase 2: Keyframe-based evaluation (original path)
+                $aiEvaluation = GeminiEvaluationService::evaluate($module, $keyframes, $metrics);
+            }
+
             if (!empty($keyframeUrls)) {
                 $aiEvaluation['keyframe_urls'] = $keyframeUrls;
             }
@@ -72,23 +86,32 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             $rawResult = $result->raw_result ?? [];
             $machineScore = (float) ($rawResult['machine_score'] ?? $result->skillcam_score);
 
-            $isLiveGemini = ($aiEvaluation['provider'] ?? '') === 'gemini';
-            $finalScore = $machineScore;
+            $isLiveGemini = in_array($aiEvaluation['provider'] ?? '', ['gemini', 'video_pending'], true);
 
-            if ($isLiveGemini && isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])) {
-                $vlmScore = (float) $aiEvaluation['vlm_quality_score'];
-                // Harmonized scoring: 40% machine physical compliance + 60% multimodal AI quality assessment
-                $finalScore = round(($machineScore * 0.4) + ($vlmScore * 0.6), 1);
+            if ($isVideoVlm) {
+                // For video VLM: Gemini score IS the authoritative score (no machine hybrid)
+                if (($aiEvaluation['provider'] ?? '') === 'gemini' && isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])) {
+                    $finalScore = round((float) $aiEvaluation['vlm_quality_score'], 1);
+                } else {
+                    // Video pending manual review - keep initial score or null
+                    $finalScore = $machineScore > 0 ? $machineScore : 50.0;
+                }
             } else {
-                // If Gemini API is offline/unavailable and rule fallback was used,
-                // do NOT synthesize a fake 60% VLM weighting. Honor the genuine machine score directly.
+                // Original hybrid scoring: 40% machine + 60% AI
                 $finalScore = $machineScore;
+                if ($isLiveGemini && isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])) {
+                    $vlmScore = (float) $aiEvaluation['vlm_quality_score'];
+                    $finalScore = round(($machineScore * 0.4) + ($vlmScore * 0.6), 1);
+                }
             }
+
             $passed = $finalScore >= (float) $module->pass_threshold;
 
             $rawResult['vlm_status'] = 'completed';
-            $rawResult['vlm_quality_score'] = $isLiveGemini ? ($aiEvaluation['vlm_quality_score'] ?? null) : null;
+            $rawResult['vlm_quality_score'] = $aiEvaluation['vlm_quality_score'] ?? null;
             $rawResult['scoring_rubrics'] = $aiEvaluation['rubric_scores'] ?? [];
+            $rawResult['action_timeline'] = $aiEvaluation['action_timeline'] ?? [];
+            $rawResult['sop_verification'] = $aiEvaluation['sop_verification'] ?? null;
             $rawResult['ai_evaluation'] = $aiEvaluation;
 
             // Remove large raw keyframe payload once completed to keep database lightweight

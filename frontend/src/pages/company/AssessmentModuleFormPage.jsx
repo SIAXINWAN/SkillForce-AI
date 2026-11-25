@@ -56,6 +56,7 @@ const EMPTY_FORM = {
   evaluation_scope: '',
   ai_model_id: '',
   assessment_type: 'single_action', // 'single_action' | 'sop_sequence'
+  evaluation_engine: 'teachable_machine', // 'teachable_machine' | 'video_vlm'
   duration_seconds: 10,
   pass_threshold: 70,
   status: 'active',
@@ -105,6 +106,7 @@ export default function CompanyAssessmentModuleFormPage() {
             evaluation_scope: m.evaluation_scope || '',
             ai_model_id: String(m.ai_model?.id ?? ''),
             assessment_type: detectedType,
+            evaluation_engine: m.evaluation_engine || 'teachable_machine',
             duration_seconds: m.duration_seconds,
             pass_threshold: m.pass_threshold,
             status: m.status,
@@ -431,14 +433,17 @@ export default function CompanyAssessmentModuleFormPage() {
       description: form.description || null,
       instruction: form.instruction,
       evaluation_scope: form.evaluation_scope || null,
-      ai_model_id: Number(form.ai_model_id),
+      ai_model_id: form.evaluation_engine === 'video_vlm' ? null : Number(form.ai_model_id),
       assessment_type: form.assessment_type,
+      evaluation_engine: form.evaluation_engine,
       duration_seconds: Number(form.duration_seconds),
       pass_threshold: Number(form.pass_threshold),
       status: form.status,
-      target_label: form.assessment_type === 'single_action'
-        ? (form.target_label || selectedModel?.target_label || (modelLabels[0] ?? null))
-        : null,
+      target_label: form.evaluation_engine === 'video_vlm'
+        ? null
+        : (form.assessment_type === 'single_action'
+          ? (form.target_label || selectedModel?.target_label || (modelLabels[0] ?? null))
+          : null),
       sop_sequence: sopArray,
       scoring_rubrics: form.scoring_rubrics.length > 0 ? form.scoring_rubrics : null,
     };
@@ -498,6 +503,76 @@ export default function CompanyAssessmentModuleFormPage() {
         ) : (
           <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {error.message && <Alert>{error.message}</Alert>}
+
+            {/* Evaluation Engine Selector */}
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
+                AI Evaluation Engine <span style={{ color: 'var(--color-danger)' }}>*</span>
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div
+                  onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'teachable_machine' }))}
+                  style={{
+                    border: '2px solid',
+                    borderColor: form.evaluation_engine === 'teachable_machine' ? '#2563eb' : '#e2e8f0',
+                    background: form.evaluation_engine === 'teachable_machine' ? '#eff6ff' : '#ffffff',
+                    borderRadius: 10,
+                    padding: '14px 16px',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '20px' }}>⚡</span>
+                      <strong style={{ fontSize: '14.5px', color: form.evaluation_engine === 'teachable_machine' ? '#1d4ed8' : '#0f172a' }}>
+                        Edge Vision Model (Teachable Machine)
+                      </strong>
+                    </div>
+                    <input
+                      type="radio"
+                      name="evaluation_engine"
+                      checked={form.evaluation_engine === 'teachable_machine'}
+                      onChange={() => setForm((prev) => ({ ...prev, evaluation_engine: 'teachable_machine' }))}
+                    />
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
+                    Uses a trained local vision model to display live frame confidence meters on the student&apos;s screen, backed by AI snapshot audit.
+                  </div>
+                </div>
+
+                <div
+                  onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'video_vlm' }))}
+                  style={{
+                    border: '2px solid',
+                    borderColor: form.evaluation_engine === 'video_vlm' ? '#7c3aed' : '#e2e8f0',
+                    background: form.evaluation_engine === 'video_vlm' ? '#f5f3ff' : '#ffffff',
+                    borderRadius: 10,
+                    padding: '14px 16px',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: '20px' }}>🎬</span>
+                      <strong style={{ fontSize: '14.5px', color: form.evaluation_engine === 'video_vlm' ? '#6d28d9' : '#0f172a' }}>
+                        Zero-Training Video AI (Gemini VLM)
+                      </strong>
+                    </div>
+                    <input
+                      type="radio"
+                      name="evaluation_engine"
+                      checked={form.evaluation_engine === 'video_vlm'}
+                      onChange={() => setForm((prev) => ({ ...prev, evaluation_engine: 'video_vlm' }))}
+                    />
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
+                    <strong style={{ color: '#6d28d9' }}>No model training needed!</strong> Define criteria in plain English sentences. Gemini watches the full video, writes timestamped action logs, and scores automatically.
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {/* Assessment Type Selector */}
             <div>
@@ -579,6 +654,11 @@ export default function CompanyAssessmentModuleFormPage() {
               error={error.errors?.name?.[0]}
             />
 
+            {form.evaluation_engine === 'video_vlm' ? (
+              <div style={{ padding: '14px 16px', background: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: 10, fontSize: '13px', color: '#4c1d95', lineHeight: 1.5 }}>
+                <strong>✨ Zero-Training Mode Active:</strong> You do not need to train or select an AI vision model. Simply describe the task instruction, optional SOP sequence steps, and scoring rubrics in plain sentences below — Gemini 3.5 AI will watch the candidate&apos;s continuous video recording and grade them against your exact standards.
+              </div>
+            ) : (
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
                 <label htmlFor="ai_model_id" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
@@ -632,9 +712,10 @@ export default function CompanyAssessmentModuleFormPage() {
                 error={error.errors?.ai_model_id?.[0]}
               />
             </div>
+            )}
 
-            {/* Target Skill Action Selection for Single Action Mode */}
-            {form.assessment_type === 'single_action' && (
+            {/* Target Skill Action Selection for Single Action Mode (Teachable Machine only) */}
+            {form.evaluation_engine !== 'video_vlm' && form.assessment_type === 'single_action' && (
               <div>
                 <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
                   Target Skill Action to Detect & Maintain <span style={{ color: 'var(--color-danger)' }}>*</span>
@@ -740,7 +821,7 @@ export default function CompanyAssessmentModuleFormPage() {
                   required
                 />
 
-                {modelLabels.length > 0 && (
+                {form.evaluation_engine !== 'video_vlm' && modelLabels.length > 0 && (
                   <div style={{ marginTop: 8, padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
                     <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: 8 }}>
                       Available Trained Classes (Click to append into SOP Sequence):

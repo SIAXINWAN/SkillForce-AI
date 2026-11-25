@@ -15,6 +15,14 @@ class AssessmentModule extends Model
         'pass_threshold' => 'float',
     ];
 
+    /**
+     * Check if this module uses the Video VLM evaluation engine (Gemini native video).
+     */
+    public function usesVideoVlm(): bool
+    {
+        return ($this->evaluation_engine ?? 'teachable_machine') === 'video_vlm';
+    }
+
     public function ownerCompany()
     {
         return $this->belongsTo(User::class, 'owner_company_id');

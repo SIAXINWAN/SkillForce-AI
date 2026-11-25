@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import SkillCamRunner from '../../components/skillcam/SkillCamRunner';
+import SkillCamVideoRunner from '../../components/skillcam/SkillCamVideoRunner';
 import { Alert, Badge, Button, Card, Modal, PageHeader, Table } from '../../components/ui';
 
 export default function AssessmentPage() {
@@ -67,14 +68,24 @@ export default function AssessmentPage() {
           title={`SkillCam Assessment: ${active.name}`}
           action={<Button onClick={() => setActive(null)}>Cancel & Back</Button>}
         />
-        <SkillCamRunner
-          key={active.id}
-          applicationId={data.application_id}
-          assessment={active}
-          framePassConfidence={data.frame_pass_confidence}
-          onCompleted={handleCompleted}
-          onCancel={() => setActive(null)}
-        />
+        {active.evaluation_engine === 'video_vlm' ? (
+          <SkillCamVideoRunner
+            key={active.id}
+            applicationId={data.application_id}
+            assessment={active}
+            onCompleted={handleCompleted}
+            onCancel={() => setActive(null)}
+          />
+        ) : (
+          <SkillCamRunner
+            key={active.id}
+            applicationId={data.application_id}
+            assessment={active}
+            framePassConfidence={data.frame_pass_confidence}
+            onCompleted={handleCompleted}
+            onCancel={() => setActive(null)}
+          />
+        )}
       </>
     );
   }
