@@ -897,7 +897,7 @@
 }
 
 .landing-hero {
-  padding: 78px 0 82px;
+  padding: 18px 0 54px;
   background:
     radial-gradient(ellipse at 86% 16%, rgba(37, 99, 235, 0.09), transparent 34%),
     radial-gradient(ellipse at 8% 94%, rgba(16, 185, 129, 0.06), transparent 36%),
@@ -1159,7 +1159,7 @@
 
 @media (max-width: 960px) {
   .landing-hero {
-    padding: 58px 0 64px;
+    padding: 16px 0 48px;
   }
 
   .landing-hero-grid {
@@ -1245,7 +1245,7 @@
   }
 
   .landing-hero {
-    padding: 44px 0 48px;
+    padding: 14px 0 40px;
   }
 
   .landing-hero-title {

@@ -186,7 +186,7 @@ export default function RegisterPage() {
 
   return (
     <div className="auth-centered-bg">
-      <div className="auth-centered-box" style={{ maxWidth: form.role === 'company' ? 510 : 470 }}>
+      <div className="auth-centered-box" style={{ maxWidth: 480 }}>
         <div className="auth-card-clean">
           <div className="auth-brand-header">
             <Link to="/">
@@ -201,7 +201,7 @@ export default function RegisterPage() {
           </div>
 
           {/* Sleek Segmented Role Selector */}
-          <div className="auth-segmented-control">
+          <div className="auth-segmented-control" style={{ marginBottom: 14 }}>
             <button
               type="button"
               className={`auth-segment-btn ${form.role === 'student' ? 'active' : ''}`}
@@ -221,36 +221,25 @@ export default function RegisterPage() {
           {error.message && <Alert>{error.message}</Alert>}
 
           <form onSubmit={onInitiateRegister} noValidate>
-            {form.role === 'company' ? (
-              <div className="auth-grid-2col">
-                <Input
-                  label="Contact Name"
-                  name="name"
-                  required
-                  placeholder="e.g. Alex Tan"
-                  value={form.name}
-                  onChange={onChange}
-                  error={fieldError('name')}
-                />
-                <Input
-                  label="Company Name"
-                  name="company_name"
-                  required
-                  placeholder="e.g. Precision Robotics"
-                  value={form.company_name}
-                  onChange={onChange}
-                  error={fieldError('company_name')}
-                />
-              </div>
-            ) : (
+            <Input
+              label={form.role === 'company' ? 'Contact Name' : 'Full Name'}
+              name="name"
+              required
+              placeholder="e.g. Alex Tan"
+              value={form.name}
+              onChange={onChange}
+              error={fieldError('name')}
+            />
+
+            {form.role === 'company' && (
               <Input
-                label="Full Name"
-                name="name"
+                label="Company Name"
+                name="company_name"
                 required
-                placeholder="e.g. Alex Tan"
-                value={form.name}
+                placeholder="e.g. Precision Robotics Sdn Bhd"
+                value={form.company_name}
                 onChange={onChange}
-                error={fieldError('name')}
+                error={fieldError('company_name')}
               />
             )}
 
