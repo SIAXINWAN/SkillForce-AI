@@ -81,10 +81,10 @@ export default function ResetPasswordPage() {
       <div className="auth-card" style={{ maxWidth: 440 }}>
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <img
-            src="/talentry-logo-full.jpg"
+            src="/talentry-logo-cropped.png"
             alt="Talentry Logo"
             className="auth-brand-logo"
-            style={{ maxWidth: 220, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
+            style={{ maxWidth: 210, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
           />
         </div>
 

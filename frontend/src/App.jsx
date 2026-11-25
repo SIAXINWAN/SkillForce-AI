@@ -4,6 +4,7 @@ import { HOME } from './utils/roles';
 import AppLayout from './components/layout/AppLayout';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import LandingPage from './pages/public/LandingPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
@@ -17,7 +18,7 @@ import publicRoutes from './routes/publicRoutes';
 function RootRedirect() {
   const { user, loading } = useAuth();
   if (loading) return null;
-  return <Navigate to={user ? HOME[user.role] : '/login'} replace />;
+  return user ? <Navigate to={HOME[user.role]} replace /> : <LandingPage />;
 }
 
 const guarded = (role) => (
