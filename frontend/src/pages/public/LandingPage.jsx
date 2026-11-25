@@ -1,6 +1,61 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './LandingPage.css';
+
+function CountUp({ end, suffix = '', duration = 1200 }) {
+  const [value, setValue] = useState(0);
+  const [started, setStarted] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setStarted(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.35 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!started) return undefined;
+    if (end === 0) {
+      setValue(0);
+      return undefined;
+    }
+
+    let frameId;
+    const startTime = performance.now();
+
+    const tick = (now) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      // Ease-out cubic
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setValue(Math.round(eased * end));
+      if (progress < 1) {
+        frameId = requestAnimationFrame(tick);
+      }
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [started, end, duration]);
+
+  return (
+    <span ref={ref}>
+      {value}
+      {suffix}
+    </span>
+  );
+}
 
 const SKILLCAM_SCENARIOS = [
   {
@@ -69,6 +124,7 @@ export default function LandingPage() {
   const [scenarioIdx, setScenarioIdx] = useState(0);
   const [activeStepIdx, setActiveStepIdx] = useState(0);
 
+  // Auto-advance active step every 1.25s, auto-switch camera scenario every 3.75s
   useEffect(() => {
     const stepTimer = setInterval(() => {
       setActiveStepIdx((prev) => {
@@ -78,7 +134,7 @@ export default function LandingPage() {
         }
         return prev + 1;
       });
-    }, 1800);
+    }, 1250);
 
     return () => clearInterval(stepTimer);
   }, []);
@@ -88,7 +144,7 @@ export default function LandingPage() {
 
   return (
     <div className="landing-page">
-      {/* Sticky Navbar */}
+      {/* Sticky Navbar (Single Brand Logo Location) */}
       <header className="landing-nav">
         <div className="landing-container landing-nav-inner">
           <Link to="/" className="landing-brand">
@@ -114,15 +170,10 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* 1. Hero Banner */}
+      {/* 1. Hero Banner (No Duplicate Logo) */}
       <section className="landing-hero">
         <div className="landing-container landing-hero-grid">
           <div>
-            {/* Large Full Talentry Logo with Graduation Cap & Special 'e' */}
-            <div className="landing-hero-logo-wrap">
-              <img src="/talentry-logo-full.jpg" alt="Talentry — Show Your Skills. Land the Role." />
-            </div>
-
             <div className="landing-pill" style={{ display: 'flex', width: 'fit-content' }}>
               <span>✨</span> AI-Powered TVET Skill Verification &amp; Internship Platform
             </div>
@@ -252,33 +303,41 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Key Highlights Metrics Strip */}
+      {/* Scroll-Triggered Count-Up Metrics Strip */}
       <section className="landing-stats-strip">
         <div className="landing-container landing-stats-grid">
           <div className="landing-stat-item">
-            <div className="landing-stat-num">15s</div>
+            <div className="landing-stat-num">
+              <CountUp end={15} suffix="s" />
+            </div>
             <div className="landing-stat-label">Video Skill Proof</div>
             <div className="landing-stat-sub">Real camera execution over paper CVs</div>
           </div>
           <div className="landing-stat-item">
-            <div className="landing-stat-num">0</div>
-            <div className="landing-stat-label">AI Training Required</div>
-            <div className="landing-stat-sub">Companies set SOPs in plain English</div>
+            <div className="landing-stat-num">
+              <CountUp end={3} suffix=" Steps" />
+            </div>
+            <div className="landing-stat-label">Zero-Training Setup</div>
+            <div className="landing-stat-sub">Type SOPs, publish, and auto-grade</div>
           </div>
           <div className="landing-stat-item">
-            <div className="landing-stat-num">5★</div>
+            <div className="landing-stat-num">
+              <CountUp end={5} suffix="★" />
+            </div>
             <div className="landing-stat-label">Mentor Task Reviews</div>
             <div className="landing-stat-sub">Daily progress &amp; proof-file audit</div>
           </div>
           <div className="landing-stat-item">
-            <div className="landing-stat-num">100%</div>
-            <div className="landing-stat-label">Verifiable Passport</div>
-            <div className="landing-stat-sub">Instant certificate check at /verify</div>
+            <div className="landing-stat-num">
+              <CountUp end={100} suffix="%" />
+            </div>
+            <div className="landing-stat-label">Verifiable Badges</div>
+            <div className="landing-stat-sub">Unique verification hash per credential</div>
           </div>
         </div>
       </section>
 
-      {/* 2. Why Talentry (Visual Workshop Showcase + Punchy Comparison) */}
+      {/* 2. Why Talentry (Clean Comparison — No Duplicate Photos) */}
       <section id="why-talentry" className="landing-section">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -289,32 +348,6 @@ export default function LandingPage() {
             <p className="landing-section-desc">
               See practical mastery in action before day one of onboarding.
             </p>
-          </div>
-
-          <div className="landing-visual-strip">
-            <div className="landing-visual-card">
-              <img src="/images/skillcam-soldering.jpg" alt="Hands-on Soldering Assessment" />
-              <div className="landing-visual-caption">
-                <strong>1. Real Tool Handling on Camera</strong>
-                <span>Captures ESD straps, grip angles &amp; hand stability via webcam.</span>
-              </div>
-            </div>
-
-            <div className="landing-visual-card">
-              <img src="/images/tvet-electrical.jpg" alt="3-Phase Electrical SOP Verification" />
-              <div className="landing-visual-caption">
-                <strong>2. Chronological SOP Audit</strong>
-                <span>Verifies PPE compliance and step sequence in exact order.</span>
-              </div>
-            </div>
-
-            <div className="landing-visual-card">
-              <img src="/images/tvet-passport.jpg" alt="Verified Digital Skill Passport" />
-              <div className="landing-visual-caption">
-                <strong>3. Verified Skill Passport</strong>
-                <span>Turns workshop scores into tamper-proof career credentials.</span>
-              </div>
-            </div>
           </div>
 
           <div className="landing-compare-grid">
@@ -343,7 +376,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 3. How It Works (Visual 3-Step Flow) */}
+      {/* 3. How It Works (Clean Numbered Cards) */}
       <section id="how-it-works" className="landing-section-alt">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -353,40 +386,37 @@ export default function LandingPage() {
 
           <div className="landing-steps-grid">
             <div className="landing-step-card">
-              <div className="landing-step-img">
-                <img src="/images/student-internship.jpg" alt="Step 1 Explore and Apply" />
-                <span className="landing-step-badge">Step 1</span>
-              </div>
               <div className="landing-step-body">
-                <h3 style={{ margin: '0 0 6px', fontSize: '17.5px' }}>Explore &amp; Apply</h3>
-                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13.5px' }}>
-                  Match with curated TVET roles &amp; internships tailored to your technical trade.
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                  <span style={{ width: 38, height: 38, borderRadius: 10, background: '#eff6ff', color: '#2563eb', fontWeight: 800, fontSize: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>1</span>
+                  <h3 style={{ margin: 0, fontSize: '18px' }}>Explore &amp; Apply</h3>
+                </div>
+                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '14px' }}>
+                  Students browse open internships and apply with their profile, while companies define practical requirements.
                 </p>
               </div>
             </div>
 
             <div className="landing-step-card">
-              <div className="landing-step-img">
-                <img src="/images/skillcam-soldering.jpg" alt="Step 2 SkillCam Video Demo" />
-                <span className="landing-step-badge">Step 2</span>
-              </div>
               <div className="landing-step-body">
-                <h3 style={{ margin: '0 0 6px', fontSize: '17.5px' }}>Demonstrate via SkillCam</h3>
-                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13.5px' }}>
-                  Record a quick browser video. AI transcribes actions &amp; scores SOP compliance.
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                  <span style={{ width: 38, height: 38, borderRadius: 10, background: '#f5f3ff', color: '#7c3aed', fontWeight: 800, fontSize: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>2</span>
+                  <h3 style={{ margin: 0, fontSize: '18px' }}>Demonstrate via SkillCam</h3>
+                </div>
+                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '14px' }}>
+                  Record a short demonstration directly in the browser. Gemini AI transcribes actions and scores SOP compliance.
                 </p>
               </div>
             </div>
 
             <div className="landing-step-card">
-              <div className="landing-step-img">
-                <img src="/images/tvet-passport.jpg" alt="Step 3 Onboard and Earn Credentials" />
-                <span className="landing-step-badge">Step 3</span>
-              </div>
               <div className="landing-step-body">
-                <h3 style={{ margin: '0 0 6px', fontSize: '17.5px' }}>Onboard &amp; Get Certified</h3>
-                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13.5px' }}>
-                  Complete daily tasks, log attendance, and graduate with a verified Skill Passport.
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                  <span style={{ width: 38, height: 38, borderRadius: 10, background: '#ecfdf5', color: '#16a34a', fontWeight: 800, fontSize: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>3</span>
+                  <h3 style={{ margin: 0, fontSize: '18px' }}>Onboard &amp; Get Certified</h3>
+                </div>
+                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '14px' }}>
+                  Complete daily tasks, log attendance, and earn verified employer badges backed by real practical evidence.
                 </p>
               </div>
             </div>
@@ -394,48 +424,41 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4. Feature Spotlight (2 Visual Flagships + 4 Compact Highlights) */}
+      {/* 4. Feature Spotlight (Unique Passport Visual + 4 Compact Cards) */}
       <section id="features" className="landing-section">
         <div className="landing-container">
           <div className="landing-section-header">
             <div className="landing-section-eyebrow">Platform Capabilities</div>
-            <h2 className="landing-section-title">Built for Modern Technical Workforce &amp; TVET</h2>
+            <h2 className="landing-section-title">Built for Modern Technical Workforce</h2>
           </div>
 
-          <div className="landing-flagship-grid">
-            <div className="landing-flagship-card">
-              <img src="/images/tvet-electrical.jpg" alt="Zero-Training Video AI" />
-              <div className="landing-flagship-body">
-                <span className="landing-pill" style={{ width: 'fit-content', marginBottom: 10 }}>
-                  🎬 Flagship AI
-                </span>
-                <h3 style={{ margin: '0 0 8px', fontSize: '18.5px' }}>Zero-Training Video VLM</h3>
-                <p style={{ margin: 0, color: '#64748b', fontSize: '13.5px', lineHeight: 1.55 }}>
-                  Employers write plain-English SOP criteria. Gemini AI watches continuous video, writes timestamped sentences, and grades automatically.
-                </p>
-              </div>
-            </div>
-
-            <div className="landing-flagship-card">
-              <img src="/images/company-dashboard.jpg" alt="5-Star Internship Management" />
-              <div className="landing-flagship-body">
-                <span className="landing-pill" style={{ width: 'fit-content', marginBottom: 10 }}>
-                  ⭐ Full Lifecycle
-                </span>
-                <h3 style={{ margin: '0 0 8px', fontSize: '18.5px' }}>5-Star Mentor Reviews &amp; Logs</h3>
-                <p style={{ margin: 0, color: '#64748b', fontSize: '13.5px', lineHeight: 1.55 }}>
-                  Assign daily workshop tasks, review candidate proof uploads, request corrections, and issue 1–5 star evaluations in one dashboard.
-                </p>
-              </div>
+          <div style={{ marginBottom: 24, background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1.15fr', boxShadow: '0 8px 24px -10px rgba(15, 23, 42, 0.1)' }}>
+            <img src="/images/tvet-passport.jpg" alt="Verified Digital Skill Passport" style={{ width: '100%', height: '240px', objectFit: 'cover', display: 'block' }} />
+            <div style={{ padding: '26px 30px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+              <span className="landing-pill" style={{ width: 'fit-content', marginBottom: 10 }}>
+                🛡️ Verified Digital Skill Passport
+              </span>
+              <h3 style={{ margin: '0 0 8px', fontSize: '21px' }}>Tamper-Proof Credentials Backed by AI &amp; Mentors</h3>
+              <p style={{ margin: 0, color: '#64748b', fontSize: '14.5px', lineHeight: 1.6 }}>
+                Every SkillCam assessment, 5-star mentor task review, and earned badge builds a portable portfolio with a unique verification link for future employers.
+              </p>
             </div>
           </div>
 
           <div className="landing-features-grid">
             <div className="landing-feature-card">
+              <div className="landing-feature-icon">🎬</div>
+              <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Zero-Training Video AI</h3>
+              <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
+                Write SOP rules in plain English — Gemini AI watches video and grades automatically.
+              </p>
+            </div>
+
+            <div className="landing-feature-card">
               <div className="landing-feature-icon">⚡</div>
               <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Edge Vision Option</h3>
               <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
-                Train custom browser models for live confidence meters during drills.
+                Train custom browser vision models for real-time confidence meters during drills.
               </p>
             </div>
 
@@ -454,19 +477,11 @@ export default function LandingPage() {
                 Receipt uploads, mentor approvals &amp; payment slips with full audit logs.
               </p>
             </div>
-
-            <div className="landing-feature-card">
-              <div className="landing-feature-icon">🛡️</div>
-              <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Tamper-Proof Badges</h3>
-              <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
-                Every earned badge includes a unique verification link for instant employer authenticity checks.
-              </p>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* 5. Role Switcher with Photo */}
+      {/* 5. Role Switcher with Unique Photos */}
       <section id="roles" className="landing-section-alt">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -516,26 +531,6 @@ export default function LandingPage() {
 
             <div className="landing-role-photo">
               <img src={roleData.image} alt={roleData.imageAlt} />
-            </div>
-          </div>
-
-          <div style={{ textAlign: 'center', marginTop: 44 }}>
-            <div style={{ fontSize: '13px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Core TVET &amp; Industrial Trades Supported
-            </div>
-            <div className="landing-trades-wrap">
-              {[
-                '⚡ Electrical & Electronics',
-                '🔧 Automotive Service',
-                '❄️ HVAC & Refrigeration',
-                '🔥 Welding & Fabrication',
-                '🤖 Mechatronics & PLC',
-                '💻 IT & Network Support',
-              ].map((trade) => (
-                <span key={trade} className="landing-trade-chip">
-                  {trade}
-                </span>
-              ))}
             </div>
           </div>
         </div>

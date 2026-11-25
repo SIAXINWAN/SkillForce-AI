@@ -218,23 +218,9 @@ export default function RegisterPage() {
         </ul>
       </div>
 
-      {/* Right Form Panel */}
+      {/* Right Form Panel (Compact to fit 15.6" screen without scrolling) */}
       <div className="auth-split-form-area">
-        <div className="auth-split-form-box" style={{ maxWidth: 520 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <Link to="/" className="auth-back-home" style={{ marginBottom: 0 }}>
-              ← Back to Talentry Home
-            </Link>
-          </div>
-
-          <div style={{ textAlign: 'center', marginBottom: 14 }}>
-            <img
-              src="/talentry-logo-full.jpg"
-              alt="Talentry Logo"
-              style={{ width: 230, maxWidth: '100%', height: 'auto', display: 'inline-block', mixBlendMode: 'multiply' }}
-            />
-          </div>
-
+        <div className="auth-split-form-box" style={{ maxWidth: 510 }}>
           <Card title="Create your Talentry Account">
           <Alert>{error.message}</Alert>
 

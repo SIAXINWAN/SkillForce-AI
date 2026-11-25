@@ -67,23 +67,9 @@ export default function LoginPage() {
         </ul>
       </div>
 
-      {/* Right Form Panel */}
+      {/* Right Form Panel (Single Brand Logo in Left Panel, Clean Form) */}
       <div className="auth-split-form-area">
         <div className="auth-split-form-box">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-            <Link to="/" className="auth-back-home" style={{ marginBottom: 0 }}>
-              ← Back to Talentry Home
-            </Link>
-          </div>
-
-          <div style={{ textAlign: 'center', marginBottom: 18 }}>
-            <img
-              src="/talentry-logo-full.jpg"
-              alt="Talentry Logo"
-              style={{ width: 250, maxWidth: '100%', height: 'auto', display: 'inline-block', mixBlendMode: 'multiply' }}
-            />
-          </div>
-
           <Card title="Sign in to Talentry">
           {location.state?.roleMismatch && (
             <div style={{ marginBottom: 16, padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', fontSize: '13px', color: '#1e40af', lineHeight: 1.5 }}>
