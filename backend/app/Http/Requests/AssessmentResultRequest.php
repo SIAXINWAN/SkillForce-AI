@@ -27,8 +27,9 @@ class AssessmentResultRequest extends FormRequest
             'keyframes.*.stage' => ['nullable', 'string'],
             'keyframes.*.time' => ['nullable', 'numeric'],
             'keyframes.*.image' => ['nullable', 'string'],
-            // Phase 3 Video VLM: full video file upload (WebM/MP4, max 25MB)
+            // Phase 3 Video VLM: full video file upload (WebM/MP4, max 25MB) + timestamped snapshots
             'video' => ['nullable', 'file', 'mimetypes:video/webm,video/mp4,video/x-matroska', 'max:25600'],
+            'video_snapshots' => ['nullable', 'string'],
         ];
     }
 }

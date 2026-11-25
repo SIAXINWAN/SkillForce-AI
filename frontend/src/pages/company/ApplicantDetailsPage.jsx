@@ -920,7 +920,9 @@ export default function ApplicantDetailsPage() {
                   Final Score: <strong>{proofEvidence.skillcam_score}%</strong>
                   {proofEvidence.vlm_quality_score !== null && proofEvidence.ai_evaluation?.provider === 'gemini' ? (
                     <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 6 }}>
-                      (Physical: {proofEvidence.machine_score}% • Gemini VLM: {proofEvidence.vlm_quality_score}%)
+                      {proofEvidence.machine_score !== null && proofEvidence.machine_score !== undefined
+                        ? `(Physical: ${proofEvidence.machine_score}% • Gemini VLM: ${proofEvidence.vlm_quality_score}%)`
+                        : `(Zero-Training Gemini Video VLM: ${proofEvidence.vlm_quality_score}%)`}
                     </span>
                   ) : (
                     <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 6 }}>
@@ -1107,7 +1109,9 @@ export default function ApplicantDetailsPage() {
             {/* Core Visual Evidence: 3 Keyframe Snapshots Across Timeline */}
             <div>
               <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>
-                📸 Video Demonstration Snapshots:
+                {proofEvidence.ai_evaluation?.best_proof_time_sec !== undefined && proofEvidence.ai_evaluation?.best_proof_time_sec !== null
+                  ? `🎯 AI-Selected Proof Snapshot (Detected at ${Number(proofEvidence.ai_evaluation.best_proof_time_sec).toFixed(1)}s):`
+                  : '📸 Video Demonstration Snapshots:'}
               </div>
               {proofEvidence.ai_evaluation?.keyframe_urls && proofEvidence.ai_evaluation.keyframe_urls.length > 0 ? (
                 (() => {

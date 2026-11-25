@@ -44,7 +44,9 @@ export default function SkillCamVideoRunner({
   const mountedRef = useRef(false);
   const timerIntervalRef = useRef(null);
   const autoStopTimerRef = useRef(null);
+  const snapshotIntervalRef = useRef(null);
   const thumbnailRef = useRef(null);
+  const snapshotsRef = useRef([]);
 
   const sopSteps = Array.isArray(assessment.sop_sequence) ? assessment.sop_sequence : [];
   const isSopMode = assessment.assessment_type === 'sop_sequence' || sopSteps.length > 0;
@@ -138,6 +140,7 @@ export default function SkillCamVideoRunner({
       cancelled = true;
       mountedRef.current = false;
       clearInterval(timerIntervalRef.current);
+      clearInterval(snapshotIntervalRef.current);
       clearTimeout(autoStopTimerRef.current);
       stopCamera();
     };
@@ -150,8 +153,13 @@ export default function SkillCamVideoRunner({
     const formData = new FormData();
     formData.append('assessment_module_id', String(assessment.id));
     formData.append('video', blob, `skillcam_${assessment.id}.webm`);
-    if (thumbnailRef.current) {
-      formData.append('evidence_image', thumbnailRef.current);
+    const captured = snapshotsRef.current;
+    const fallbackThumb = thumbnailRef.current || (captured.length > 0 ? captured[Math.floor(captured.length / 2)].image : null);
+    if (fallbackThumb) {
+      formData.append('evidence_image', fallbackThumb);
+    }
+    if (captured.length > 0) {
+      formData.append('video_snapshots', JSON.stringify(captured));
     }
 
     try {
@@ -174,6 +182,7 @@ export default function SkillCamVideoRunner({
 
   const finishRecording = () => {
     clearInterval(timerIntervalRef.current);
+    clearInterval(snapshotIntervalRef.current);
     clearTimeout(autoStopTimerRef.current);
     if (recorderRef.current && recorderRef.current.state === 'recording') {
       recorderRef.current.stop();
@@ -184,6 +193,7 @@ export default function SkillCamVideoRunner({
     setSubmitError('');
     setRecordedBlob(null);
     thumbnailRef.current = null;
+    snapshotsRef.current = [];
 
     if (!isCameraOn) {
       const ok = await startCamera();
@@ -230,12 +240,21 @@ export default function SkillCamVideoRunner({
       const startedAt = Date.now();
       const durationMs = assessment.duration_seconds * 1000;
 
-      // Capture a thumbnail halfway or after 2 seconds
-      setTimeout(() => {
-        if (mountedRef.current && videoRef.current) {
-          thumbnailRef.current = captureThumbnail(videoRef.current);
+      // Capture timestamped snapshots throughout recording so Gemini can pick the exact proof moment
+      const captureTimestampedFrame = () => {
+        if (!mountedRef.current || !videoRef.current || snapshotsRef.current.length >= 12) return;
+        const dataUrl = captureThumbnail(videoRef.current);
+        if (dataUrl) {
+          const timeSec = Number(((Date.now() - startedAt) / 1000).toFixed(1));
+          snapshotsRef.current.push({ time_sec: timeSec, image: dataUrl });
+          if (!thumbnailRef.current) {
+            thumbnailRef.current = dataUrl;
+          }
         }
-      }, Math.min(2000, durationMs / 2));
+      };
+
+      setTimeout(captureTimestampedFrame, 500);
+      snapshotIntervalRef.current = setInterval(captureTimestampedFrame, 1000);
 
       timerIntervalRef.current = setInterval(() => {
         const elapsed = Date.now() - startedAt;

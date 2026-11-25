@@ -86,6 +86,35 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             $rawResult = $result->raw_result ?? [];
             $machineScore = (float) ($rawResult['machine_score'] ?? $result->skillcam_score);
 
+            // For Video VLM: select the captured snapshot closest to Gemini's best_proof_timestamp_sec
+            $selectedEvidencePath = $result->evidence_path;
+            $capturedFrames = $rawResult['captured_frames'] ?? [];
+            if ($isVideoVlm && !empty($capturedFrames)) {
+                $targetSec = isset($aiEvaluation['best_proof_timestamp_sec']) && is_numeric($aiEvaluation['best_proof_timestamp_sec'])
+                    ? (float) $aiEvaluation['best_proof_timestamp_sec']
+                    : null;
+
+                $bestFrame = $capturedFrames[(int) floor(count($capturedFrames) / 2)];
+                if ($targetSec !== null) {
+                    $bestDiff = PHP_FLOAT_MAX;
+                    foreach ($capturedFrames as $frame) {
+                        $diff = abs(((float) ($frame['time_sec'] ?? 0)) - $targetSec);
+                        if ($diff < $bestDiff) {
+                            $bestDiff = $diff;
+                            $bestFrame = $frame;
+                        }
+                    }
+                }
+
+                if (!empty($bestFrame['path'])) {
+                    $selectedEvidencePath = $bestFrame['path'];
+                }
+                if (!empty($bestFrame['url'])) {
+                    $aiEvaluation['keyframe_urls'] = [$bestFrame['url']];
+                    $aiEvaluation['best_proof_time_sec'] = $bestFrame['time_sec'] ?? $targetSec;
+                }
+            }
+
             $isLiveGemini = in_array($aiEvaluation['provider'] ?? '', ['gemini', 'video_pending'], true);
 
             if ($isVideoVlm) {
@@ -118,6 +147,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             unset($rawResult['keyframes_payload']);
 
             $result->update([
+                'evidence_path' => $selectedEvidencePath,
                 'skillcam_score' => $finalScore,
                 'passed' => $passed,
                 'raw_result' => $rawResult,

@@ -372,7 +372,33 @@ class AssessmentController extends Controller
         $videoPath = $videoFile->storeAs('evidence/videos', $videoFilename, 'public');
         $videoUrl = url("storage/{$videoPath}");
 
-        // Optional thumbnail screenshot evidence
+        // Save timestamped snapshots captured during recording so Gemini VLM can select the exact proof frame
+        $capturedFrames = [];
+        if (!empty($data['video_snapshots'])) {
+            $decodedSnapshots = json_decode($data['video_snapshots'], true);
+            if (is_array($decodedSnapshots)) {
+                foreach (array_slice($decodedSnapshots, 0, 12) as $idx => $snap) {
+                    $imgStr = $snap['image'] ?? '';
+                    $timeSec = isset($snap['time_sec']) ? (float) $snap['time_sec'] : (float) $idx;
+                    if ($imgStr && preg_match('/^data:image\/(\w+);base64,/', $imgStr, $snapType)) {
+                        $snapData = substr($imgStr, strpos($imgStr, ',') + 1);
+                        $snapExt = strtolower($snapType[1]) === 'png' ? 'png' : 'jpg';
+                        $snapBinary = base64_decode($snapData);
+                        if ($snapBinary !== false) {
+                            $snapPath = "evidence/frames/app_{$application->id}_mod_{$module->id}_{$nowTime}_{$idx}.{$snapExt}";
+                            \Illuminate\Support\Facades\Storage::disk('public')->put($snapPath, $snapBinary);
+                            $capturedFrames[] = [
+                                'time_sec' => $timeSec,
+                                'path' => $snapPath,
+                                'url' => url("storage/{$snapPath}"),
+                            ];
+                        }
+                    }
+                }
+            }
+        }
+
+        // Optional thumbnail screenshot evidence (fallback to middle captured frame if not sent)
         $evidencePath = null;
         if (!empty($data['evidence_image']) && preg_match('/^data:image\/(\w+);base64,/', $data['evidence_image'], $type)) {
             $imageData = substr($data['evidence_image'], strpos($data['evidence_image'], ',') + 1);
@@ -382,6 +408,8 @@ class AssessmentController extends Controller
                 $evidencePath = "evidence/app_{$application->id}_mod_{$module->id}_{$nowTime}.{$imgExt}";
                 \Illuminate\Support\Facades\Storage::disk('public')->put($evidencePath, $binary);
             }
+        } elseif (!empty($capturedFrames)) {
+            $evidencePath = $capturedFrames[(int) floor(count($capturedFrames) / 2)]['path'];
         }
 
         $initialAiEvaluation = [
@@ -392,7 +420,7 @@ class AssessmentController extends Controller
         ];
 
         try {
-            $result = DB::transaction(function () use ($application, $module, $evidencePath, $videoPath, $videoUrl, $initialAiEvaluation) {
+            $result = DB::transaction(function () use ($application, $module, $evidencePath, $videoPath, $videoUrl, $capturedFrames, $initialAiEvaluation) {
                 $existingResult = ApplicationAssessmentResult::where('application_id', $application->id)
                     ->where('assessment_module_id', $module->id)
                     ->first();
@@ -416,6 +444,7 @@ class AssessmentController extends Controller
                         'action_timeline' => [],
                         'video_path' => $videoPath,
                         'video_url' => $videoUrl,
+                        'captured_frames' => $capturedFrames,
                         'ai_evaluation' => $initialAiEvaluation,
                     ],
                     'completed_at' => now(),

@@ -364,7 +364,11 @@ h2 { font-size: 16px; margin: 0; }
 }
 .drawer-collapsed .sidebar {
   scrollbar-gutter: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.drawer-collapsed .sidebar::-webkit-scrollbar {
+  display: none;
 }
 .drawer-collapsed .sidebar-section-title {
   display: none;

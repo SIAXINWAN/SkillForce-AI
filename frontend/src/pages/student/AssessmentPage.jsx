@@ -38,12 +38,27 @@ export default function AssessmentPage() {
 
   const handleCompleted = (payload) => {
     const r = payload.result;
-    setNotice(
-      `Assessment submitted! Initial physical demonstration score: ${r.skillcam_score}% (${r.passed ? 'Passed' : 'Not passed'}).` +
-        (payload.assessment_complete
-          ? ' All required modules are completed.'
-          : ' Complete all required modules to finish your assessment.')
-    );
+    const isVlmProcessing =
+      r?.vlm_status === 'processing' ||
+      r?.raw_result?.vlm_status === 'processing' ||
+      r?.evaluation_engine === 'video_vlm' ||
+      r?.raw_result?.engine === 'video_vlm';
+
+    if (isVlmProcessing) {
+      setNotice(
+        'Video demonstration uploaded! Gemini Video AI is analyzing your recording — your score will appear automatically in a few seconds.' +
+          (payload.assessment_complete
+            ? ' All required modules are submitted.'
+            : ' Complete all required modules to finish your assessment.')
+      );
+    } else {
+      setNotice(
+        `Assessment submitted! Initial physical demonstration score: ${r.skillcam_score}% (${r.passed ? 'Passed' : 'Not passed'}).` +
+          (payload.assessment_complete
+            ? ' All required modules are completed.'
+            : ' Complete all required modules to finish your assessment.')
+      );
+    }
     setActive(null);
     load();
   };
