@@ -1,6 +1,37 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './LandingPage.css';
+
+const SKILLCAM_SCENARIOS = [
+  {
+    id: 'soldering',
+    label: 'PCB Soldering SOP',
+    image: '/images/skillcam-soldering.jpg',
+    taskTitle: 'TASK: Precision PCB Soldering & ESD Safety SOP',
+    liveDetection: '✓ ESD Wrist Strap + 45° Grip Detected (96%)',
+    score: '94.2%',
+    rating: 'Excellent',
+    steps: [
+      { time: '00:03', text: 'Candidate secures ESD wrist strap onto left wrist before touching PCB.' },
+      { time: '00:09', text: 'Holds soldering iron steadily at 45° pencil grip angle without tremor.' },
+      { time: '00:16', text: 'Withdraws solder wire smoothly before lifting iron tip. SOP Compliant ✓' },
+    ],
+  },
+  {
+    id: 'electrical',
+    label: '3-Phase Relay Testing',
+    image: '/images/tvet-electrical.jpg',
+    taskTitle: 'TASK: 3-Phase Relay Panel & Multimeter Safety Check',
+    liveDetection: '✓ Safety Goggles + Insulated Gloves Verified (98%)',
+    score: '96.5%',
+    rating: 'Excellent',
+    steps: [
+      { time: '00:02', text: 'Candidate wears clear safety goggles and insulated rubber work gloves.' },
+      { time: '00:07', text: 'Sets digital multimeter selector cleanly before contacting relay terminals.' },
+      { time: '00:14', text: 'Maintains steady probe alignment across L1-L2-L3 terminals. Passed ✓' },
+    ],
+  },
+];
 
 const ROLE_CONTENT = {
   student: {
@@ -33,6 +64,25 @@ const ROLE_CONTENT = {
 
 export default function LandingPage() {
   const [activeRole, setActiveRole] = useState('student');
+  const [scenarioIdx, setScenarioIdx] = useState(0);
+  const [activeStepIdx, setActiveStepIdx] = useState(0);
+
+  // Auto-advance active step highlight every 1.8s, and auto-switch camera scenario every 5.4s
+  useEffect(() => {
+    const stepTimer = setInterval(() => {
+      setActiveStepIdx((prev) => {
+        if (prev >= 2) {
+          setScenarioIdx((s) => (s + 1) % SKILLCAM_SCENARIOS.length);
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 1800);
+
+    return () => clearInterval(stepTimer);
+  }, []);
+
+  const currentScenario = SKILLCAM_SCENARIOS[scenarioIdx];
   const roleData = ROLE_CONTENT[activeRole];
 
   return (
@@ -68,18 +118,26 @@ export default function LandingPage() {
       <section className="landing-hero">
         <div className="landing-container landing-hero-grid">
           <div>
-            <div className="landing-pill">
+            {/* Full Talentry Logo with Graduation Cap & Special 'e' */}
+            <div className="landing-hero-logo-wrap">
+              <img src="/talentry-logo-full.jpg" alt="Talentry — Show Your Skills. Land the Role." />
+            </div>
+
+            <div className="landing-pill" style={{ display: 'flex', width: 'fit-content' }}>
               <span>✨</span> AI-Powered TVET Skill Verification &amp; Internship Platform
             </div>
+
             <h1 className="landing-hero-title">
               Show Your Skills. <br />
               <span>Land the Role.</span>
             </h1>
+
             <p className="landing-hero-subtitle">
               Bridge vocational talent and industry employers with <strong>SkillCam AI</strong>.
-              Verify real hands-on skills through continuous video analysis, match with top technical roles,
+              Verify real hands-on skills through continuous camera video analysis, match with top technical roles,
               and manage the entire internship lifecycle in one trusted workspace.
             </p>
+
             <div className="landing-hero-ctas">
               <Link to="/register?role=student" className="landing-btn-primary">
                 🎓 I&apos;m a Student — Find Internships
@@ -88,71 +146,117 @@ export default function LandingPage() {
                 🏢 I&apos;m an Employer — Hire Talent
               </Link>
             </div>
+
             <div className="landing-hero-meta">
               <span>✓ Zero-Training AI Assessment</span>
-              <span>✓ Real-Time SOP Verification</span>
-              <span>✓ End-to-End Internship Tracking</span>
+              <span>✓ Live Camera SOP Verification</span>
+              <span>✓ Verified Skill Passport</span>
             </div>
           </div>
 
-          {/* Interactive SkillCam Live Preview Card */}
-          <div className="skillcam-demo-card">
-            <div className="skillcam-demo-header">
-              <span>SKILLCAM AI · CONTINUOUS VIDEO AUDIT</span>
-              <span className="skillcam-demo-live">
-                <span className="skillcam-demo-dot" /> GEMINI VLM ACTIVE
-              </span>
-            </div>
-
-            <div className="skillcam-demo-viewport">
-              <div className="skillcam-scan-line" />
-              <div style={{ fontSize: '12px', color: '#93c5fd', fontWeight: 700, marginBottom: 10 }}>
-                TASK: Precision PCB Soldering &amp; ESD Safety SOP
+          {/* Interactive Auto-Cycling SkillCam Live Camera Card */}
+          <div>
+            <div className="skillcam-demo-card">
+              <div className="skillcam-demo-header">
+                <span>📷 SKILLCAM AI · LIVE CAMERA AUDIT</span>
+                <span className="skillcam-demo-live">
+                  <span className="skillcam-demo-dot" /> REC · GEMINI VLM
+                </span>
               </div>
 
+              {/* Camera Viewport with Real Workshop Image + HUD Overlay */}
+              <div className="skillcam-camera-stage">
+                <img src={currentScenario.image} alt={currentScenario.label} />
+                <div className="skillcam-reticle" />
+                <div className="skillcam-scan-line" />
+                <div className="skillcam-hud-overlay">
+                  <div className="skillcam-hud-top">
+                    <span className="skillcam-rec-pill">
+                      <span className="skillcam-demo-dot" />
+                      {currentScenario.steps[activeStepIdx]?.time || '00:03'}
+                    </span>
+                    <span className="skillcam-detect-pill">
+                      {currentScenario.liveDetection}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      background: 'rgba(15, 23, 42, 0.78)',
+                      backdropFilter: 'blur(4px)',
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      fontSize: '11.5px',
+                      color: '#93c5fd',
+                      fontWeight: 700,
+                      border: '1px solid rgba(56, 189, 248, 0.3)',
+                    }}
+                  >
+                    {currentScenario.taskTitle}
+                  </div>
+                </div>
+              </div>
+
+              {/* Auto-Stepping Timestamped Action Sentences */}
               <div className="skillcam-demo-log">
-                <div className="skillcam-demo-step">
-                  <span className="skillcam-demo-time">00:03</span>
-                  <span>Candidate secures ESD wrist strap onto left wrist before touching PCB.</span>
+                {currentScenario.steps.map((step, idx) => (
+                  <div
+                    key={step.time}
+                    className={`skillcam-demo-step ${activeStepIdx === idx ? 'active' : ''}`}
+                  >
+                    <span className="skillcam-demo-time">{step.time}</span>
+                    <span>{step.text}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="skillcam-demo-scorebar">
+                <div>
+                  <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase' }}>
+                    AI Quality Score
+                  </div>
+                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
+                    {currentScenario.score}{' '}
+                    <span style={{ fontSize: '13px', color: '#4ade80', fontWeight: 700 }}>
+                      · {currentScenario.rating}
+                    </span>
+                  </div>
                 </div>
-                <div className="skillcam-demo-step">
-                  <span className="skillcam-demo-time">00:09</span>
-                  <span>Holds soldering iron steadily at 45° pencil grip angle without tremor.</span>
-                </div>
-                <div className="skillcam-demo-step">
-                  <span className="skillcam-demo-time">00:16</span>
-                  <span>Withdraws solder wire smoothly before lifting iron tip. SOP Compliant ✓</span>
-                </div>
+                <span
+                  style={{
+                    background: '#16a34a',
+                    color: '#ffffff',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    padding: '6px 12px',
+                    borderRadius: '999px',
+                  }}
+                >
+                  PASSED ✓
+                </span>
               </div>
             </div>
 
-            <div className="skillcam-demo-scorebar">
-              <div>
-                <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase' }}>
-                  AI Quality Score
-                </div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
-                  94.2% <span style={{ fontSize: '13px', color: '#4ade80', fontWeight: 700 }}>· Excellent</span>
-                </div>
-              </div>
-              <span
-                style={{
-                  background: '#16a34a',
-                  color: '#ffffff',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  padding: '6px 12px',
-                  borderRadius: '999px',
-                }}
-              >
-                PASSED ✓
-              </span>
+            {/* Scenario Switcher Pills */}
+            <div className="skillcam-scenario-switcher">
+              {SKILLCAM_SCENARIOS.map((sc, idx) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  className={`skillcam-scenario-btn ${scenarioIdx === idx ? 'active' : ''}`}
+                  onClick={() => {
+                    setScenarioIdx(idx);
+                    setActiveStepIdx(0);
+                  }}
+                >
+                  {sc.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. The Dilemma vs. Our Solution */}
+      {/* 2. Why Talentry (Visual Workshop Showcase + Comparison) */}
       <section id="why-talentry" className="landing-section">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -164,6 +268,33 @@ export default function LandingPage() {
               Skilled technicians and TVET graduates often struggle to express hands-on competence on paper,
               while employers face high trial-and-error hiring costs.
             </p>
+          </div>
+
+          {/* 3-Card Visual Showcase */}
+          <div className="landing-visual-strip">
+            <div className="landing-visual-card">
+              <img src="/images/skillcam-soldering.jpg" alt="Hands-on Soldering Assessment" />
+              <div className="landing-visual-caption">
+                <strong>1. Real Tool Handling on Camera</strong>
+                <span>SkillCam captures hand posture, ESD safety gear, and soldering angles directly from any webcam.</span>
+              </div>
+            </div>
+
+            <div className="landing-visual-card">
+              <img src="/images/tvet-electrical.jpg" alt="3-Phase Electrical SOP Verification" />
+              <div className="landing-visual-caption">
+                <strong>2. SOP Sequence &amp; Safety Audit</strong>
+                <span>AI verifies PPE compliance and step-by-step testing procedures in chronological order.</span>
+              </div>
+            </div>
+
+            <div className="landing-visual-card">
+              <img src="/images/tvet-passport.jpg" alt="Verified Digital Skill Passport" />
+              <div className="landing-visual-caption">
+                <strong>3. Verified Digital Skill Passport</strong>
+                <span>Every practical score &amp; mentor rating converts into a tamper-proof credential link.</span>
+              </div>
+            </div>
           </div>
 
           <div className="landing-compare-grid">
@@ -251,7 +382,7 @@ export default function LandingPage() {
               <div className="landing-feature-icon">⚡</div>
               <h3 style={{ margin: '0 0 8px', fontSize: '17px' }}>Edge Vision Model Option</h3>
               <p style={{ margin: 0, color: '#64748b', lineHeight: 1.6, fontSize: '14px' }}>
-                Train custom browser-based Teachable Machine models directly inside Talentry for real-time live confidence feedback during drills.
+                Train custom browser-based vision models directly inside Talentry for real-time live confidence feedback during drills.
               </p>
             </div>
 
@@ -393,7 +524,7 @@ export default function LandingPage() {
         <div className="landing-container landing-footer-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <img src="/talentry-white-logo.png" alt="Talentry" style={{ height: 28, width: 'auto' }} />
-            <span>© {new Date().getFullYear()} Talentry (SkillForce AI). All rights reserved.</span>
+            <span>© {new Date().getFullYear()} Talentry. All rights reserved.</span>
           </div>
 
           <div className="landing-footer-links">

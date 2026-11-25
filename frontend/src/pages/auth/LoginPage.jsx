@@ -42,13 +42,20 @@ export default function LoginPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <img
-            src="/talentry-logo-full.jpg"
-            alt="Talentry Logo"
-            className="auth-brand-logo"
-            style={{ maxWidth: 240, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
-          />
+        <div style={{ textAlign: 'center', marginBottom: 16 }}>
+          <Link to="/" className="auth-back-home">
+            ← Back to Talentry Home
+          </Link>
+          <div>
+            <Link to="/" style={{ display: 'inline-block', background: '#fff', padding: '10px 18px', borderRadius: 14, border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(15,23,42,0.05)' }}>
+              <img
+                src="/talentry-logo-full.jpg"
+                alt="Talentry Logo"
+                className="auth-brand-logo"
+                style={{ maxWidth: 230, height: 'auto', display: 'block', userSelect: 'none' }}
+              />
+            </Link>
+          </div>
         </div>
         <Card title="Sign in to Talentry">
           {location.state?.roleMismatch && (

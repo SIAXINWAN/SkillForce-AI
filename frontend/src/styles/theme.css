@@ -388,8 +388,35 @@ h2 { font-size: 16px; margin: 0; }
 .dashboard-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
 .dashboard-stat-value { font-size: 24px; font-weight: 700; }
 
-.auth-page, .center-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
-.auth-card { width: 380px; }
+.auth-page, .center-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px;
+  background: radial-gradient(circle at 80% 15%, rgba(37, 99, 235, 0.08), transparent 45%),
+              radial-gradient(circle at 15% 85%, rgba(16, 185, 129, 0.06), transparent 45%),
+              #f8fafc;
+}
+.auth-card { width: 100%; max-width: 440px; }
+.auth-card .card {
+  border-radius: 14px;
+  padding: 24px 26px;
+  box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.12);
+  border: 1px solid #e2e8f0;
+}
+.auth-back-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: none;
+  margin-bottom: 14px;
+  transition: color 0.15s;
+}
+.auth-back-home:hover { color: #2563eb; }
 
 .textarea { height: auto; padding: var(--space-2) var(--space-3); }
 
