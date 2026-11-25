@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../utils/apiError';
 import { HOME } from '../../utils/roles';
-import { Alert, Button, Card, Input } from '../../components/ui';
+import { Alert, Button, Input } from '../../components/ui';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -40,43 +40,47 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <img
-            src="/talentry-logo-full.jpg"
-            alt="Talentry Logo"
-            className="auth-brand-logo"
-            style={{ maxWidth: 240, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
-          />
-        </div>
-        <Card title="Sign in to Talentry">
+    <div className="auth-centered-bg">
+      <div className="auth-centered-box">
+        <div className="auth-card-clean">
+          <div className="auth-brand-header">
+            <Link to="/">
+              <img
+                src="/talentry-logo-cropped.png"
+                alt="Talentry"
+                className="auth-brand-logo-img"
+              />
+            </Link>
+            <h1 className="auth-header-title">Sign in to Talentry</h1>
+            <p className="auth-header-subtitle">Enter your credentials to access your account</p>
+          </div>
+
           {location.state?.roleMismatch && (
-            <div style={{ marginBottom: 16, padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', fontSize: '13px', color: '#1e40af', lineHeight: 1.5 }}>
-              🔒 <strong>Account Switch Required:</strong> The link you clicked requires an authorized account. Please sign in with your account to proceed.
+            <div style={{ marginBottom: 14, padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', fontSize: '13px', color: '#1e40af', lineHeight: 1.5 }}>
+              🔒 <strong>Account Switch Required:</strong> Please sign in with an authorized account to access that page.
             </div>
           )}
           {location.state?.resetSuccess && (
-            <div style={{ marginBottom: 16, padding: '10px 14px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '6px', fontSize: '13px', color: '#166534', lineHeight: 1.5 }}>
+            <div style={{ marginBottom: 14, padding: '10px 14px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', fontSize: '13px', color: '#166534', lineHeight: 1.5 }}>
               ✅ <strong>Password Updated:</strong> Your password has been reset successfully. Please sign in with your new password.
             </div>
           )}
-          <Alert>{error.message}</Alert>
+          {error.message && <Alert>{error.message}</Alert>}
 
           {saving && (
-            <div style={{ marginBottom: 16 }}>
+            <div style={{ marginBottom: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: '#2563eb', marginBottom: 6 }}>
-                <span>Authenticating & Preloading Dashboard...</span>
+                <span>Signing in...</span>
                 <span>{progress}%</span>
               </div>
-              <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+              <div style={{ width: '100%', height: '5px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
                 <div
                   style={{
                     width: `${progress}%`,
                     height: '100%',
-                    background: 'linear-gradient(90deg, #2563eb, #3b82f6)',
+                    background: '#2563eb',
                     borderRadius: '4px',
-                    transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                    transition: 'width 0.2s ease',
                   }}
                 />
               </div>
@@ -84,12 +88,30 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={onSubmit}>
-            <Input label="Email" name="email" type="email" required value={form.email}
-              onChange={onChange} error={error.errors.email?.[0]} disabled={saving} />
-            <Input label="Password" name="password" type="password" required value={form.password}
-              onChange={onChange} error={error.errors.password?.[0]} disabled={saving} />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -6, marginBottom: 16 }}>
-              <Link to="/forgot-password" style={{ fontSize: '12.5px', color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}>
+            <Input
+              label="Email"
+              name="email"
+              type="email"
+              required
+              placeholder="name@example.com"
+              value={form.email}
+              onChange={onChange}
+              error={error.errors.email?.[0]}
+              disabled={saving}
+            />
+            <Input
+              label="Password"
+              name="password"
+              type="password"
+              required
+              placeholder="Enter your password"
+              value={form.password}
+              onChange={onChange}
+              error={error.errors.password?.[0]}
+              disabled={saving}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4, marginBottom: 16 }}>
+              <Link to="/forgot-password" style={{ fontSize: '13px', color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}>
                 Forgot password?
               </Link>
             </div>
@@ -97,10 +119,14 @@ export default function LoginPage() {
               {saving ? `Signing in (${progress}%)...` : 'Sign In'}
             </Button>
           </form>
-          <p className="text-muted">
-            No account? <Link to="/register">Register</Link>
+
+          <p style={{ marginTop: 20, textAlign: 'center', marginBottom: 0, fontSize: '13.5px', color: '#64748b' }}>
+            No account yet?{' '}
+            <Link to="/register" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}>
+              Create an account
+            </Link>
           </p>
-        </Card>
+        </div>
       </div>
     </div>
   );

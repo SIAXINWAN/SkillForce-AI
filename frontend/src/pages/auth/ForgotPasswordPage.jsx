@@ -29,10 +29,10 @@ export default function ForgotPasswordPage() {
       <div className="auth-card">
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <img
-            src="/talentry-logo-full.jpg"
+            src="/talentry-logo-cropped.png"
             alt="Talentry Logo"
             className="auth-brand-logo"
-            style={{ maxWidth: 240, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
+            style={{ maxWidth: 210, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
           />
         </div>
 

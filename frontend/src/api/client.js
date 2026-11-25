@@ -15,10 +15,16 @@ client.interceptors.request.use((config) => {
 client.interceptors.response.use(
   (response) => response,
   (error) => {
-    const isLogin = error.config?.url?.includes('/auth/login');
-    if (error.response?.status === 401 && !isLogin) {
+    const url = error.config?.url || '';
+    const isAuthCheck = url.includes('/auth/login') || url.includes('/auth/me');
+    const publicPaths = ['/', '/login', '/register', '/forgot-password', '/reset-password', '/verify'];
+    const isPublicPage = publicPaths.includes(window.location.pathname) || window.location.pathname.startsWith('/portfolio');
+
+    if (error.response?.status === 401) {
       localStorage.removeItem('token');
-      if (window.location.pathname !== '/login') window.location.href = '/login';
+      if (!isAuthCheck && !isPublicPage) {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }
