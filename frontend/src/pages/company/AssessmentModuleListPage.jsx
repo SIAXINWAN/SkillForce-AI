@@ -62,16 +62,20 @@ export default function CompanyAssessmentModuleListPage() {
     },
     {
       key: 'ai_model',
-      header: 'AI Model (Target)',
+      header: 'AI Engine / Model',
       render: (r) => (
-        <div>
-          <div>{r.ai_model?.name ?? '-'}</div>
-          {r.ai_model?.target_label && (
-            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-              Target: <code>{r.ai_model.target_label}</code>
-            </span>
-          )}
-        </div>
+        r.evaluation_engine === 'video_vlm' ? (
+          <Badge status="info">🎬 Zero-Training Video AI</Badge>
+        ) : (
+          <div>
+            <div>{r.ai_model?.name ?? '-'}</div>
+            {r.ai_model?.target_label && (
+              <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                Target: <code>{r.ai_model.target_label}</code>
+              </span>
+            )}
+          </div>
+        )
       ),
     },
     {

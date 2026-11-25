@@ -254,38 +254,39 @@ export default function RegisterPage() {
               error={fieldError('email')}
             />
 
-            {/* 2-Column Grid for Password and Confirm Password */}
-            <div className="auth-grid-2col">
-              <Input
-                label="Password"
-                name="password"
-                type="password"
-                required
-                placeholder="Create password"
-                value={form.password}
-                onChange={onChange}
-                onFocus={() => setPasswordFocused(true)}
-                onBlur={() => setPasswordFocused(false)}
-                error={fieldError('password')}
-              />
-              <Input
-                label="Confirm Password"
-                name="password_confirmation"
-                type="password"
-                required
-                placeholder="Repeat password"
-                value={form.password_confirmation}
-                onChange={onChange}
-                error={fieldError('password_confirmation')}
-              />
-            </div>
+            <Input
+              label="Password"
+              name="password"
+              type="password"
+              required
+              placeholder="Create a strong password"
+              value={form.password}
+              onChange={onChange}
+              onFocus={() => setPasswordFocused(true)}
+              onBlur={() => setPasswordFocused(false)}
+              error={fieldError('password')}
+            />
+
+            {/* Password Requirements Checklist */}
+            <PasswordRequirements password={form.password} isFocused={passwordFocused} />
+
+            <Input
+              label="Confirm Password"
+              name="password_confirmation"
+              type="password"
+              required
+              placeholder="Repeat your password"
+              value={form.password_confirmation}
+              onChange={onChange}
+              error={fieldError('password_confirmation')}
+            />
 
             {/* Password Match Status indicator */}
             {form.password_confirmation && (
               <div
                 style={{
                   fontSize: '12px',
-                  marginTop: '-8px',
+                  marginTop: '-6px',
                   marginBottom: '10px',
                   color: passwordsMatch ? '#15803d' : '#b91c1c',
                   display: 'flex',
@@ -298,9 +299,6 @@ export default function RegisterPage() {
                 <span>{passwordsMatch ? 'Passwords match' : 'Passwords do not match'}</span>
               </div>
             )}
-
-            {/* Password Requirements Checklist */}
-            <PasswordRequirements password={form.password} isFocused={passwordFocused} />
 
             <Button
               type="submit"

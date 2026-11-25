@@ -18,11 +18,14 @@ class AssessmentModuleController extends Controller
                 $query->whereNull('owner_company_id')
                     ->orWhere('owner_company_id', $request->user()->id);
             })
-            ->whereHas('aiModel', function ($query) use ($request) {
-                $query->where(function ($q) use ($request) {
-                    $q->where('status', 'active')
-                        ->orWhere('owner_company_id', $request->user()->id);
-                });
+            ->where(function ($query) use ($request) {
+                $query->where('evaluation_engine', 'video_vlm')
+                    ->orWhereHas('aiModel', function ($subQuery) use ($request) {
+                        $subQuery->where(function ($q) use ($request) {
+                            $q->where('status', 'active')
+                                ->orWhere('owner_company_id', $request->user()->id);
+                        });
+                    });
             })
             ->orderBy('name')
             ->get()
@@ -31,6 +34,7 @@ class AssessmentModuleController extends Controller
                 'name' => $m->name,
                 'description' => $m->description,
                 'instruction' => $m->instruction,
+                'evaluation_engine' => $m->evaluation_engine ?? 'teachable_machine',
                 'duration_seconds' => $m->duration_seconds,
                 'pass_threshold' => (float) $m->pass_threshold,
                 'sop_sequence' => $m->sop_sequence ?? [],

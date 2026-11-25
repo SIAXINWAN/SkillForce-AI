@@ -212,7 +212,22 @@ export default function JobFormPage() {
                     style={{ width: 18, height: 18, cursor: 'pointer' }}
                   />
                   <label htmlFor={`mod-${m.id}`} style={{ cursor: 'pointer', margin: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{m.name}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{m.name}</span>
+                      {m.evaluation_engine === 'video_vlm' && (
+                        <span style={{
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: '#f5f3ff',
+                          color: '#6d28d9',
+                          border: '1px solid #ddd6fe',
+                        }}>
+                          🎬 Zero-Training Video AI
+                        </span>
+                      )}
+                    </div>
                     <div className="text-muted" style={{ fontSize: '12px' }}>{m.instruction}</div>
                   </label>
                 </div>
