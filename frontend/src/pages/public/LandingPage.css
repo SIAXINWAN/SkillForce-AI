@@ -36,6 +36,20 @@
   gap: 10px;
   text-decoration: none;
   color: #0f172a;
+  min-width: 320px;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.landing-brand.is-hidden-top {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+}
+
+.landing-brand.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 .landing-brand img.brand-icon {
@@ -149,16 +163,28 @@
 }
 
 .landing-hero-logo-wrap {
-  margin-top: 0;
-  margin-bottom: 8px;
+  position: relative;
+  z-index: 60;
+  display: inline-block;
+  margin-top: -66px;
+  margin-bottom: 14px;
+  padding: 10px 22px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -4px rgba(37, 99, 235, 0.08);
+  transition: z-index 0s;
+}
+
+.landing-hero-logo-wrap.is-scrolled {
+  z-index: 1;
 }
 
 .landing-hero-logo-wrap img {
-  width: 290px;
+  width: 295px;
   max-width: 100%;
   height: auto;
   display: block;
-  mix-blend-mode: multiply;
 }
 
 .landing-step-graphic {
@@ -1158,6 +1184,26 @@
 }
 
 @media (max-width: 960px) {
+  .landing-brand {
+    min-width: auto;
+  }
+
+  .landing-brand.is-hidden-top {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  .landing-hero-logo-wrap {
+    margin-top: 0;
+    z-index: 1;
+    padding: 8px 14px;
+  }
+
+  .landing-hero-logo-wrap img {
+    width: 240px;
+  }
+
   .landing-hero {
     padding: 16px 0 48px;
   }

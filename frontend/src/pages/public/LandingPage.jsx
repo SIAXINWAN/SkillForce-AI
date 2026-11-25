@@ -121,6 +121,7 @@ const ROLE_CONTENT = {
 export default function LandingPage() {
   const [activeRole, setActiveRole] = useState('student');
   const [tick, setTick] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
 
   // Single deterministic timer: avoids React StrictMode double-update bugs
   useEffect(() => {
@@ -128,6 +129,13 @@ export default function LandingPage() {
       setTick((t) => t + 1);
     }, 1300);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   const scenarioIdx = Math.floor(tick / 3) % SKILLCAM_SCENARIOS.length;
@@ -138,9 +146,9 @@ export default function LandingPage() {
   return (
     <div className="landing-page">
       {/* Sticky Navbar */}
-      <header className="landing-nav">
+      <header className={`landing-nav ${scrolled ? 'is-scrolled' : ''}`}>
         <div className="landing-container landing-nav-inner">
-          <Link to="/" className="landing-brand">
+          <Link to="/" className={`landing-brand ${scrolled ? 'is-visible' : 'is-hidden-top'}`}>
             <img src="/talentry-icon.png" alt="Talentry" className="brand-icon" />
             <img src="/talentry-wordmark.png" alt="Talentry" className="brand-wordmark" />
           </Link>
@@ -163,11 +171,11 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* 1. Hero Banner (With Large Full Talentry Brand Title Logo) */}
+      {/* 1. Hero Banner (With Large Straddling Talentry Brand Title Logo) */}
       <section className="landing-hero">
         <div className="landing-container landing-hero-grid">
           <div>
-            <div className="landing-hero-logo-wrap">
+            <div className={`landing-hero-logo-wrap ${scrolled ? 'is-scrolled' : ''}`}>
               <img src="/talentry-logo-cropped.png" alt="Talentry — Show Your Skills. Land the Role." />
             </div>
 
