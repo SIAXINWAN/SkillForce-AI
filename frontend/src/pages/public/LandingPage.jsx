@@ -168,7 +168,7 @@ export default function LandingPage() {
         <div className="landing-container landing-hero-grid">
           <div>
             <div className="landing-hero-logo-wrap">
-              <img src="/talentry-logo-full.jpg" alt="Talentry — Show Your Skills. Land the Role." />
+              <img src="/talentry-logo-cropped.png" alt="Talentry — Show Your Skills. Land the Role." />
             </div>
 
             <div className="landing-pill" style={{ display: 'flex', width: 'fit-content' }}>

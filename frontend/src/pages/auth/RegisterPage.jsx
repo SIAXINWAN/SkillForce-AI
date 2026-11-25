@@ -4,13 +4,8 @@ import client from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../utils/apiError';
 import { HOME } from '../../utils/roles';
-import { Alert, Button, Card, Input, Select, Modal } from '../../components/ui';
+import { Alert, Button, Input, Modal } from '../../components/ui';
 import PasswordRequirements, { checkPasswordStrength } from '../../components/auth/PasswordRequirements';
-
-const ROLE_OPTIONS = [
-  { value: 'student', label: 'Student / TVET Trainee' },
-  { value: 'company', label: 'Company' },
-];
 
 export default function RegisterPage() {
   const { verifyRegistrationOtp } = useAuth();
@@ -76,7 +71,6 @@ export default function RegisterPage() {
     e.preventDefault();
     setError({ message: '', errors: {} });
 
-    // Client-side validations
     const clientErrors = {};
     if (!form.name.trim() || form.name.trim().length < 2) {
       clientErrors.name = ['Please enter your full name (at least 2 characters).'];
@@ -192,67 +186,76 @@ export default function RegisterPage() {
 
   return (
     <div className="auth-centered-bg">
-      <div className="auth-centered-box" style={{ maxWidth: 490 }}>
-        <div style={{ textAlign: 'center', marginBottom: 6 }}>
-          <Link to="/" style={{ display: 'inline-block' }}>
-            <img
-              src="/talentry-logo-full.jpg"
-              alt="Talentry"
-              style={{ width: 210, maxWidth: '100%', height: 'auto', display: 'block', mixBlendMode: 'multiply' }}
-            />
-          </Link>
-        </div>
+      <div className="auth-centered-box" style={{ maxWidth: form.role === 'company' ? 510 : 470 }}>
+        <div className="auth-card-clean">
+          <div className="auth-brand-header">
+            <Link to="/">
+              <img
+                src="/talentry-logo-cropped.png"
+                alt="Talentry"
+                className="auth-brand-logo-img"
+              />
+            </Link>
+            <h1 className="auth-header-title">Create your Talentry Account</h1>
+            <p className="auth-header-subtitle">Select your account type and get started</p>
+          </div>
 
-        <Card title="Create your Talentry Account">
-          <Alert>{error.message}</Alert>
+          {/* Sleek Segmented Role Selector */}
+          <div className="auth-segmented-control">
+            <button
+              type="button"
+              className={`auth-segment-btn ${form.role === 'student' ? 'active' : ''}`}
+              onClick={() => setForm((f) => ({ ...f, role: 'student' }))}
+            >
+              🎓 Student / Trainee
+            </button>
+            <button
+              type="button"
+              className={`auth-segment-btn ${form.role === 'company' ? 'active' : ''}`}
+              onClick={() => setForm((f) => ({ ...f, role: 'company' }))}
+            >
+              🏢 Company / Employer
+            </button>
+          </div>
+
+          {error.message && <Alert>{error.message}</Alert>}
 
           <form onSubmit={onInitiateRegister} noValidate>
-            <div style={{ marginBottom: 10 }}>
-              <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
-                I am registering as <span style={{ color: 'var(--color-danger)' }}>*</span>
-              </label>
-              <div className="auth-role-toggle">
-                <button
-                  type="button"
-                  className={`auth-role-pill ${form.role === 'student' ? 'active' : ''}`}
-                  onClick={() => setForm((f) => ({ ...f, role: 'student' }))}
-                >
-                  🎓 Student / Trainee
-                </button>
-                <button
-                  type="button"
-                  className={`auth-role-pill ${form.role === 'company' ? 'active' : ''}`}
-                  onClick={() => setForm((f) => ({ ...f, role: 'company' }))}
-                >
-                  🏢 Company / Employer
-                </button>
+            {form.role === 'company' ? (
+              <div className="auth-grid-2col">
+                <Input
+                  label="Contact Name"
+                  name="name"
+                  required
+                  placeholder="e.g. Alex Tan"
+                  value={form.name}
+                  onChange={onChange}
+                  error={fieldError('name')}
+                />
+                <Input
+                  label="Company Name"
+                  name="company_name"
+                  required
+                  placeholder="e.g. Precision Robotics"
+                  value={form.company_name}
+                  onChange={onChange}
+                  error={fieldError('company_name')}
+                />
               </div>
-            </div>
-
-            <Input
-              label="Full name"
-              name="name"
-              required
-              placeholder="e.g. Alex Tan"
-              value={form.name}
-              onChange={onChange}
-              error={fieldError('name')}
-            />
-
-            {form.role === 'company' && (
+            ) : (
               <Input
-                label="Company name"
-                name="company_name"
+                label="Full Name"
+                name="name"
                 required
-                placeholder="e.g. Precision Engineering Sdn Bhd"
-                value={form.company_name}
+                placeholder="e.g. Alex Tan"
+                value={form.name}
                 onChange={onChange}
-                error={fieldError('company_name')}
+                error={fieldError('name')}
               />
             )}
 
             <Input
-              label="Email address"
+              label="Email Address"
               name="email"
               type="email"
               required
@@ -262,44 +265,43 @@ export default function RegisterPage() {
               error={fieldError('email')}
             />
 
-            <Input
-              label="Password"
-              name="password"
-              type="password"
-              required
-              placeholder="Create a strong password"
-              value={form.password}
-              onChange={onChange}
-              onFocus={() => setPasswordFocused(true)}
-              onBlur={() => setPasswordFocused(false)}
-              error={fieldError('password')}
-            />
+            {/* 2-Column Grid for Password and Confirm Password */}
+            <div className="auth-grid-2col">
+              <Input
+                label="Password"
+                name="password"
+                type="password"
+                required
+                placeholder="Create password"
+                value={form.password}
+                onChange={onChange}
+                onFocus={() => setPasswordFocused(true)}
+                onBlur={() => setPasswordFocused(false)}
+                error={fieldError('password')}
+              />
+              <Input
+                label="Confirm Password"
+                name="password_confirmation"
+                type="password"
+                required
+                placeholder="Repeat password"
+                value={form.password_confirmation}
+                onChange={onChange}
+                error={fieldError('password_confirmation')}
+              />
+            </div>
 
-            {/* Interactive Password Requirements Checklist (expands on focus, retracts on blur/completion) */}
-            <PasswordRequirements password={form.password} isFocused={passwordFocused} />
-
-            <Input
-              label="Confirm Password"
-              name="password_confirmation"
-              type="password"
-              required
-              placeholder="Repeat your password"
-              value={form.password_confirmation}
-              onChange={onChange}
-              error={fieldError('password_confirmation')}
-            />
-
-            {/* Password Match Confirmation Status */}
+            {/* Password Match Status indicator */}
             {form.password_confirmation && (
               <div
                 style={{
                   fontSize: '12px',
-                  marginTop: '-6px',
-                  marginBottom: '14px',
+                  marginTop: '-8px',
+                  marginBottom: '10px',
                   color: passwordsMatch ? '#15803d' : '#b91c1c',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '5px',
+                  gap: '4px',
                   fontWeight: 500,
                 }}
               >
@@ -307,6 +309,9 @@ export default function RegisterPage() {
                 <span>{passwordsMatch ? 'Passwords match' : 'Passwords do not match'}</span>
               </div>
             )}
+
+            {/* Password Requirements Checklist */}
+            <PasswordRequirements password={form.password} isFocused={passwordFocused} />
 
             <Button
               type="submit"
@@ -318,15 +323,12 @@ export default function RegisterPage() {
             </Button>
           </form>
 
-          <p className="text-muted" style={{ marginTop: 14, textAlign: 'center', marginBottom: 0 }}>
-            Already have an account? <Link to="/login" style={{ color: '#2563eb', fontWeight: 600 }}>Sign in</Link>
+          <p style={{ marginTop: 18, textAlign: 'center', marginBottom: 0, fontSize: '13.5px', color: '#64748b' }}>
+            Already have an account?{' '}
+            <Link to="/login" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}>
+              Sign in
+            </Link>
           </p>
-        </Card>
-
-        <div className="auth-info-strip">
-          <span>✓ Zero-Training AI Assessments</span>
-          <span>✓ Direct Internship Matching</span>
-          <span>✓ Verified Skill Passport</span>
         </div>
       </div>
 
@@ -363,58 +365,60 @@ export default function RegisterPage() {
             )}
 
             <form onSubmit={onVerifyOtpSubmit}>
-              <div style={{ margin: '16px 0 20px', textAlign: 'center' }}>
-                <Input
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: 6, color: '#334155' }}>
+                  6-Digit Verification Code
+                </label>
+                <input
                   ref={otpInputRef}
-                  id="registration-otp"
-                  name="otp"
-                  placeholder="------"
+                  type="text"
                   maxLength={6}
                   value={otp}
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/\D/g, '').slice(0, 6);
-                    setOtp(val);
-                    if (otpError) setOtpError('');
-                  }}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="123456"
                   style={{
-                    fontSize: '28px',
-                    letterSpacing: '10px',
+                    width: '100%',
+                    height: 48,
+                    fontSize: 24,
+                    letterSpacing: 8,
                     textAlign: 'center',
-                    fontWeight: '700',
-                    fontFamily: 'monospace',
-                    height: '52px',
-                    backgroundColor: '#f8fafc',
+                    fontWeight: 700,
+                    border: '1.5px solid #cbd5e1',
+                    borderRadius: 10,
+                    outline: 'none',
+                    transition: 'border-color 0.15s, box-shadow 0.15s',
                   }}
-                  autoFocus
+                  onFocus={(e) => {
+                    e.target.style.borderColor = '#2563eb';
+                    e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)';
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = '#cbd5e1';
+                    e.target.style.boxShadow = 'none';
+                  }}
+                  disabled={verifyingOtp}
                 />
-                <span style={{ fontSize: '12px', color: '#64748b', display: 'block', marginTop: 4 }}>
-                  Code valid for 10 minutes
-                </span>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: '#64748b' }}>
+                <span>Did not receive code?</span>
+                <button
+                  type="button"
+                  onClick={onResendOtp}
+                  disabled={countdown > 0 || sendingOtp}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: countdown > 0 ? '#94a3b8' : '#2563eb',
+                    fontWeight: 600,
+                    cursor: countdown > 0 ? 'not-allowed' : 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  {countdown > 0 ? `Resend code in ${countdown}s` : 'Resend Code'}
+                </button>
               </div>
             </form>
-
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 12 }}>
-              <span style={{ fontSize: '13px', color: '#64748b' }}>
-                Didn&apos;t receive the code?
-              </span>
-              <button
-                type="button"
-                onClick={onResendOtp}
-                disabled={countdown > 0 || sendingOtp}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: countdown > 0 ? '#94a3b8' : '#2563eb',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  cursor: countdown > 0 ? 'not-allowed' : 'pointer',
-                  padding: 0,
-                  textDecoration: countdown > 0 ? 'none' : 'underline',
-                }}
-              >
-                {countdown > 0 ? `Resend Code (${countdown}s)` : 'Resend Code'}
-              </button>
-            </div>
           </div>
         </Modal>
       )}
