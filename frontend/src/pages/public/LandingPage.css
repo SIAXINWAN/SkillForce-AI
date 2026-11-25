@@ -19,7 +19,23 @@
   z-index: 50;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid #e2e8f0;
+}
+
+.landing-nav::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  left: max(350px, calc(50% - 250px));
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, #e2e8f0 48px, #e2e8f0 100%);
+  transition: left 0.2s ease, background 0.2s ease;
+  pointer-events: none;
+}
+
+.landing-nav.is-scrolled::after {
+  left: 0;
+  background: #e2e8f0;
 }
 
 .landing-nav-inner {
@@ -166,13 +182,8 @@
   position: relative;
   z-index: 60;
   display: inline-block;
-  margin-top: -66px;
-  margin-bottom: 14px;
-  padding: 10px 22px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -4px rgba(37, 99, 235, 0.08);
+  margin-top: -58px;
+  margin-bottom: 12px;
   transition: z-index 0s;
 }
 
@@ -181,10 +192,11 @@
 }
 
 .landing-hero-logo-wrap img {
-  width: 295px;
+  width: 305px;
   max-width: 100%;
   height: auto;
   display: block;
+  mix-blend-mode: multiply;
 }
 
 .landing-step-graphic {
@@ -1194,10 +1206,14 @@
     transform: none;
   }
 
+  .landing-nav::after {
+    left: 0;
+    background: #e2e8f0;
+  }
+
   .landing-hero-logo-wrap {
     margin-top: 0;
     z-index: 1;
-    padding: 8px 14px;
   }
 
   .landing-hero-logo-wrap img {
