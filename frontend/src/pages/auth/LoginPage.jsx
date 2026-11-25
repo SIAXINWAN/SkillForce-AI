@@ -40,24 +40,51 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <Link to="/" className="auth-back-home">
-            ← Back to Talentry Home
+    <div className="auth-split-shell">
+      {/* Left Brand Showcase Panel */}
+      <div className="auth-split-brand">
+        <div>
+          <Link to="/" style={{ display: 'inline-block' }}>
+            <img src="/talentry-white-logo.png" alt="Talentry" style={{ height: 38, width: 'auto' }} />
           </Link>
-          <div>
-            <Link to="/" style={{ display: 'inline-block', background: '#fff', padding: '10px 18px', borderRadius: 14, border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(15,23,42,0.05)' }}>
-              <img
-                src="/talentry-logo-full.jpg"
-                alt="Talentry Logo"
-                className="auth-brand-logo"
-                style={{ maxWidth: 230, height: 'auto', display: 'block', userSelect: 'none' }}
-              />
+          <h1 style={{ fontSize: '34px', fontWeight: 800, lineHeight: 1.2, marginTop: 32, marginBottom: 12, color: '#ffffff' }}>
+            Show Your Skills. <br />
+            Land the Role.
+          </h1>
+          <p style={{ fontSize: '15.5px', color: '#cbd5e1', lineHeight: 1.6, maxWidth: 440, margin: 0 }}>
+            Welcome back to Talentry — where verified practical skills connect TVET talent with leading employers.
+          </p>
+        </div>
+
+        <div className="auth-split-visual">
+          <img src="/images/skillcam-soldering.jpg" alt="SkillCam Practical Assessment" />
+        </div>
+
+        <ul className="auth-split-highlights">
+          <li><span style={{ color: '#4ade80', fontWeight: 800 }}>✓</span><span>AI-verified hands-on SkillCam assessments</span></li>
+          <li><span style={{ color: '#4ade80', fontWeight: 800 }}>✓</span><span>Daily internship tasks &amp; 5-star mentor reviews</span></li>
+          <li><span style={{ color: '#4ade80', fontWeight: 800 }}>✓</span><span>Tamper-proof Digital Skill Passport</span></li>
+        </ul>
+      </div>
+
+      {/* Right Form Panel */}
+      <div className="auth-split-form-area">
+        <div className="auth-split-form-box">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+            <Link to="/" className="auth-back-home" style={{ marginBottom: 0 }}>
+              ← Back to Talentry Home
             </Link>
           </div>
-        </div>
-        <Card title="Sign in to Talentry">
+
+          <div style={{ textAlign: 'center', marginBottom: 18 }}>
+            <img
+              src="/talentry-logo-full.jpg"
+              alt="Talentry Logo"
+              style={{ width: 250, maxWidth: '100%', height: 'auto', display: 'inline-block', mixBlendMode: 'multiply' }}
+            />
+          </div>
+
+          <Card title="Sign in to Talentry">
           {location.state?.roleMismatch && (
             <div style={{ marginBottom: 16, padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', fontSize: '13px', color: '#1e40af', lineHeight: 1.5 }}>
               🔒 <strong>Account Switch Required:</strong> The link you clicked requires an authorized account. Please sign in with your account to proceed.
@@ -104,10 +131,11 @@ export default function LoginPage() {
               {saving ? `Signing in (${progress}%)...` : 'Sign In'}
             </Button>
           </form>
-          <p className="text-muted">
-            No account? <Link to="/register">Register</Link>
+          <p className="text-muted" style={{ marginTop: 18, textAlign: 'center', marginBottom: 0 }}>
+            No account yet? <Link to="/register" style={{ color: '#2563eb', fontWeight: 600 }}>Create an account</Link>
           </p>
         </Card>
+      </div>
       </div>
     </div>
   );

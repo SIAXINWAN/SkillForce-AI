@@ -101,7 +101,6 @@ export default function LandingPage() {
             <a href="#how-it-works">How It Works</a>
             <a href="#features">Features</a>
             <a href="#roles">For Students &amp; Companies</a>
-            <Link to="/verify">Verify Certificate</Link>
           </nav>
 
           <div className="landing-nav-actions">
@@ -458,10 +457,9 @@ export default function LandingPage() {
 
             <div className="landing-feature-card">
               <div className="landing-feature-icon">🛡️</div>
-              <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Instant Verification</h3>
+              <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Tamper-Proof Badges</h3>
               <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
-                Authenticate any badge code publicly at{' '}
-                <Link to="/verify" style={{ color: '#2563eb', fontWeight: 700 }}>/verify</Link>.
+                Every earned badge includes a unique verification link for instant employer authenticity checks.
               </p>
             </div>
           </div>
@@ -553,11 +551,11 @@ export default function LandingPage() {
             Join Talentry today for AI-powered practical skill verification and end-to-end internship management.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <Link to="/register" className="landing-btn-primary" style={{ padding: '12px 28px', fontSize: '15px' }}>
-              Create Free Account
+            <Link to="/register?role=student" className="landing-btn-primary" style={{ padding: '12px 28px', fontSize: '15px' }}>
+              🎓 Start as Student
             </Link>
-            <Link to="/verify" className="landing-btn-secondary" style={{ padding: '12px 28px', fontSize: '15px' }}>
-              Verify a Certificate
+            <Link to="/register?role=company" className="landing-btn-secondary" style={{ padding: '12px 28px', fontSize: '15px' }}>
+              🏢 Hire Verified Talent
             </Link>
           </div>
         </div>
@@ -574,7 +572,6 @@ export default function LandingPage() {
           <div className="landing-footer-links">
             <Link to="/login">Sign In</Link>
             <Link to="/register">Register</Link>
-            <Link to="/verify">Certificate Verification</Link>
           </div>
         </div>
       </footer>

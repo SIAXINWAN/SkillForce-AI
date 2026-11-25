@@ -191,24 +191,51 @@ export default function RegisterPage() {
   const fieldError = (name) => error.errors[name]?.[0];
 
   return (
-    <div className="auth-page">
-      <div className="auth-card" style={{ maxWidth: 480 }}>
-        <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <Link to="/" className="auth-back-home">
-            ← Back to Talentry Home
+    <div className="auth-split-shell">
+      {/* Left Brand Showcase Panel */}
+      <div className="auth-split-brand">
+        <div>
+          <Link to="/" style={{ display: 'inline-block' }}>
+            <img src="/talentry-white-logo.png" alt="Talentry" style={{ height: 38, width: 'auto' }} />
           </Link>
-          <div>
-            <Link to="/" style={{ display: 'inline-block', background: '#fff', padding: '10px 18px', borderRadius: 14, border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(15,23,42,0.05)' }}>
-              <img
-                src="/talentry-logo-full.jpg"
-                alt="Talentry Logo"
-                className="auth-brand-logo"
-                style={{ maxWidth: 220, height: 'auto', display: 'block', userSelect: 'none' }}
-              />
+          <h1 style={{ fontSize: '34px', fontWeight: 800, lineHeight: 1.2, marginTop: 32, marginBottom: 12, color: '#ffffff' }}>
+            Start Your Journey <br />
+            with Talentry.
+          </h1>
+          <p style={{ fontSize: '15.5px', color: '#cbd5e1', lineHeight: 1.6, maxWidth: 440, margin: 0 }}>
+            Whether you&apos;re a TVET trainee proving your skills or an employer hiring job-ready technicians, set up your account in seconds.
+          </p>
+        </div>
+
+        <div className="auth-split-visual">
+          <img src="/images/student-internship.jpg" alt="TVET Trainee at Workshop" />
+        </div>
+
+        <ul className="auth-split-highlights">
+          <li><span style={{ color: '#4ade80', fontWeight: 800 }}>✓</span><span>Zero-training AI video assessments for companies</span></li>
+          <li><span style={{ color: '#4ade80', fontWeight: 800 }}>✓</span><span>Direct matching to real technical internships</span></li>
+          <li><span style={{ color: '#4ade80', fontWeight: 800 }}>✓</span><span>GPS/QR attendance, 5-star reviews &amp; verified badges</span></li>
+        </ul>
+      </div>
+
+      {/* Right Form Panel */}
+      <div className="auth-split-form-area">
+        <div className="auth-split-form-box" style={{ maxWidth: 520 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <Link to="/" className="auth-back-home" style={{ marginBottom: 0 }}>
+              ← Back to Talentry Home
             </Link>
           </div>
-        </div>
-        <Card title="Create your Talentry Account">
+
+          <div style={{ textAlign: 'center', marginBottom: 14 }}>
+            <img
+              src="/talentry-logo-full.jpg"
+              alt="Talentry Logo"
+              style={{ width: 230, maxWidth: '100%', height: 'auto', display: 'inline-block', mixBlendMode: 'multiply' }}
+            />
+          </div>
+
+          <Card title="Create your Talentry Account">
           <Alert>{error.message}</Alert>
 
           <form onSubmit={onInitiateRegister} noValidate>
@@ -311,10 +338,11 @@ export default function RegisterPage() {
             </Button>
           </form>
 
-          <p className="text-muted" style={{ marginTop: 16, textAlign: 'center' }}>
-            Already have an account? <Link to="/login">Sign in</Link>
+          <p className="text-muted" style={{ marginTop: 18, textAlign: 'center', marginBottom: 0 }}>
+            Already have an account? <Link to="/login" style={{ color: '#2563eb', fontWeight: 600 }}>Sign in</Link>
           </p>
         </Card>
+      </div>
       </div>
 
       {/* OTP Verification Modal */}
