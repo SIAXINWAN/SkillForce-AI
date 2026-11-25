@@ -418,7 +418,7 @@ h2 { font-size: 16px; margin: 0; }
 }
 .auth-back-home:hover { color: #2563eb; }
 
-/* Centered Auth Shell over Rich Branded Background */
+/* Centered Auth Shell over Clean SaaS Grid & Gradient Background */
 .auth-centered-bg {
   min-height: 100vh;
   display: flex;
@@ -427,50 +427,32 @@ h2 { font-size: 16px; margin: 0; }
   padding: 20px 16px;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #1d4ed8 100%);
-}
-
-.auth-centered-bg::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: url('/images/skillcam-soldering.jpg');
-  background-size: cover;
-  background-position: center;
-  opacity: 0.14;
-  filter: blur(4px);
-  pointer-events: none;
-}
-
-.auth-centered-bg::after {
-  content: '';
-  position: absolute;
-  top: -140px;
-  right: -140px;
-  width: 460px;
-  height: 460px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.25), transparent 70%);
-  pointer-events: none;
+  background-color: #f8fafc;
+  background-image:
+    radial-gradient(circle at 15% 20%, rgba(37, 99, 235, 0.1), transparent 42%),
+    radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.08), transparent 42%),
+    linear-gradient(to right, rgba(226, 232, 240, 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(226, 232, 240, 0.45) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
 }
 
 .auth-centered-box {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 470px;
+  max-width: 460px;
 }
 
 .auth-centered-box .card {
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 24px 30px;
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 24px 54px -12px rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: #ffffff;
+  box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(226, 232, 240, 0.9);
+  border: none;
 }
 
 .auth-centered-box .card-title {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   font-size: 18px;
   text-align: center;
 }
@@ -480,18 +462,46 @@ h2 { font-size: 16px; margin: 0; }
 }
 
 .auth-centered-box .input {
-  height: 38px;
-  font-size: 14px;
-  border-radius: 8px;
+  height: 41px;
+  padding: 0 14px;
+  font-size: 14.5px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.auth-centered-box .input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  outline: none;
 }
 
 .auth-centered-box .btn-primary {
   width: 100%;
-  height: 40px;
-  font-size: 14.5px;
+  height: 44px;
+  font-size: 15px;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 10px;
   justify-content: center;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.auth-info-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.auth-info-strip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .auth-role-toggle {

@@ -42,12 +42,12 @@ export default function LoginPage() {
   return (
     <div className="auth-centered-bg">
       <div className="auth-centered-box">
-        <div style={{ textAlign: 'center', marginBottom: 18 }}>
+        <div style={{ textAlign: 'center', marginBottom: 10 }}>
           <Link to="/" style={{ display: 'inline-block' }}>
             <img
-              src="/talentry-white-logo.png"
+              src="/talentry-logo-full.jpg"
               alt="Talentry"
-              style={{ height: 42, width: 'auto' }}
+              style={{ width: 240, maxWidth: '100%', height: 'auto', display: 'block', mixBlendMode: 'multiply' }}
             />
           </Link>
         </div>
@@ -86,11 +86,11 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={onSubmit}>
-            <Input label="Email" name="email" type="email" required value={form.email}
+            <Input label="Email" name="email" type="email" required placeholder="Enter your email" value={form.email}
               onChange={onChange} error={error.errors.email?.[0]} disabled={saving} />
-            <Input label="Password" name="password" type="password" required value={form.password}
+            <Input label="Password" name="password" type="password" required placeholder="Enter your password" value={form.password}
               onChange={onChange} error={error.errors.password?.[0]} disabled={saving} />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -6, marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4, marginBottom: 14 }}>
               <Link to="/forgot-password" style={{ fontSize: '12.5px', color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}>
                 Forgot password?
               </Link>
@@ -99,10 +99,16 @@ export default function LoginPage() {
               {saving ? `Signing in (${progress}%)...` : 'Sign In'}
             </Button>
           </form>
-          <p className="text-muted" style={{ marginTop: 18, textAlign: 'center', marginBottom: 0 }}>
+          <p className="text-muted" style={{ marginTop: 16, textAlign: 'center', marginBottom: 0 }}>
             No account yet? <Link to="/register" style={{ color: '#2563eb', fontWeight: 600 }}>Create an account</Link>
           </p>
         </Card>
+
+        <div className="auth-info-strip">
+          <span>✓ SkillCam AI Assessments</span>
+          <span>✓ 5★ Mentor Reviews</span>
+          <span>✓ Verified Badges</span>
+        </div>
       </div>
     </div>
   );

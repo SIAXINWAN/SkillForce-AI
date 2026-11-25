@@ -193,12 +193,12 @@ export default function RegisterPage() {
   return (
     <div className="auth-centered-bg">
       <div className="auth-centered-box" style={{ maxWidth: 490 }}>
-        <div style={{ textAlign: 'center', marginBottom: 14 }}>
+        <div style={{ textAlign: 'center', marginBottom: 6 }}>
           <Link to="/" style={{ display: 'inline-block' }}>
             <img
-              src="/talentry-white-logo.png"
+              src="/talentry-logo-full.jpg"
               alt="Talentry"
-              style={{ height: 40, width: 'auto' }}
+              style={{ width: 210, maxWidth: '100%', height: 'auto', display: 'block', mixBlendMode: 'multiply' }}
             />
           </Link>
         </div>
@@ -322,6 +322,12 @@ export default function RegisterPage() {
             Already have an account? <Link to="/login" style={{ color: '#2563eb', fontWeight: 600 }}>Sign in</Link>
           </p>
         </Card>
+
+        <div className="auth-info-strip">
+          <span>✓ Zero-Training AI Assessments</span>
+          <span>✓ Direct Internship Matching</span>
+          <span>✓ Verified Skill Passport</span>
+        </div>
       </div>
 
       {/* OTP Verification Modal */}
