@@ -373,6 +373,33 @@ class DashboardController extends Controller
             // Badges / Achievements
             $achievementsCount = Achievement::where('worker_id', $worker->id)->count();
 
+            $recentTasks = OrderAssignment::where('worker_id', $worker->id)
+                ->with('clientOrder:id,title,location')
+                ->latest('id')
+                ->take(4)
+                ->get()
+                ->map(fn ($t) => [
+                    'id' => $t->id,
+                    'title' => $t->clientOrder?->title ?? "Assignment #{$t->id}",
+                    'location' => $t->clientOrder?->location ?? '-',
+                    'status' => $t->status,
+                    'dispatch_date' => $t->dispatch_date?->format('d M Y') ?? '-',
+                ]);
+
+            $recentReceipts = ExpenseReceipt::where('student_id', $student->id)
+                ->with('assignment.clientOrder:id,title')
+                ->latest('id')
+                ->take(4)
+                ->get()
+                ->map(fn ($r) => [
+                    'id' => $r->id,
+                    'title' => $r->description ?: ($r->category ?: 'Expense Claim'),
+                    'task_title' => $r->assignment?->clientOrder?->title ?? 'General Claim',
+                    'amount' => number_format((float) $r->amount, 2),
+                    'status' => $r->status,
+                    'expense_date' => $r->expense_date?->format('d M Y') ?? '-',
+                ]);
+
             $workerStats = [
                 'company_name' => $worker->company?->companyProfile?->company_name ?? $worker->company?->name ?? 'Employer',
                 'start_date' => $worker->start_date?->format('d M Y') ?? '-',
@@ -390,6 +417,8 @@ class DashboardController extends Controller
                     'total_claimed' => number_format($totalClaimed, 2),
                 ],
                 'achievements_count' => $achievementsCount,
+                'recent_tasks' => $recentTasks,
+                'recent_receipts' => $recentReceipts,
             ];
 
             // Add worker card to top metrics
@@ -420,13 +449,17 @@ class DashboardController extends Controller
                 ];
             });
 
-        // Recommended jobs for student
+        // Recommended jobs for student (JobStreet-style feed)
+        $appliedJobIds = Application::where('student_id', $student->id)
+            ->pluck('job_vacancy_id')
+            ->all();
+
         $recommendedJobs = JobVacancy::open()
             ->with(['company.companyProfile'])
             ->latest()
-            ->take(3)
+            ->take(6)
             ->get()
-            ->map(function ($j) {
+            ->map(function ($j) use ($appliedJobIds) {
                 return [
                     'id' => $j->id,
                     'title' => $j->title,
@@ -434,6 +467,7 @@ class DashboardController extends Controller
                     'location' => $j->location ?? 'Remote / Flexible',
                     'employment_type' => $j->employment_type,
                     'closing_date' => $j->closing_date?->format('d M Y'),
+                    'has_applied' => in_array($j->id, $appliedJobIds, true),
                 ];
             });
 

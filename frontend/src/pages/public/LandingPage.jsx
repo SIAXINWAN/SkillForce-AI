@@ -99,29 +99,131 @@ const ROLE_CONTENT = {
       { bold: 'All-in-One Logbook:', text: 'GPS/QR clock-in, 5-star reviews & tracked claims.' },
       { bold: 'Digital Skill Passport:', text: 'Share tamper-proof credentials with employers.' },
     ],
-    ctaLabel: 'Register as Student',
+    ctaLabel: 'Start as Student',
     ctaTo: '/register?role=student',
   },
   company: {
-    badge: 'For Employers & Mentors',
-    title: 'Hire Job-Ready Technicians with Zero AI Training',
+    badge: 'For Employers & Workshop Mentors',
+    title: 'Screen Verified Technicians Before Day One',
     image: '/images/company-dashboard.jpg',
-    imageAlt: 'Engineering supervisor reviewing candidate video on laptop',
+    imageAlt: 'Workshop supervisor reviewing candidate skills',
     bullets: [
-      { bold: 'Zero Model Training:', text: 'Type SOP rules in plain English — AI grades videos.' },
-      { bold: 'Timestamped Evidence:', text: 'Watch full demos with step-by-step AI logs.' },
-      { bold: 'Unified Supervision:', text: 'Approve daily tasks, attendance & claims in one place.' },
-      { bold: 'Verified Talent Pool:', text: 'Shortlist candidates with proven workshop scores.' },
+      { bold: 'Zero-Training AI:', text: 'Write plain-English SOP rules — no ML dataset needed.' },
+      { bold: 'Full Video Audit:', text: 'Inspect timestamped AI action logs & visual proof.' },
+      { bold: 'Structured Reviews:', text: 'Assign daily tasks, rate quality & track attendance.' },
+      { bold: 'Controlled Payouts:', text: 'Approve receipt claims and issue verified badges.' },
     ],
-    ctaLabel: 'Register as Company',
+    ctaLabel: 'Hire Verified Talent',
     ctaTo: '/register?role=company',
   },
 };
+
+const FEATURE_CARDS = [
+  {
+    id: 'video-vlm',
+    icon: '🎬',
+    title: 'Zero-Training Video AI',
+    shortDesc: 'Write SOP rules in plain English — Gemini AI watches video and grades automatically.',
+    accent: '#7c3aed',
+    gradient: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
+    border: '#ddd6fe',
+    badgeText: 'Gemini 3.5 VLM',
+    tagline: 'No ML datasets or camera training required',
+    details: 'Employers simply type task instructions, optional sequential SOP steps, and weighted rubrics in plain sentences. Candidates record a continuous video demonstration right in the browser, and Gemini Video AI outputs timestamped action logs, exact proof snapshots, and rubric-by-rubric scores.',
+    highlights: [
+      'Chain-of-Observation temporal action captioning',
+      'AI-selected visual proof frame at exact peak action timestamp',
+      'Automatic weighted rubric grading & improvement feedback',
+    ],
+    ctaLabel: 'Try Zero-Training AI',
+    ctaTo: '/register?role=company',
+  },
+  {
+    id: 'edge-vision',
+    icon: '⚡',
+    title: 'Edge Vision Option',
+    shortDesc: 'Train custom browser vision models for real-time confidence meters during drills.',
+    accent: '#2563eb',
+    gradient: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
+    border: '#bfdbfe',
+    badgeText: 'TensorFlow.js',
+    tagline: 'Sub-50ms in-browser posture & tool detection',
+    details: 'For high-frequency repetitive drills, organizations can deploy custom Teachable Machine vision models that run directly inside the candidate’s browser with live confidence bars, instant posture indicators, and hybrid AI keyframe auditing.',
+    highlights: [
+      'Real-time live confidence meter & target hold timer',
+      'Sequential SOP state-machine verification',
+      'Zero external video bandwidth during live frame checks',
+    ],
+    ctaLabel: 'Explore Vision Models',
+    ctaTo: '/register?role=company',
+  },
+  {
+    id: 'attendance',
+    icon: '📍',
+    title: 'GPS & QR Attendance',
+    shortDesc: 'Verified workshop clock-ins and streamlined digital leave approvals.',
+    accent: '#059669',
+    gradient: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
+    border: '#a7f3d0',
+    badgeText: 'Geo-Verified',
+    tagline: 'Accurate internship logbooks without WhatsApp chaos',
+    details: 'Once hired, students transition seamlessly into Worker mode. Every shift clock-in, daily task progress log, and supervisor 5-star review is geo-stamped and stored in a clean audit trail.',
+    highlights: [
+      'Workshop location verification on every check-in',
+      'Daily progress logs with photo/document proof',
+      '5-star supervisor ratings synced to Digital Portfolio',
+    ],
+    ctaLabel: 'See Worker Workspace',
+    ctaTo: '/register?role=student',
+  },
+  {
+    id: 'expenses',
+    icon: '💳',
+    title: 'Expense & Payouts',
+    shortDesc: 'Receipt uploads, mentor approvals & payment slips with full audit logs.',
+    accent: '#d97706',
+    gradient: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+    border: '#fde68a',
+    badgeText: 'Audit Ready',
+    tagline: 'Transparent allowance & tool reimbursement tracking',
+    details: 'Employed trainees can attach receipts directly to assigned tasks, while finance and workshop mentors review, approve, and mark payouts with downloadable payment slips and complete status history.',
+    highlights: [
+      'Task-linked receipt uploads with instant status tracking',
+      'One-click employer approval & payout batching',
+      'Full financial audit log for institutions & sponsors',
+    ],
+    ctaLabel: 'Get Started Free',
+    ctaTo: '/register?role=company',
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: 'Do companies need AI expertise or training images to use SkillCam?',
+    a: 'No. With Zero-Training Video AI (Gemini VLM), employers simply write task instructions and scoring criteria in plain English. Gemini watches the continuous video and grades against your exact SOPs automatically.',
+  },
+  {
+    q: 'How does the transition from Student to Worker work on Talentry?',
+    a: 'Students use one unified account. Before being hired, their dashboard works like a TVET JobStreet board to discover and apply for roles. Once hired by an employer, their workspace automatically unlocks Worker Operations for assigned tasks, logs, and expense claims.',
+  },
+  {
+    q: 'What makes the Digital Skill Passport tamper-proof?',
+    a: 'Every verified assessment and 5-star completed workplace task is backed by real video snapshots, AI observation timelines, and employer sign-offs, generating a unique verification link.',
+  },
+  {
+    q: 'Does SkillCam work on normal laptops and mobile browsers?',
+    a: 'Yes! Candidates only need a standard webcam or phone camera in Chrome, Edge, or Safari—no special hardware or app installation required.',
+  },
+];
 
 export default function LandingPage() {
   const [activeRole, setActiveRole] = useState('student');
   const [tick, setTick] = useState(0);
   const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [selectedFeature, setSelectedFeature] = useState(null);
+  const [modalOrigin, setModalOrigin] = useState(null);
+  const [openFaq, setOpenFaq] = useState(0);
 
   // Single deterministic timer: avoids React StrictMode double-update bugs
   useEffect(() => {
@@ -137,6 +239,63 @@ export default function LandingPage() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // Close shared element modal on Escape
+  useEffect(() => {
+    if (!selectedFeature) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSelectedFeature(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedFeature]);
+
+  // Cursor-reactive hero background spotlight
+  const handlePointerSpotlight = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    e.currentTarget.style.setProperty('--mx', `${x.toFixed(1)}%`);
+    e.currentTarget.style.setProperty('--my', `${y.toFixed(1)}%`);
+  };
+
+  // Magnetic button effect
+  const handleMagneticMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const dx = ((e.clientX - rect.left) / rect.width - 0.5) * 10;
+    const dy = ((e.clientY - rect.top) / rect.height - 0.5) * 8;
+    e.currentTarget.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+  };
+
+  const handleMagneticLeave = (e) => {
+    e.currentTarget.style.transform = '';
+  };
+
+  // 3D Tilt + Cursor Spotlight on Feature Cards
+  const handleCardMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const rotY = (px - 0.5) * 10;
+    const rotX = (0.5 - py) * 10;
+    e.currentTarget.style.setProperty('--cx', `${(px * 100).toFixed(1)}%`);
+    e.currentTarget.style.setProperty('--cy', `${(py * 100).toFixed(1)}%`);
+    e.currentTarget.style.transform = `perspective(900px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateY(-4px)`;
+  };
+
+  const handleCardLeave = (e) => {
+    e.currentTarget.style.transform = '';
+  };
+
+  // Shared Element Transition Modal opener
+  const openFeatureDetail = (feature, e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setModalOrigin({
+      x: rect.left + rect.width / 2 - window.innerWidth / 2,
+      y: rect.top + rect.height / 2 - window.innerHeight / 2,
+    });
+    setSelectedFeature(feature);
+  };
 
   const scenarioIdx = Math.floor(tick / 3) % SKILLCAM_SCENARIOS.length;
   const activeStepIdx = tick % 3;
@@ -158,21 +317,46 @@ export default function LandingPage() {
             <a href="#how-it-works">How It Works</a>
             <a href="#features">Features</a>
             <a href="#roles">For Students &amp; Companies</a>
+            <a href="#faq">FAQ</a>
           </nav>
 
           <div className="landing-nav-actions">
             <Link to="/login" className="landing-btn-ghost">
               Sign In
             </Link>
-            <Link to="/register" className="landing-btn-primary">
+            <Link
+              to="/register"
+              className="landing-btn-primary landing-magnetic-btn"
+              onMouseMove={handleMagneticMove}
+              onMouseLeave={handleMagneticLeave}
+            >
               Get Started
             </Link>
+            <button
+              type="button"
+              className={`landing-mobile-toggle ${mobileMenuOpen ? 'is-open' : ''}`}
+              aria-label="Toggle navigation menu"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
           </div>
+        </div>
+
+        {/* Responsive Mobile Drawer */}
+        <div className={`landing-mobile-drawer ${mobileMenuOpen ? 'is-open' : ''}`}>
+          <a href="#why-talentry" onClick={() => setMobileMenuOpen(false)}>Why Talentry</a>
+          <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How It Works</a>
+          <a href="#features" onClick={() => setMobileMenuOpen(false)}>Features</a>
+          <a href="#roles" onClick={() => setMobileMenuOpen(false)}>For Students &amp; Companies</a>
+          <a href="#faq" onClick={() => setMobileMenuOpen(false)}>FAQ</a>
         </div>
       </header>
 
-      {/* 1. Hero Banner (With Large Straddling Talentry Brand Title Logo) */}
-      <section className="landing-hero">
+      {/* 1. Hero Banner (Cursor-Reactive Aurora + Straddling Desktop Logo) */}
+      <section className="landing-hero" onMouseMove={handlePointerSpotlight}>
         <div className="landing-container landing-hero-grid">
           <div>
             <div className={`landing-hero-logo-wrap ${scrolled ? 'is-scrolled' : ''}`}>
@@ -180,7 +364,7 @@ export default function LandingPage() {
             </div>
 
             <div className="landing-pill" style={{ display: 'flex', width: 'fit-content' }}>
-              <span>✨</span> AI-Powered TVET Skill Verification &amp; Internship Platform
+              <span className="landing-pulse-spark">✨</span> AI-Powered TVET Skill Verification &amp; Internship Platform
             </div>
 
             <h1 className="landing-hero-title">
@@ -194,24 +378,44 @@ export default function LandingPage() {
             </p>
 
             <div className="landing-hero-ctas">
-              <Link to="/register?role=student" className="landing-btn-primary">
+              <Link
+                to="/register?role=student"
+                className="landing-btn-primary landing-magnetic-btn landing-ripple-btn"
+                onMouseMove={handleMagneticMove}
+                onMouseLeave={handleMagneticLeave}
+              >
                 🎓 I&apos;m a Student — Find Internships
               </Link>
-              <Link to="/register?role=company" className="landing-btn-secondary">
+              <Link
+                to="/register?role=company"
+                className="landing-btn-secondary landing-magnetic-btn"
+                onMouseMove={handleMagneticMove}
+                onMouseLeave={handleMagneticLeave}
+              >
                 🏢 I&apos;m an Employer — Hire Talent
               </Link>
             </div>
 
             <div className="landing-hero-meta">
-              <span>✓ Zero-Training Video AI</span>
-              <span>✓ Live Camera SOP Audit</span>
-              <span>✓ Verified Skill Passport</span>
+              <span className="landing-tooltip-chip" data-tip="Type plain English SOPs—no dataset training">
+                ✓ Zero-Training Video AI
+              </span>
+              <span className="landing-tooltip-chip" data-tip="Chronological action logs & proof snapshots">
+                ✓ Live Camera SOP Audit
+              </span>
+              <span className="landing-tooltip-chip" data-tip="Shareable credentials verified by mentors">
+                ✓ Verified Skill Passport
+              </span>
             </div>
           </div>
 
           {/* Interactive Auto-Cycling SkillCam Live Camera Card */}
-          <div>
-            <div className="skillcam-demo-card">
+          <div className="landing-hero-stage-col">
+            <div
+              className="skillcam-demo-card landing-tilt-subtle"
+              onMouseMove={handleCardMove}
+              onMouseLeave={handleCardLeave}
+            >
               <div className="skillcam-demo-header">
                 <span>📷 SKILLCAM AI · LIVE CAMERA AUDIT</span>
                 <span className="skillcam-demo-live">
@@ -226,28 +430,25 @@ export default function LandingPage() {
                   alt={currentScenario.label}
                   style={{ objectPosition: 'center 20%' }}
                 />
-                <div className="skillcam-reticle" />
                 <div className="skillcam-scan-line" />
-                <div className="skillcam-hud-overlay">
+                <div className="skillcam-camera-overlay">
                   <div className="skillcam-hud-top">
                     <span className="skillcam-rec-pill">
-                      <span className="skillcam-demo-dot" />
-                      {currentScenario.steps[activeStepIdx]?.time || '00:03'}
+                      <span className="skillcam-demo-dot" /> 00:{activeStepIdx === 0 ? '03' : activeStepIdx === 1 ? '09' : '16'}
                     </span>
-                    <span className="skillcam-detect-pill">
-                      {currentScenario.liveDetection}
-                    </span>
+                    <span className="skillcam-detect-badge">{currentScenario.liveDetection}</span>
                   </div>
+
                   <div
                     style={{
-                      background: 'rgba(15, 23, 42, 0.78)',
-                      backdropFilter: 'blur(4px)',
-                      padding: '6px 10px',
-                      borderRadius: 6,
-                      fontSize: '11.5px',
-                      color: '#93c5fd',
-                      fontWeight: 700,
-                      border: '1px solid rgba(56, 189, 248, 0.3)',
+                      background: 'rgba(15, 23, 42, 0.8)',
+                      backdropFilter: 'blur(6px)',
+                      color: '#f8fafc',
+                      padding: '8px 12px',
+                      borderRadius: 8,
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
                     }}
                   >
                     {currentScenario.taskTitle}
@@ -279,18 +480,7 @@ export default function LandingPage() {
                     </span>
                   </div>
                 </div>
-                <span
-                  style={{
-                    background: '#16a34a',
-                    color: '#ffffff',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    padding: '6px 12px',
-                    borderRadius: '999px',
-                  }}
-                >
-                  PASSED ✓
-                </span>
+                <span className="skillcam-passed-pill">PASSED ✓</span>
               </div>
             </div>
 
@@ -310,31 +500,31 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Scroll-Triggered Count-Up Metrics Strip */}
+      {/* Colorful Scroll-Triggered Count-Up Metrics Strip */}
       <section className="landing-stats-strip">
         <div className="landing-container landing-stats-grid">
-          <div className="landing-stat-item">
+          <div className="landing-stat-item stat-blue">
             <div className="landing-stat-num">
               <CountUp end={15} suffix="s" />
             </div>
             <div className="landing-stat-label">Video Skill Proof</div>
             <div className="landing-stat-sub">Real camera execution over paper CVs</div>
           </div>
-          <div className="landing-stat-item">
+          <div className="landing-stat-item stat-violet">
             <div className="landing-stat-num">
               <CountUp end={3} suffix=" Steps" />
             </div>
             <div className="landing-stat-label">Zero-Training Setup</div>
             <div className="landing-stat-sub">Type SOPs, publish, and auto-grade</div>
           </div>
-          <div className="landing-stat-item">
+          <div className="landing-stat-item stat-emerald">
             <div className="landing-stat-num">
               <CountUp end={5} suffix="★" />
             </div>
             <div className="landing-stat-label">Mentor Task Reviews</div>
             <div className="landing-stat-sub">Daily progress &amp; proof-file audit</div>
           </div>
-          <div className="landing-stat-item">
+          <div className="landing-stat-item stat-amber">
             <div className="landing-stat-num">
               <CountUp end={100} suffix="%" />
             </div>
@@ -344,7 +534,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 2. Why Talentry (Visual Pipeline Diagram + Comparison) */}
+      {/* 2. Why Talentry (Colorful Pipeline + Interactive Comparison Cards) */}
       <section id="why-talentry" className="landing-section">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -357,11 +547,10 @@ export default function LandingPage() {
             </p>
           </div>
 
-          {/* Crisp SVG AI Pipeline Graphic */}
-          <div style={{ background: 'linear-gradient(90deg, #eff6ff, #f5f3ff, #ecfdf5)', border: '1px solid #dbeafe', borderRadius: 16, padding: '22px 28px', marginBottom: 28, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 18, alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div className="landing-pipeline-banner">
+            <div className="landing-pipeline-step">
               <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
-                <rect width="48" height="48" rx="12" fill="#2563EB" fillOpacity="0.12" />
+                <rect width="48" height="48" rx="12" fill="#2563EB" fillOpacity="0.14" />
                 <rect x="10" y="15" width="20" height="18" rx="4" stroke="#2563EB" strokeWidth="2.5" />
                 <path d="M30 21L38 16V32L30 27V21Z" stroke="#2563EB" strokeWidth="2.5" strokeLinejoin="round" />
               </svg>
@@ -371,9 +560,9 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div className="landing-pipeline-step">
               <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
-                <rect width="48" height="48" rx="12" fill="#7C3AED" fillOpacity="0.12" />
+                <rect width="48" height="48" rx="12" fill="#7C3AED" fillOpacity="0.14" />
                 <path d="M13 18H35M13 24H29M13 30H23" stroke="#7C3AED" strokeWidth="2.5" strokeLinecap="round" />
                 <circle cx="33" cy="30" r="4" stroke="#7C3AED" strokeWidth="2.5" />
               </svg>
@@ -383,22 +572,22 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div className="landing-pipeline-step">
               <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
-                <rect width="48" height="48" rx="12" fill="#16A34A" fillOpacity="0.12" />
-                <path d="M24 11L35 16V24C35 30.6 30.3 36.2 24 38C17.7 36.2 13 30.6 13 24V16L24 11Z" stroke="#16A34A" strokeWidth="2.5" strokeLinejoin="round" />
-                <path d="M19 24L22.5 27.5L30 20" stroke="#16A34A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                <rect width="48" height="48" rx="12" fill="#059669" fillOpacity="0.14" />
+                <path d="M24 11L35 16V24C35 30.6 30.3 36.2 24 38C17.7 36.2 13 30.6 13 24V16L24 11Z" stroke="#059669" strokeWidth="2.5" strokeLinejoin="round" />
+                <path d="M19 24L22.5 27.5L30 20" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               <div>
                 <strong style={{ display: 'block', fontSize: 14.5 }}>3. Rubric &amp; SOP Score</strong>
-                <span style={{ fontSize: 12.5, color: '#475569' }}>Verified pass/fail &amp; evidence</span>
+                <span style={{ fontSize: 12.5, color: '#475569' }}>Verified pass/fail &amp; exact proof</span>
               </div>
             </div>
           </div>
 
           <div className="landing-compare-grid">
-            <div className="landing-compare-card">
-              <h3 style={{ margin: 0, fontSize: '18px', color: '#991b1b' }}>
+            <div className="landing-compare-card legacy" onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
+              <h3 style={{ margin: 0, fontSize: '18px', color: '#be123c' }}>
                 ❌ Traditional Hiring
               </h3>
               <ul className="landing-compare-list">
@@ -408,7 +597,7 @@ export default function LandingPage() {
               </ul>
             </div>
 
-            <div className="landing-compare-card solution">
+            <div className="landing-compare-card solution" onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
               <h3 style={{ margin: 0, fontSize: '18px', color: '#1d4ed8' }}>
                 ✅ The Talentry Standard
               </h3>
@@ -422,7 +611,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 3. How It Works (Rich SVG Graphics per Step) */}
+      {/* 3. How It Works */}
       <section id="how-it-works" className="landing-section-alt">
         <div className="landing-container">
           <div className="landing-section-header">
@@ -431,7 +620,7 @@ export default function LandingPage() {
           </div>
 
           <div className="landing-steps-grid">
-            <div className="landing-step-card">
+            <div className="landing-step-card step-blue" onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
               <div className="landing-step-graphic">
                 <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
                   <rect x="14" y="14" width="44" height="44" rx="12" fill="#DBEAFE" />
@@ -452,8 +641,8 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="landing-step-card">
-              <div className="landing-step-graphic" style={{ background: 'linear-gradient(135deg, #f5f3ff 0%, #f8fafc 100%)' }}>
+            <div className="landing-step-card step-violet" onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
+              <div className="landing-step-graphic" style={{ background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)' }}>
                 <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
                   <rect x="12" y="18" width="48" height="36" rx="10" fill="#EDE9FE" stroke="#7C3AED" strokeWidth="2" />
                   <circle cx="36" cy="36" r="9" stroke="#7C3AED" strokeWidth="2.5" />
@@ -472,8 +661,8 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="landing-step-card">
-              <div className="landing-step-graphic" style={{ background: 'linear-gradient(135deg, #ecfdf5 0%, #f8fafc 100%)' }}>
+            <div className="landing-step-card step-emerald" onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
+              <div className="landing-step-graphic" style={{ background: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)' }}>
                 <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
                   <path d="M36 12L54 20V34C54 45.5 46.2 55.4 36 59C25.8 55.4 18 45.5 18 34V20L36 12Z" fill="#DCFCE7" stroke="#16A34A" strokeWidth="2.5" />
                   <path d="M28 36L33.5 41.5L45 30" stroke="#16A34A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
@@ -493,59 +682,62 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4. Feature Spotlight (Unique Passport Visual + 4 Graphic Icon Cards) */}
+      {/* 4. Feature Spotlight (Interactive 3D Tilt Cards + Shared Element Transition!) */}
       <section id="features" className="landing-section">
         <div className="landing-container">
           <div className="landing-section-header">
             <div className="landing-section-eyebrow">Platform Capabilities</div>
             <h2 className="landing-section-title">Built for Modern Technical Workforce</h2>
+            <p className="landing-section-desc">
+              Hover to inspect — click any capability card to expand its full interactive breakdown.
+            </p>
           </div>
 
-          <div style={{ marginBottom: 24, background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1.15fr', boxShadow: '0 8px 24px -10px rgba(15, 23, 42, 0.1)' }}>
-            <img src="/images/tvet-passport.jpg" alt="Verified Digital Skill Passport" style={{ width: '100%', height: '240px', objectFit: 'cover', display: 'block' }} />
-            <div style={{ padding: '26px 30px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div className="landing-passport-spotlight">
+            <img src="/images/tvet-passport.jpg" alt="Verified Digital Skill Passport" className="landing-passport-img" />
+            <div className="landing-passport-body">
               <span className="landing-pill" style={{ width: 'fit-content', marginBottom: 10 }}>
                 🛡️ Verified Digital Skill Passport
               </span>
               <h3 style={{ margin: '0 0 8px', fontSize: '21px' }}>Tamper-Proof Credentials Backed by AI &amp; Mentors</h3>
-              <p style={{ margin: 0, color: '#64748b', fontSize: '14.5px', lineHeight: 1.6 }}>
+              <p style={{ margin: 0, color: '#475569', fontSize: '14.5px', lineHeight: 1.6 }}>
                 Every SkillCam assessment, 5-star mentor task review, and earned badge builds a portable portfolio with a unique verification link for future employers.
               </p>
             </div>
           </div>
 
           <div className="landing-features-grid">
-            <div className="landing-feature-card">
-              <div className="landing-feature-badge">🎬</div>
-              <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Zero-Training Video AI</h3>
-              <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
-                Write SOP rules in plain English — Gemini AI watches video and grades automatically.
-              </p>
-            </div>
-
-            <div className="landing-feature-card">
-              <div className="landing-feature-badge">⚡</div>
-              <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Edge Vision Option</h3>
-              <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
-                Train custom browser vision models for real-time confidence meters during drills.
-              </p>
-            </div>
-
-            <div className="landing-feature-card">
-              <div className="landing-feature-badge">📍</div>
-              <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>GPS &amp; QR Attendance</h3>
-              <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
-                Verified workshop clock-ins and streamlined digital leave approvals.
-              </p>
-            </div>
-
-            <div className="landing-feature-card">
-              <div className="landing-feature-badge">💳</div>
-              <h3 style={{ margin: '0 0 6px', fontSize: '15.5px' }}>Expense &amp; Payouts</h3>
-              <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13px' }}>
-                Receipt uploads, mentor approvals &amp; payment slips with full audit logs.
-              </p>
-            </div>
+            {FEATURE_CARDS.map((feat) => (
+              <button
+                key={feat.id}
+                type="button"
+                className="landing-feature-card landing-spotlight-card"
+                style={{
+                  '--card-accent': feat.accent,
+                  '--card-bg': feat.gradient,
+                  '--card-border': feat.border,
+                }}
+                onMouseMove={handleCardMove}
+                onMouseLeave={handleCardLeave}
+                onClick={(e) => openFeatureDetail(feat, e)}
+              >
+                <div className="landing-feature-top-row">
+                  <div className="landing-feature-badge" style={{ background: feat.gradient, borderColor: feat.border }}>
+                    {feat.icon}
+                  </div>
+                  <span className="landing-feature-tag" style={{ color: feat.accent, background: feat.gradient }}>
+                    {feat.badgeText}
+                  </span>
+                </div>
+                <h3 style={{ margin: '0 0 6px', fontSize: '16px', color: '#0f172a' }}>{feat.title}</h3>
+                <p style={{ margin: 0, color: '#64748b', lineHeight: 1.5, fontSize: '13.5px' }}>
+                  {feat.shortDesc}
+                </p>
+                <span className="landing-feature-reveal" style={{ color: feat.accent }}>
+                  Inspect capability →
+                </span>
+              </button>
+            ))}
           </div>
         </div>
       </section>
@@ -593,7 +785,12 @@ export default function LandingPage() {
                 ))}
               </ul>
 
-              <Link to={roleData.ctaTo} className="landing-btn-primary">
+              <Link
+                to={roleData.ctaTo}
+                className="landing-btn-primary landing-magnetic-btn"
+                onMouseMove={handleMagneticMove}
+                onMouseLeave={handleMagneticLeave}
+              >
                 {roleData.ctaLabel} →
               </Link>
             </div>
@@ -609,27 +806,70 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6. Final CTA Banner */}
-      <section className="landing-cta-banner">
-        <div className="landing-container">
-          <h2 style={{ fontSize: '34px', fontWeight: 800, margin: '0 0 14px' }}>
+      {/* 6. Interactive FAQ Accordion (折叠展开 + 图标形变) */}
+      <section id="faq" className="landing-section">
+        <div className="landing-container" style={{ maxWidth: 860 }}>
+          <div className="landing-section-header">
+            <div className="landing-section-eyebrow">Common Questions</div>
+            <h2 className="landing-section-title">Everything You Need to Know</h2>
+          </div>
+
+          <div className="landing-faq-list">
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={idx} className={`landing-faq-item ${isOpen ? 'is-open' : ''}`}>
+                  <button
+                    type="button"
+                    className="landing-faq-trigger"
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                  >
+                    <span>{item.q}</span>
+                    <span className="landing-faq-icon" aria-hidden="true">+</span>
+                  </button>
+                  <div className="landing-faq-panel">
+                    <div className="landing-faq-panel-inner">{item.a}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 7. Final CTA Banner (Cursor-Reactive Glow) */}
+      <section className="landing-cta-banner" onMouseMove={handlePointerSpotlight}>
+        <div className="landing-container" style={{ position: 'relative', zIndex: 2 }}>
+          <h2 style={{ fontSize: 'clamp(26px, 4vw, 36px)', fontWeight: 800, margin: '0 0 14px' }}>
             Ready to Show Your Skills &amp; Land the Role?
           </h2>
           <p style={{ fontSize: '16px', color: '#cbd5e1', maxWidth: 580, margin: '0 auto 28px', lineHeight: 1.6 }}>
             Join Talentry today for AI-powered practical skill verification and end-to-end internship management.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <Link to="/register?role=student" className="landing-btn-primary" style={{ padding: '12px 28px', fontSize: '15px' }}>
+            <Link
+              to="/register?role=student"
+              className="landing-btn-primary landing-magnetic-btn"
+              style={{ padding: '12px 28px', fontSize: '15px' }}
+              onMouseMove={handleMagneticMove}
+              onMouseLeave={handleMagneticLeave}
+            >
               🎓 Start as Student
             </Link>
-            <Link to="/register?role=company" className="landing-btn-secondary" style={{ padding: '12px 28px', fontSize: '15px' }}>
+            <Link
+              to="/register?role=company"
+              className="landing-btn-secondary landing-magnetic-btn"
+              style={{ padding: '12px 28px', fontSize: '15px' }}
+              onMouseMove={handleMagneticMove}
+              onMouseLeave={handleMagneticLeave}
+            >
               🏢 Hire Verified Talent
             </Link>
           </div>
         </div>
       </section>
 
-      {/* 7. Footer */}
+      {/* 8. Footer */}
       <footer className="landing-footer">
         <div className="landing-container landing-footer-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -643,6 +883,73 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* Shared Element Transition Modal (共享元素转场详情弹窗) */}
+      {selectedFeature && (
+        <div className="landing-shared-backdrop" onClick={() => setSelectedFeature(null)}>
+          <div
+            className="landing-shared-sheet"
+            style={{
+              '--origin-x': `${modalOrigin?.x ?? 0}px`,
+              '--origin-y': `${modalOrigin?.y ?? 0}px`,
+              '--sheet-accent': selectedFeature.accent,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="landing-shared-hero" style={{ background: selectedFeature.gradient, borderBottom: `1px solid ${selectedFeature.border}` }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div className="landing-shared-icon">{selectedFeature.icon}</div>
+                <div>
+                  <span className="landing-feature-tag" style={{ color: selectedFeature.accent, background: '#ffffff', border: `1px solid ${selectedFeature.border}` }}>
+                    {selectedFeature.badgeText}
+                  </span>
+                  <h2 style={{ margin: '6px 0 2px', fontSize: '24px', color: '#0f172a' }}>{selectedFeature.title}</h2>
+                  <p style={{ margin: 0, fontSize: '13.5px', color: '#475569', fontWeight: 500 }}>{selectedFeature.tagline}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="landing-shared-close"
+                aria-label="Close detail"
+                onClick={() => setSelectedFeature(null)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="landing-shared-body">
+              <p style={{ margin: '0 0 18px', fontSize: '15px', lineHeight: 1.7, color: '#334155' }}>
+                {selectedFeature.details}
+              </p>
+
+              <div style={{ fontSize: '12.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', marginBottom: 10 }}>
+                Key Capabilities
+              </div>
+              <ul className="landing-shared-list">
+                {selectedFeature.highlights.map((h, i) => (
+                  <li key={i}>
+                    <span style={{ color: selectedFeature.accent, fontWeight: 800 }}>✓</span>
+                    <span>{h}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22 }}>
+                <button type="button" className="landing-btn-secondary" onClick={() => setSelectedFeature(null)}>
+                  Close
+                </button>
+                <Link
+                  to={selectedFeature.ctaTo}
+                  className="landing-btn-primary"
+                  style={{ background: selectedFeature.accent }}
+                >
+                  {selectedFeature.ctaLabel} →
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -49,7 +49,9 @@ export default function DashboardPage() {
             ? 'Platform Operations & Analytics'
             : role === 'company'
             ? 'Talent & Operations Dashboard'
-            : 'TVET Career & Learning Dashboard'
+            : data?.overview?.is_worker
+            ? 'Worker Operations & Workspace'
+            : 'TVET Job Board & Career Hub'
         }
       />
 
