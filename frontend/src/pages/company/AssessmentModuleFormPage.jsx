@@ -486,6 +486,8 @@ export default function CompanyAssessmentModuleFormPage() {
     label: `${m.name} (${m.labels?.length || 0} classes)`,
   }));
 
+  const [showGuide, setShowGuide] = useState(false);
+
   const toggleTooltip = (name) => {
     setActiveTooltip((prev) => (prev === name ? null : name));
   };
@@ -494,8 +496,46 @@ export default function CompanyAssessmentModuleFormPage() {
     <>
       <PageHeader
         title={isEdit ? `Edit Assessment Module: ${form.name}` : 'Create Assessment Module'}
-        action={<Button onClick={() => navigate('/company/assessment-modules')}>Cancel</Button>}
+        action={
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button variant="secondary" onClick={() => setShowGuide(true)}>Module Handbook</Button>
+            <Button onClick={() => navigate('/company/assessment-modules')}>Cancel</Button>
+          </div>
+        }
       />
+
+      {showGuide && (
+        <Modal
+          title="Assessment Module Handbook"
+          size="xl"
+          onClose={() => setShowGuide(false)}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13.5px', color: '#334155', lineHeight: 1.55 }}>
+            <div>
+              <strong style={{ color: '#0f172a', fontSize: '14px' }}>1. Evaluation Engine</strong>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                <li><strong>Trained Vision Model:</strong> Uses an in-browser trained model or an Admin-uploaded Teachable Machine model (<code>model.json</code>, <code>metadata.json</code>, <code>weights.bin</code>) for real-time frame confidence scoring.</li>
+                <li><strong>Video Criteria:</strong> No model training required. Evaluates the full recorded or uploaded video directly against your written instructions and scoring rubrics.</li>
+              </ul>
+            </div>
+
+            <div>
+              <strong style={{ color: '#0f172a', fontSize: '14px' }}>2. Assessment Mode</strong>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                <li><strong>Single Action:</strong> Candidate holds one target posture, tool grip, or safety PPE steadily throughout the timer.</li>
+                <li><strong>Sequential SOP:</strong> Candidate performs a multi-step procedure in order (Step 1 → Step 2 → Step 3).</li>
+              </ul>
+            </div>
+
+            <div>
+              <strong style={{ color: '#0f172a', fontSize: '14px' }}>3. Quality Standards &amp; Scoring Rubrics</strong>
+              <p style={{ margin: '6px 0 0' }}>
+                Add weighted criteria (totaling 100%) or click <strong>Load Standard TVET Rubrics</strong> to start from industry defaults. Use <strong>Check Clarity</strong> to verify that your criteria are unambiguous before saving.
+              </p>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       <Card>
         {loading ? (
