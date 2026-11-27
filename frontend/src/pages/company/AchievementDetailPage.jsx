@@ -97,7 +97,7 @@ export default function AchievementDetailPage() {
                     <div style={{ marginTop: 16 }}>
                         {achievement.file_type === 'image' && (
                             <img
-                                src={imageUrl(achievement.file_path)}
+                                src={achievement.file_url || imageUrl(achievement.file_path)}
                                 alt="Achievement"
                                 style={{ width: '100%', maxWidth: 400, height: 'auto', border: '1px solid #ddd', borderRadius: 8, display: 'block', margin: '0 auto' }}
                             />

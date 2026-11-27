@@ -19,7 +19,7 @@ export default function AchievementCreatePage() {
     const [feedback, setFeedback] = useState('');
     const [type, setType] = useState('badge');
     const [file_type, setFileType] = useState('image');
-    const [worker_id, setWorkerId] = useState('2');
+    const [worker_id, setWorkerId] = useState('');
     const [assignment_id, setAssignmentId] = useState('');
     const [file, setFile] = useState(null);
     const [previewUrl, setPreviewUrl] = useState(null);
@@ -30,8 +30,12 @@ export default function AchievementCreatePage() {
                 client.get('/company/workers'),
                 client.get('/company/assignments'),
             ]);
-            setWorkers(wRes.data.data.items || []);
+            const workerItems = wRes.data.data.items || [];
+            setWorkers(workerItems);
             setAssignments(aRes.data.data.items || []);
+            if (workerItems.length > 0) {
+                setWorkerId((prev) => prev || String(workerItems[0].id));
+            }
             setError('');
         } catch (err) {
             setError(parseApiError(err).message);

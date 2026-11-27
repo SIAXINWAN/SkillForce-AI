@@ -15,8 +15,9 @@ export default function usePagedList(url, initialFilters = {}, options = {}) {
       const res = await client.get(url, { params: { ...filters, page } });
       return res.data.data;
     },
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 1000 * 30,
+    refetchOnMount: true,
+    placeholderData: (prev) => prev,
     ...options,
   });
 

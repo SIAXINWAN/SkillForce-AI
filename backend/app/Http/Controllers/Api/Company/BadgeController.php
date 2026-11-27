@@ -61,9 +61,11 @@ class BadgeController extends Controller
             'type' => $validated['type'],
             'file_type' => $validated['file_type'],
             'file_path' => $filePath,
-            'verification_hash' => \Str::random(32),
+            'verification_hash' => Str::random(32),
             'issued_at' => now(),
         ]);
+
+        \App\Services\NotificationService::notifyWorkerBadgeIssued($achievement);
 
         return $this->success(new BadgeResource($achievement), 'Badge issued successfully.', 201);
     }
@@ -71,11 +73,11 @@ class BadgeController extends Controller
     public function show(Request $request, string $id): JsonResponse
     {
         $badge = Achievement::query()
-            ->join('workers', 'achievements.worker_id', '=', 'workers.id')
-            ->where('workers.company_id', $request->user()->id)
-            ->where('achievements.id', $id)
-            ->with(['worker.student', 'assignment'])
-            ->firstOrFail();
+            ->whereHas('worker', function ($q) use ($request) {
+                $q->where('company_id', $request->user()->id);
+            })
+            ->with(['worker.student', 'worker.company', 'assignment'])
+            ->findOrFail($id);
 
         return $this->success(new BadgeResource($badge), 'Badge retrieved successfully.');
     }
@@ -83,10 +85,10 @@ class BadgeController extends Controller
     public function download(Request $request, string $id)
     {
         $badge = Achievement::query()
-            ->join('workers', 'achievements.worker_id', '=', 'workers.id')
-            ->where('workers.company_id', $request->user()->id)
-            ->where('achievements.id', $id)
-            ->firstOrFail();
+            ->whereHas('worker', function ($q) use ($request) {
+                $q->where('company_id', $request->user()->id);
+            })
+            ->findOrFail($id);
 
         if (!$badge->file_path) {
             return $this->error('No badge file found.', 404);

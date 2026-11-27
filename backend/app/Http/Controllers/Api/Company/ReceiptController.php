@@ -108,6 +108,8 @@ class ReceiptController extends Controller
             'status' => 'approved',
         ]);
 
+        \App\Services\NotificationService::notifyWorkerReceiptUpdated($receipt, 'approved');
+
         return $this->success(new ExpenseReceiptResource($receipt), 'Receipt approved successfully.');
     }
 
@@ -134,6 +136,8 @@ class ReceiptController extends Controller
             'status' => 'rejected',
             'company_notes' => $data['company_notes'],
         ]);
+
+        \App\Services\NotificationService::notifyWorkerReceiptUpdated($receipt, 'rejected');
 
         return $this->success(new ExpenseReceiptResource($receipt), 'Receipt rejected.');
     }

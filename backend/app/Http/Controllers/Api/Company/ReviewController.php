@@ -62,6 +62,13 @@ class ReviewController extends Controller
             $order->update(['status' => 'completed']);
         }
 
+        \App\Services\NotificationService::notifyWorkerTaskReviewed(
+            $assignment,
+            $data['decision'],
+            $data['feedback'],
+            $data['decision'] === 'approved' ? (int) $data['rating'] : null
+        );
+
         return $this->success([
             'assignment' => new AssignmentResource($assignment->load(['clientOrder', 'worker.student'])),
             'review' => $review,

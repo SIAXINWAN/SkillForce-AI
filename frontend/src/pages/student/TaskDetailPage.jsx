@@ -101,13 +101,13 @@ export default function TaskDetailPage() {
                                 <div
                                     style={{
                                         height: '100%',
-                                        width: `${data.progress_percent}%`,
-                                        background: data.progress_percent >= 100 ? '#10b981' : '#3b82f6',
+                                        width: `${data.progress_percent ?? 0}%`,
+                                        background: (data.progress_percent ?? 0) >= 100 ? '#10b981' : '#3b82f6',
                                         transition: 'width 0.3s ease',
                                     }}
                                 />
                             </div>
-                            <span style={{fontSize: '0.85em', fontWeight: 600, minWidth: 30, textAlign: 'right'}}>{data.progress_percent}%</span>
+                            <span style={{fontSize: '0.85em', fontWeight: 600, minWidth: 30, textAlign: 'right'}}>{data.progress_percent ?? 0}%</span>
                         </div>
                     </div>
                     <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>Back</Button>
@@ -261,6 +261,8 @@ export default function TaskDetailPage() {
             {!isWorkerInactive && popupOpen && (
                 <ProgressLogPopup
                     assignmentId={id}
+                    currentProgress={data.progress_percent ?? 0}
+                    taskStatus={data.status}
                     isOpen={popupOpen}
                     onClose={() => setPopupOpen(false)}
                     onLogCreated={handleLogCreated}

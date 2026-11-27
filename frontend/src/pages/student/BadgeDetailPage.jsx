@@ -115,7 +115,7 @@ export default function BadgeDetailPage() {
                             <div style={{ marginTop: 16 }}>
                                 {badge.file_type === 'image' && (
                                     <img
-                                        src={imageUrl(badge.file_path)}
+                                        src={badge.file_url || imageUrl(badge.file_path)}
                                         alt="Badge preview"
                                         style={{ width: '100%', maxWidth: 500, height: 'auto', border: '1px solid #ddd', borderRadius: 8, display: 'block', margin: '0 auto' }}
                                     />

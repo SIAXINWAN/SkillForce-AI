@@ -22,6 +22,9 @@ const BASE_MODEL_URL = '/base-models/mobilenet_v1_0.25_224/model.json';
 
 const emptyClass = () => ({ name: '', images: [], embeddings: [], countdownDelay: 3 });
 
+// Persist trainer drafts across sidebar/tab switches without WebGL tensor leaks
+const trainerDraftStore = {};
+
 // ── helpers ──────────────────────────────────────────────────────────────────
 function TableLikeMetrics({ history }) {
   return (
@@ -252,7 +255,12 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const trainedLabelsRef = useRef([]);
   const unmountedRef    = useRef(false);
 
-  const [classes,       setClasses]       = useState([emptyClass(), emptyClass()]);
+  const savedDraft = trainerDraftStore[saveEndpoint] || null;
+  const [classes,       setClasses]       = useState(() =>
+    savedDraft?.classes?.length
+      ? savedDraft.classes.map((c) => ({ ...c, embeddings: [] }))
+      : [emptyClass(), emptyClass()]
+  );
   const [phase,         setPhase]         = useState('loading'); // loading|ready|capture|tested|error
   const [isTrained,     setIsTrained]     = useState(false);
   const [busy,          setBusy]          = useState(false);
@@ -261,9 +269,9 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const [status,        setStatus]        = useState('Loading base model…');
   const [captureState,  setCaptureState]  = useState({ active: false, classIndex: null, countdown: 0 });
   const [showGuideModal, setShowGuideModal] = useState(false);
-  const [modelType,     setModelType]     = useState('single_action'); // 'single_action' | 'sop_sequence'
-  const [targetLabel,   setTargetLabel]   = useState('');
-  const [customModelName, setCustomModelName] = useState('');
+  const [modelType,     setModelType]     = useState(() => savedDraft?.modelType || 'single_action'); // 'single_action' | 'sop_sequence'
+  const [targetLabel,   setTargetLabel]   = useState(() => savedDraft?.targetLabel || '');
+  const [customModelName, setCustomModelName] = useState(() => savedDraft?.customModelName || '');
   const [saved,         setSaved]         = useState(false);
   const [savedModel,    setSavedModel]    = useState(null);
   const [liveTest,      setLiveTest]      = useState({ active: false, label: '', confidence: 0, frames: 0 });
@@ -276,6 +284,23 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   });
 
   useEffect(() => { classesRef.current = classes; }, [classes]);
+
+  useEffect(() => {
+    if (saved) {
+      delete trainerDraftStore[saveEndpoint];
+      return;
+    }
+    trainerDraftStore[saveEndpoint] = {
+      classes: classes.map((c) => ({
+        name: c.name,
+        images: c.images,
+        countdownDelay: c.countdownDelay,
+      })),
+      modelType,
+      targetLabel,
+      customModelName,
+    };
+  }, [classes, modelType, targetLabel, customModelName, saved, saveEndpoint]);
 
   const ensureBaseModel = async () => {
     if (baseRef.current && !baseRef.current.isDisposed) return baseRef.current;
@@ -646,9 +671,9 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       return;
     }
     
-    const insufficient = activeClasses.filter((c) => c.embeddings.length < MIN_IMAGES);
+    const insufficient = activeClasses.filter((c) => c.images.length < MIN_IMAGES);
     if (insufficient.length > 0) {
-      const details = insufficient.map((c) => `"${c.name}" has ${c.embeddings.length}/${MIN_IMAGES}`).join(', ');
+      const details = insufficient.map((c) => `"${c.name}" has ${c.images.length}/${MIN_IMAGES}`).join(', ');
       setError(`Each class must have at least ${MIN_IMAGES} images to train. (${details})`);
       return;
     }
@@ -657,6 +682,29 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     setError('');
     setStatus('Preparing neural network and dataset tensors…');
     setTrainingProgress({ active: true, epoch: 0, total: TOTAL_EPOCHS, acc: 0, valAcc: 0 });
+
+    // Recompute embeddings for any restored draft images that don't have live tensors yet
+    const baseModel = await ensureBaseModel();
+    for (const cls of activeClasses) {
+      if (cls.embeddings.length < cls.images.length) {
+        cls.embeddings.forEach((e) => { try { if (e && !e.isDisposed) e.dispose(); } catch {} });
+        const rebuilt = [];
+        for (const dataUrl of cls.images) {
+          const imgEl = await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = dataUrl;
+          });
+          const emb = tf.tidy(() => {
+            const tensor = preprocessFrame(imgEl, IMAGE_SIZE);
+            return baseModel.predict(tensor);
+          });
+          rebuilt.push(emb);
+        }
+        cls.embeddings = rebuilt;
+      }
+    }
     
     // Give browser a frame to render the loading state before heavy tensor ops
     await new Promise((resolve) => setTimeout(resolve, 50));

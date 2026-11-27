@@ -347,11 +347,13 @@ export default function LandingPage() {
 
         {/* Responsive Mobile Drawer */}
         <div className={`landing-mobile-drawer ${mobileMenuOpen ? 'is-open' : ''}`}>
-          <a href="#why-talentry" onClick={() => setMobileMenuOpen(false)}>Why Talentry</a>
-          <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How It Works</a>
-          <a href="#features" onClick={() => setMobileMenuOpen(false)}>Features</a>
-          <a href="#roles" onClick={() => setMobileMenuOpen(false)}>For Students &amp; Companies</a>
-          <a href="#faq" onClick={() => setMobileMenuOpen(false)}>FAQ</a>
+          <div className="landing-mobile-drawer-inner">
+            <a href="#why-talentry" onClick={() => setMobileMenuOpen(false)}>Why Talentry</a>
+            <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How It Works</a>
+            <a href="#features" onClick={() => setMobileMenuOpen(false)}>Features</a>
+            <a href="#roles" onClick={() => setMobileMenuOpen(false)}>For Students &amp; Companies</a>
+            <a href="#faq" onClick={() => setMobileMenuOpen(false)}>FAQ</a>
+          </div>
         </div>
       </header>
 

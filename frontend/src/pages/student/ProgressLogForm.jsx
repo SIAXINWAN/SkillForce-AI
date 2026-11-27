@@ -3,7 +3,7 @@ import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {Alert, Button, Input, Textarea} from '../../components/ui';
 
-export default function ProgressLogForm({assignmentId, isStudent, onLogCreated}) {
+export default function ProgressLogForm({assignmentId, currentProgress = 0, taskStatus = '', isStudent, onLogCreated}) {
     const [progress, setProgress] = useState('');
     const [minProgress, setMinProgress] = useState(0);
     const [lastProgress, setLastProgress] = useState(null);
@@ -16,32 +16,40 @@ export default function ProgressLogForm({assignmentId, isStudent, onLogCreated})
     const MAX_FILES = 5;
     const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-    // Fetch existing logs to set lower boundary and default progress
+    // Use the assignment's live currentProgress (which resets to 0 on correction!) as lower bound
     useEffect(() => {
+        const base = Number(currentProgress ?? 0);
+        if (taskStatus === 'needs_correction' && base === 0) {
+            setMinProgress(0);
+            setLastProgress(null);
+            setProgress('');
+            return undefined;
+        }
+
         let isMounted = true;
         const fetchLogs = async () => {
             try {
                 const res = await client.get(`/student/tasks/${assignmentId}/progress-log`);
                 const logs = res.data.data.items || [];
-                if (logs.length > 0) {
+                if (isMounted && logs.length > 0) {
                     const logsWithProgress = logs.filter((l) => l.progress_percent !== null);
                     if (logsWithProgress.length > 0) {
-                        // logs are ordered newest first, so [0] is the most recent
-                        const lastProgress = logsWithProgress[0].progress_percent;
-                        setLastProgress(lastProgress);
-                        setMinProgress(lastProgress);
-                        setProgress(String(lastProgress));
+                        const latest = logsWithProgress[0].progress_percent;
+                        const effectiveMin = Math.min(latest, base);
+                        setLastProgress(base);
+                        setMinProgress(effectiveMin);
+                        setProgress(String(base));
                     }
                 }
-        } catch {
-            // ignore — logs may not exist yet
-        }
+            } catch {
+                // ignore — logs may not exist yet
+            }
         };
-        if (isMounted) fetchLogs();
+        fetchLogs();
         return () => {
             isMounted = false;
         };
-    }, [assignmentId]);
+    }, [assignmentId, currentProgress, taskStatus]);
 
     const handleFiles = (e) => {
         const fileList = Array.from(e.target.files || []);

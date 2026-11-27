@@ -1,7 +1,7 @@
 import {Button} from '../../components/ui';
 import ProgressLogForm from './ProgressLogForm';
 
-export default function ProgressLogPopup({assignmentId, isOpen, onClose, onLogCreated}) {
+export default function ProgressLogPopup({assignmentId, currentProgress = 0, taskStatus = '', isOpen, onClose, onLogCreated}) {
     if (!isOpen) return null;
 
     return (
@@ -29,6 +29,8 @@ export default function ProgressLogPopup({assignmentId, isOpen, onClose, onLogCr
                 </div>
                 <ProgressLogForm
                     assignmentId={assignmentId}
+                    currentProgress={currentProgress}
+                    taskStatus={taskStatus}
                     isStudent
                     onLogCreated={(log) => {
                         onLogCreated(log);
