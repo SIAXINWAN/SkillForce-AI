@@ -465,6 +465,7 @@ export default function AssessmentModuleFormPage() {
     setActiveTooltip((prev) => (prev === name ? null : name));
   };
   const [showGuide, setShowGuide] = useState(false);
+  const [guideScenario, setGuideScenario] = useState('ppe');
 
   return (
     <>
@@ -484,27 +485,59 @@ export default function AssessmentModuleFormPage() {
           size="xl"
           onClose={() => setShowGuide(false)}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13.5px', color: '#334155', lineHeight: 1.55 }}>
-            <div>
-              <strong style={{ color: '#0f172a', fontSize: '14px' }}>1. Assessment Mode</strong>
-              <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                <li><strong>Single Action:</strong> Candidate holds one target posture, tool grip, or safety PPE steadily throughout the timer.</li>
-                <li><strong>Sequential SOP:</strong> Candidate performs a multi-step procedure in order (Step 1 → Step 2 → Step 3).</li>
-              </ul>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase' }}>Step 1 · Model</div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginTop: 2 }}>Bind Vision Model</div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: 4 }}>Pick a trained model or Teachable Machine upload.</div>
+              </div>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#15803d', textTransform: 'uppercase' }}>Step 2 · Mode</div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginTop: 2 }}>Single Action vs SOP</div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: 4 }}>Choose posture holding or step-by-step workflow.</div>
+              </div>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#fff7ed', border: '1px solid #fed7aa' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#c2410c', textTransform: 'uppercase' }}>Step 3 · Standards</div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginTop: 2 }}>Rubrics &amp; Threshold</div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: 4 }}>Set 100% total criteria weight and passing score.</div>
+              </div>
             </div>
 
-            <div>
-              <strong style={{ color: '#0f172a', fontSize: '14px' }}>2. Bound AI Vision Model</strong>
-              <p style={{ margin: '6px 0 0' }}>
-                Select an active model trained in-browser or uploaded via <strong>AI Models → New AI Model</strong> (Teachable Machine <code>model.json</code>, <code>metadata.json</code>, <code>weights.bin</code>).
-              </p>
-            </div>
-
-            <div>
-              <strong style={{ color: '#0f172a', fontSize: '14px' }}>3. Quality Standards &amp; Scoring Rubrics</strong>
-              <p style={{ margin: '6px 0 0' }}>
-                Define weighted criteria (totaling 100%) or click <strong>Load Standard TVET Rubrics</strong>. Use <strong>Check Clarity</strong> to verify that your criteria are unambiguous before saving.
-              </p>
+            <div style={{ padding: '14px 16px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+              <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginBottom: 8 }}>
+                Quick Scenario Guide:
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                {[
+                  { id: 'ppe', label: 'Safety PPE / Tool Grip' },
+                  { id: 'sop', label: 'Multi-Step Wiring SOP' },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setGuideScenario(item.id)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      border: '1px solid',
+                      borderColor: guideScenario === item.id ? '#2563eb' : '#cbd5e1',
+                      background: guideScenario === item.id ? '#2563eb' : '#ffffff',
+                      color: guideScenario === item.id ? '#ffffff' : '#334155',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '13px', color: '#334155' }}>
+                {guideScenario === 'ppe'
+                  ? 'Use Single Action when candidates must hold a posture, tool grip, or wear PPE steadily for the full timer.'
+                  : 'Use Sequential SOP when candidates must complete ordered steps (Step 1 → Step 2 → Step 3).'}
+              </div>
             </div>
           </div>
         </Modal>

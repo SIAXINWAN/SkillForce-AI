@@ -262,6 +262,8 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       : [emptyClass(), emptyClass()]
   );
   const [phase,         setPhase]         = useState('loading'); // loading|ready|capture|tested|error
+  const [videoDevices,  setVideoDevices]  = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [isTrained,     setIsTrained]     = useState(false);
   const [busy,          setBusy]          = useState(false);
   const [error,         setError]         = useState('');
@@ -451,12 +453,37 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     setSaved(false);
   };
 
-  // ── camera: start & stop ──────────────────────────────────────────────────
-  const startCamera = async () => {
+  // ── camera: enumerate, start & stop ───────────────────────────────────────
+  const refreshVideoDevices = async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter((d) => d.kind === 'videoinput');
+      setVideoDevices(cams);
+      if (cams.length > 0) {
+        setSelectedDeviceId((prev) => (prev && cams.some((c) => c.deviceId === prev) ? prev : cams[0].deviceId));
+      }
+    } catch {
+      // Ignore enumerateDevices failures on restricted contexts
+    }
+  };
+
+  useEffect(() => {
+    refreshVideoDevices();
+  }, []);
+
+  const startCamera = async (deviceIdOverride = null) => {
     setError('');
     try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      const targetDeviceId = typeof deviceIdOverride === 'string' ? deviceIdOverride : selectedDeviceId;
       streamRef.current = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 } },
+        video: targetDeviceId
+          ? { deviceId: { exact: targetDeviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+          : { width: { ideal: 640 }, height: { ideal: 480 } },
       });
       videoRef.current.srcObject = streamRef.current;
       try {
@@ -466,10 +493,18 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
           throw playErr;
         }
       }
+      await refreshVideoDevices();
       setPhase('capture');
       setStatus('Camera active. Capture training samples below.');
     } catch (err) {
       setError(`Camera could not start: ${err.message}`);
+    }
+  };
+
+  const handleCameraSwitch = async (nextDeviceId) => {
+    setSelectedDeviceId(nextDeviceId);
+    if (streamRef.current) {
+      await startCamera(nextDeviceId);
     }
   };
 
@@ -1074,11 +1109,47 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
               )}
             </div>
 
-            <div className="trainer-camera-toolbar">
+            <div className="trainer-camera-toolbar" style={{ flexWrap: 'wrap', gap: 10 }}>
               <span className="trainer-status-text">{status}</span>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <select
+                  aria-label="Camera source"
+                  value={selectedDeviceId}
+                  onChange={(e) => handleCameraSwitch(e.target.value)}
+                  disabled={busy || phase === 'loading'}
+                  style={{
+                    height: 32,
+                    maxWidth: 220,
+                    padding: '0 8px',
+                    borderRadius: 6,
+                    border: '1px solid #cbd5e1',
+                    fontSize: '12.5px',
+                    background: '#ffffff',
+                    color: '#0f172a',
+                  }}
+                >
+                  {videoDevices.length === 0 ? (
+                    <option value="">Default Camera</option>
+                  ) : (
+                    videoDevices.map((cam, idx) => (
+                      <option key={cam.deviceId || idx} value={cam.deviceId}>
+                        {cam.label || `Camera ${idx + 1}`}
+                      </option>
+                    ))
+                  )}
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={refreshVideoDevices}
+                  disabled={busy}
+                  title="Refresh connected cameras (USB / Phone / Webcam)"
+                >
+                  ↻
+                </Button>
                 {!isCameraOn ? (
-                  <Button variant="primary" size="sm" onClick={startCamera} disabled={busy || phase === 'loading'}>
+                  <Button variant="primary" size="sm" onClick={() => startCamera()} disabled={busy || phase === 'loading'}>
                     ▶ Start camera
                   </Button>
                 ) : (

@@ -487,6 +487,7 @@ export default function CompanyAssessmentModuleFormPage() {
   }));
 
   const [showGuide, setShowGuide] = useState(false);
+  const [guideScenario, setGuideScenario] = useState('ppe');
 
   const toggleTooltip = (name) => {
     setActiveTooltip((prev) => (prev === name ? null : name));
@@ -510,28 +511,88 @@ export default function CompanyAssessmentModuleFormPage() {
           size="xl"
           onClose={() => setShowGuide(false)}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13.5px', color: '#334155', lineHeight: 1.55 }}>
-            <div>
-              <strong style={{ color: '#0f172a', fontSize: '14px' }}>1. Evaluation Engine</strong>
-              <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                <li><strong>Trained Vision Model:</strong> Uses an in-browser trained model or an Admin-uploaded Teachable Machine model (<code>model.json</code>, <code>metadata.json</code>, <code>weights.bin</code>) for real-time frame confidence scoring.</li>
-                <li><strong>Video Criteria:</strong> No model training required. Evaluates the full recorded or uploaded video directly against your written instructions and scoring rubrics.</li>
-              </ul>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {/* 3-Step Visual Journey */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase' }}>Step 1 · Configure</div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginTop: 2 }}>Pick Engine &amp; Mode</div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: 4 }}>Choose live vision model or criteria-based video grading.</div>
+              </div>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#15803d', textTransform: 'uppercase' }}>Step 2 · Standards</div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginTop: 2 }}>Set Rubrics &amp; Pass %</div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: 4 }}>Write clear rules totaling 100% weight and set pass score.</div>
+              </div>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#fff7ed', border: '1px solid #fed7aa' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#c2410c', textTransform: 'uppercase' }}>Step 3 · Recruit</div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginTop: 2 }}>Attach to Job Vacancy</div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: 4 }}>Candidates take SkillCam automatically after applying.</div>
+              </div>
             </div>
 
-            <div>
-              <strong style={{ color: '#0f172a', fontSize: '14px' }}>2. Assessment Mode</strong>
-              <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                <li><strong>Single Action:</strong> Candidate holds one target posture, tool grip, or safety PPE steadily throughout the timer.</li>
-                <li><strong>Sequential SOP:</strong> Candidate performs a multi-step procedure in order (Step 1 → Step 2 → Step 3).</li>
-              </ul>
+            {/* Interactive Scenario Picker */}
+            <div style={{ padding: '14px 16px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+              <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginBottom: 8 }}>
+                Which setup fits your test? Click a scenario:
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                {[
+                  { id: 'ppe', label: 'Safety PPE / Tool Grip' },
+                  { id: 'sop', label: 'Multi-Step Wiring SOP' },
+                  { id: 'nomodel', label: 'No Trained Model Yet' },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setGuideScenario(item.id)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      border: '1px solid',
+                      borderColor: guideScenario === item.id ? '#2563eb' : '#cbd5e1',
+                      background: guideScenario === item.id ? '#2563eb' : '#ffffff',
+                      color: guideScenario === item.id ? '#ffffff' : '#334155',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '13px', color: '#334155', lineHeight: 1.5 }}>
+                {guideScenario === 'ppe' && (
+                  <>
+                    <strong>Recommended:</strong> <span className="badge badge-blue">Trained Vision Model</span> + <span className="badge badge-blue">Single Action</span>
+                    <div style={{ marginTop: 4, color: '#64748b' }}>
+                      Example: Candidate puts on safety goggles and holds posture for 10 seconds while live confidence is tracked.
+                    </div>
+                  </>
+                )}
+                {guideScenario === 'sop' && (
+                  <>
+                    <strong>Recommended:</strong> <span className="badge badge-blue">Video Criteria</span> or <span className="badge badge-blue">Trained Vision Model</span> + <span className="badge badge-green">Sequential SOP</span>
+                    <div style={{ marginTop: 4, color: '#64748b' }}>
+                      Example: Step 1 (Strip wire) → Step 2 (Connect terminal) → Step 3 (Verify multimeter reading).
+                    </div>
+                  </>
+                )}
+                {guideScenario === 'nomodel' && (
+                  <>
+                    <strong>Recommended:</strong> <span className="badge badge-blue">Video Criteria</span> + <span className="badge badge-green">Single Action / SOP</span>
+                    <div style={{ marginTop: 4, color: '#64748b' }}>
+                      Fastest way to start! Just write clear instructions &amp; rubrics — candidates can record live or upload a phone video.
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
 
-            <div>
-              <strong style={{ color: '#0f172a', fontSize: '14px' }}>3. Quality Standards &amp; Scoring Rubrics</strong>
-              <p style={{ margin: '6px 0 0' }}>
-                Add weighted criteria (totaling 100%) or click <strong>Load Standard TVET Rubrics</strong> to start from industry defaults. Use <strong>Check Clarity</strong> to verify that your criteria are unambiguous before saving.
-              </p>
+            {/* Quick Pro Tip */}
+            <div style={{ fontSize: '12.5px', color: '#475569', background: '#f1f5f9', padding: '10px 12px', borderRadius: 8 }}>
+              <strong>Pro Tip:</strong> Want to train with an external USB or phone camera? Open <strong>Train AI Model</strong> and pick your camera from the source dropdown next to <strong>Start camera</strong>.
             </div>
           </div>
         </Modal>
