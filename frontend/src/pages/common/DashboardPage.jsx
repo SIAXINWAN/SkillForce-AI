@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
-import { Alert, Card, PageHeader } from '../../components/ui';
+import { Alert, Button, Card, PageHeader } from '../../components/ui';
 import AdminDashboardView from '../../components/dashboard/AdminDashboardView';
 import CompanyDashboardView from '../../components/dashboard/CompanyDashboardView';
 import StudentDashboardView from '../../components/dashboard/StudentDashboardView';
@@ -10,6 +10,7 @@ import StudentDashboardView from '../../components/dashboard/StudentDashboardVie
 export default function DashboardPage() {
   const { user } = useAuth();
   const cacheKey = `dashboard-data-${user?.id}`;
+  const [showCompanyGuide, setShowCompanyGuide] = useState(false);
 
   const [data, setData] = useState(() => {
     try {
@@ -53,6 +54,13 @@ export default function DashboardPage() {
             ? 'Worker Operations & Workspace'
             : 'TVET Job Board & Career Hub'
         }
+        action={
+          role === 'company' ? (
+            <Button variant="secondary" onClick={() => setShowCompanyGuide(true)}>
+              📘 Workflow Handbook
+            </Button>
+          ) : null
+        }
       />
 
       <Alert>{error}</Alert>
@@ -62,7 +70,13 @@ export default function DashboardPage() {
       ) : data ? (
         <>
           {role === 'superadmin' && <AdminDashboardView data={data} />}
-          {role === 'company' && <CompanyDashboardView data={data} />}
+          {role === 'company' && (
+            <CompanyDashboardView
+              data={data}
+              showGuide={showCompanyGuide}
+              onCloseGuide={() => setShowCompanyGuide(false)}
+            />
+          )}
           {role === 'student' && <StudentDashboardView data={data} />}
         </>
       ) : null}

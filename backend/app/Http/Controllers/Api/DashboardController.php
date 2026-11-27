@@ -360,6 +360,7 @@ class DashboardController extends Controller
             $assignments = OrderAssignment::where('worker_id', $worker->id)->get();
             $totalAssignments = $assignments->count();
             $inProgressAssignments = $assignments->where('status', 'assigned')->count();
+            $needsCorrectionAssignments = $assignments->where('status', 'needs_correction')->count();
             $submittedAssignments = $assignments->where('status', 'submitted')->count();
             $completedAssignments = $assignments->where('status', 'approved')->count();
 
@@ -381,9 +382,10 @@ class DashboardController extends Controller
                 ->map(fn ($t) => [
                     'id' => $t->id,
                     'title' => $t->clientOrder?->title ?? "Assignment #{$t->id}",
-                    'location' => $t->clientOrder?->location ?? '-',
+                    'location' => $t->clientOrder?->location ?: 'On-site',
                     'status' => $t->status,
-                    'dispatch_date' => $t->dispatch_date?->format('d M Y') ?? '-',
+                    'progress_percentage' => (int) ($t->progress_percentage ?? 0),
+                    'dispatch_date' => $t->dispatch_date?->format('d M Y'),
                 ]);
 
             $recentReceipts = ExpenseReceipt::where('student_id', $student->id)
@@ -407,6 +409,7 @@ class DashboardController extends Controller
                 'tasks' => [
                     'total' => $totalAssignments,
                     'in_progress' => $inProgressAssignments,
+                    'needs_correction' => $needsCorrectionAssignments,
                     'submitted' => $submittedAssignments,
                     'completed' => $completedAssignments,
                 ],
@@ -449,7 +452,14 @@ class DashboardController extends Controller
                 ];
             });
 
-        // Recommended jobs for student (JobStreet-style feed)
+        // Recommended jobs for student (matched against student's profile skills & programme)
+        $studentProfile = $student->studentProfile;
+        $studentSkills = collect($studentProfile?->skills ?? [])
+            ->map(fn ($s) => mb_strtolower(trim((string) $s)))
+            ->filter()
+            ->values();
+        $studentProgramme = mb_strtolower(trim((string) ($studentProfile?->programme ?? '')));
+
         $appliedJobIds = Application::where('student_id', $student->id)
             ->pluck('job_vacancy_id')
             ->all();
@@ -457,9 +467,19 @@ class DashboardController extends Controller
         $recommendedJobs = JobVacancy::open()
             ->with(['company.companyProfile'])
             ->latest()
-            ->take(6)
+            ->take(24)
             ->get()
-            ->map(function ($j) use ($appliedJobIds) {
+            ->map(function ($j) use ($appliedJobIds, $studentSkills, $studentProgramme) {
+                $haystack = mb_strtolower(implode(' ', array_filter([
+                    $j->title,
+                    $j->description,
+                    $j->requirements,
+                ])));
+
+                $matchedSkills = $studentSkills->filter(fn ($skill) => str_contains($haystack, $skill))->values()->all();
+                $programmeMatch = $studentProgramme !== '' && str_contains($haystack, $studentProgramme);
+                $matchScore = count($matchedSkills) * 2 + ($programmeMatch ? 2 : 0);
+
                 return [
                     'id' => $j->id,
                     'title' => $j->title,
@@ -468,8 +488,15 @@ class DashboardController extends Controller
                     'employment_type' => $j->employment_type,
                     'closing_date' => $j->closing_date?->format('d M Y'),
                     'has_applied' => in_array($j->id, $appliedJobIds, true),
+                    'matched_skills' => array_slice($matchedSkills, 0, 3),
+                    'is_recommended' => $matchScore > 0,
+                    '_score' => $matchScore,
                 ];
-            });
+            })
+            ->sortByDesc(fn ($j) => [$j['_score'], !$j['has_applied'] ? 1 : 0])
+            ->take(6)
+            ->map(fn ($j) => collect($j)->except('_score')->all())
+            ->values();
 
         return [
             'overview' => [
@@ -477,6 +504,7 @@ class DashboardController extends Controller
                 'is_worker' => $isWorker,
                 'is_new_student' => $isNewStudent,
                 'name' => $student->name,
+                'has_profile_skills' => $studentSkills->isNotEmpty(),
             ],
             'cards' => $cards,
             'worker_stats' => $workerStats,

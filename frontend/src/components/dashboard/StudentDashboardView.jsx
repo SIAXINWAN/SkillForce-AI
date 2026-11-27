@@ -56,10 +56,23 @@ export default function StudentDashboardView({ data }) {
   if (isWorker && worker_stats) {
     const recentTasks = worker_stats.recent_tasks || [];
     const recentReceipts = worker_stats.recent_receipts || [];
+    const needsCorrectionCount = worker_stats.tasks.needs_correction || 0;
+
+    const formatTaskStatus = (status) =>
+      String(status || '')
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+    const taskBadgeClass = (status) => {
+      if (status === 'approved') return 'badge-green';
+      if (status === 'submitted') return 'badge-purple';
+      if (status === 'needs_correction') return 'badge-red';
+      return 'badge-blue';
+    };
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-        {/* Primary Worker Duty Header Card */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {/* Compact Employment Status Strip */}
         <Card>
           <div
             style={{
@@ -67,24 +80,21 @@ export default function StudentDashboardView({ data }) {
               justifyContent: 'space-between',
               alignItems: 'center',
               flexWrap: 'wrap',
-              gap: 12,
-              paddingBottom: 14,
-              borderBottom: '1px solid #f1f5f9',
-              marginBottom: 16,
+              gap: 14,
             }}
           >
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '20px' }}>💼</span>
-                <strong style={{ fontSize: '17px', color: '#0f172a' }}>
-                  Employed Worker Operations Center
+                <span style={{ fontSize: '18px' }}>💼</span>
+                <strong style={{ fontSize: '16px', color: '#0f172a' }}>
+                  {worker_stats.company_name}
                 </strong>
                 <span className="badge badge-green" style={{ fontSize: '11px' }}>
                   Active Specialist
                 </span>
               </div>
               <p className="text-muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
-                Employed at <strong style={{ color: '#1e293b' }}>{worker_stats.company_name}</strong> · Role: {worker_stats.job_title} · Started: {worker_stats.start_date}
+                Role: <strong style={{ color: '#334155' }}>{worker_stats.job_title}</strong> · Started {worker_stats.start_date}
               </p>
             </div>
 
@@ -93,84 +103,164 @@ export default function StudentDashboardView({ data }) {
                 My Assignments →
               </Button>
               <Button size="sm" variant="secondary" onClick={() => navigate('/student/receipts')}>
-                Expense Claims →
+                Expense Claims
               </Button>
               <Button size="sm" variant="secondary" onClick={() => navigate('/student/portfolio')}>
                 Portfolio &amp; Badges
               </Button>
             </div>
           </div>
+        </Card>
+
+        {/* Urgent Attention Alert if any task needs correction */}
+        {needsCorrectionCount > 0 && (
+          <div
+            onClick={() => navigate('/student/tasks')}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 12,
+              padding: '12px 16px',
+              borderRadius: 10,
+              background: '#fff7ed',
+              border: '1px solid #fdba74',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: '18px' }}>⚠️</span>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#9a3412' }}>
+                  {needsCorrectionCount} {needsCorrectionCount === 1 ? 'task requires' : 'tasks require'} correction
+                </div>
+                <div style={{ fontSize: '12px', color: '#c2410c' }}>
+                  Review company feedback, update your progress, and resubmit for approval.
+                </div>
+              </div>
+            </div>
+            <Button size="sm" variant="primary" onClick={(e) => { e.stopPropagation(); navigate('/student/tasks'); }}>
+              Review Tasks →
+            </Button>
+          </div>
+        )}
+
+        {/* Uniform 4-Column Worker KPI Grid */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: 14,
+          }}
+        >
+          <div
+            style={{
+              background: 'linear-gradient(135deg, #eff6ff 0%, #ffffff 100%)',
+              padding: '16px 18px',
+              borderRadius: 12,
+              border: '1px solid #bfdbfe',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: 6,
+            }}
+            onClick={() => navigate('/student/tasks')}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+              Ongoing Tasks
+            </div>
+            <div style={{ fontSize: 'clamp(20px, 2vw, 26px)', fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
+              {worker_stats.tasks.in_progress}
+            </div>
+            <div style={{ fontSize: '12px', color: '#475569' }}>
+              {worker_stats.tasks.completed} Approved · {worker_stats.tasks.submitted} Under Review
+            </div>
+          </div>
 
           <div
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: 14,
+              background: needsCorrectionCount > 0
+                ? 'linear-gradient(135deg, #fff7ed 0%, #ffffff 100%)'
+                : 'linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)',
+              padding: '16px 18px',
+              borderRadius: 12,
+              border: needsCorrectionCount > 0 ? '1px solid #fdba74' : '1px solid #e2e8f0',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: 6,
             }}
+            onClick={() => navigate('/student/tasks')}
           >
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #eff6ff 0%, #ffffff 100%)',
-                padding: '16px 18px',
-                borderRadius: 10,
-                border: '1px solid #bfdbfe',
-                cursor: 'pointer',
-              }}
-              onClick={() => navigate('/student/tasks')}
-            >
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#1d4ed8' }}>Assigned Work Tasks</div>
-              <div style={{ fontSize: '26px', fontWeight: 800, color: '#0f172a', margin: '4px 0' }}>
-                {worker_stats.tasks.in_progress} Ongoing
-              </div>
-              <div style={{ fontSize: '12px', color: '#475569' }}>
-                {worker_stats.tasks.completed} Approved · {worker_stats.tasks.submitted} Under Review
-              </div>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: needsCorrectionCount > 0 ? '#c2410c' : '#475569', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+              Needs Correction
             </div>
-
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%)',
-                padding: '16px 18px',
-                borderRadius: 10,
-                border: '1px solid #a7f3d0',
-                cursor: 'pointer',
-              }}
-              onClick={() => navigate('/student/receipts')}
-            >
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#047857' }}>Expense Claims</div>
-              <div style={{ fontSize: '26px', fontWeight: 800, color: '#0f172a', margin: '4px 0' }}>
-                RM {worker_stats.receipts.total_claimed}
-              </div>
-              <div style={{ fontSize: '12px', color: '#475569' }}>
-                {worker_stats.receipts.pending} Pending · {worker_stats.receipts.paid} Reimbursed
-              </div>
+            <div style={{ fontSize: 'clamp(20px, 2vw, 26px)', fontWeight: 800, color: needsCorrectionCount > 0 ? '#c2410c' : '#0f172a', whiteSpace: 'nowrap' }}>
+              {needsCorrectionCount}
             </div>
-
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #f5f3ff 0%, #ffffff 100%)',
-                padding: '16px 18px',
-                borderRadius: 10,
-                border: '1px solid #ddd6fe',
-                cursor: 'pointer',
-              }}
-              onClick={() => navigate('/student/portfolio')}
-            >
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#6d28d9' }}>Achievements &amp; Badges</div>
-              <div style={{ fontSize: '26px', fontWeight: 800, color: '#7c3aed', margin: '4px 0' }}>
-                {worker_stats.achievements_count} Badges
-              </div>
-              <div style={{ fontSize: '12px', color: '#475569' }}>
-                Verified workplace credentials
-              </div>
+            <div style={{ fontSize: '12px', color: '#475569' }}>
+              {needsCorrectionCount > 0 ? 'Action required' : 'All tasks on track'}
             </div>
           </div>
-        </Card>
+
+          <div
+            style={{
+              background: 'linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%)',
+              padding: '16px 18px',
+              borderRadius: 12,
+              border: '1px solid #a7f3d0',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: 6,
+            }}
+            onClick={() => navigate('/student/receipts')}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+              Reimbursed Claims
+            </div>
+            <div style={{ fontSize: 'clamp(18px, 1.8vw, 24px)', fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              RM {worker_stats.receipts.total_claimed}
+            </div>
+            <div style={{ fontSize: '12px', color: '#475569' }}>
+              {worker_stats.receipts.pending} Pending · {worker_stats.receipts.paid} Paid
+            </div>
+          </div>
+
+          <div
+            style={{
+              background: 'linear-gradient(135deg, #f5f3ff 0%, #ffffff 100%)',
+              padding: '16px 18px',
+              borderRadius: 12,
+              border: '1px solid #ddd6fe',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: 6,
+            }}
+            onClick={() => navigate('/student/portfolio')}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#6d28d9', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+              Verified Badges
+            </div>
+            <div style={{ fontSize: 'clamp(20px, 2vw, 26px)', fontWeight: 800, color: '#7c3aed', whiteSpace: 'nowrap' }}>
+              {worker_stats.achievements_count}
+            </div>
+            <div style={{ fontSize: '12px', color: '#475569' }}>
+              Digital portfolio credentials
+            </div>
+          </div>
+        </div>
 
         {/* 2-Column Live Tasks & Expense Claims */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
           <Card
-            title="Recent Assigned Tasks"
+            title="My Assigned Tasks"
             actions={
               <Button size="sm" variant="secondary" onClick={() => navigate('/student/tasks')}>
                 All Tasks →
@@ -183,32 +273,44 @@ export default function StudentDashboardView({ data }) {
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {recentTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    onClick={() => navigate(`/student/tasks/${task.id}`)}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '12px 14px',
-                      borderRadius: 8,
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{task.title}</div>
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>
-                        {task.location} · Dispatched {task.dispatch_date}
+                {recentTasks.map((task) => {
+                  const pct = Number(task.progress_percentage || 0);
+                  return (
+                    <div
+                      key={task.id}
+                      onClick={() => navigate(`/student/tasks/${task.id}`)}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                        padding: '12px 14px',
+                        borderRadius: 8,
+                        background: task.status === 'needs_correction' ? '#fff7ed' : '#f8fafc',
+                        border: task.status === 'needs_correction' ? '1px solid #fdba74' : '1px solid #e2e8f0',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {task.title}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
+                          {task.location}{task.dispatch_date ? ` · Dispatched ${task.dispatch_date}` : ''}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                          <div style={{ flex: 1, height: 5, background: '#e2e8f0', borderRadius: 99, overflow: 'hidden', maxWidth: 120 }}>
+                            <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? '#16a34a' : '#2563eb' }} />
+                          </div>
+                          <span style={{ fontSize: '11px', fontWeight: 600, color: '#475569' }}>{pct}%</span>
+                        </div>
                       </div>
+                      <span className={`badge ${taskBadgeClass(task.status)}`} style={{ whiteSpace: 'nowrap' }}>
+                        {formatTaskStatus(task.status)}
+                      </span>
                     </div>
-                    <span className={`badge ${task.status === 'approved' ? 'badge-green' : task.status === 'submitted' ? 'badge-purple' : 'badge-blue'}`} style={{ textTransform: 'capitalize' }}>
-                      {task.status}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </Card>
@@ -235,6 +337,7 @@ export default function StudentDashboardView({ data }) {
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
+                      gap: 12,
                       padding: '12px 14px',
                       borderRadius: 8,
                       background: '#f8fafc',
@@ -242,15 +345,17 @@ export default function StudentDashboardView({ data }) {
                       cursor: 'pointer',
                     }}
                   >
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{rec.title}</div>
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {rec.title}
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
                         {rec.task_title} · {rec.expense_date}
                       </div>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
+                    <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a' }}>RM {rec.amount}</div>
-                      <span className={`badge ${rec.status === 'paid' ? 'badge-green' : rec.status === 'approved' ? 'badge-blue' : 'badge-orange'}`} style={{ textTransform: 'capitalize', fontSize: '11px' }}>
+                      <span className={`badge ${rec.status === 'paid' ? 'badge-green' : rec.status === 'approved' ? 'badge-blue' : rec.status === 'rejected' ? 'badge-red' : 'badge-orange'}`} style={{ textTransform: 'capitalize', fontSize: '11px' }}>
                         {rec.status}
                       </span>
                     </div>
@@ -261,20 +366,20 @@ export default function StudentDashboardView({ data }) {
           </Card>
         </div>
 
-        {/* Secondary Job Board Access for Workers */}
+        {/* Compact Job Board Link */}
         <Card>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
             <div>
-              <strong style={{ fontSize: '15px', color: '#0f172a' }}>🔍 Looking for Future Opportunities?</strong>
-              <p className="text-muted" style={{ margin: '2px 0 0', fontSize: '13px' }}>
-                You still have full access to browse open TVET vacancies and track your applications.
+              <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>Explore Other TVET Vacancies</strong>
+              <p className="text-muted" style={{ margin: '2px 0 0', fontSize: '12.5px' }}>
+                Browse open roles or check your past job applications anytime.
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <Button size="sm" variant="secondary" onClick={() => navigate('/student/applications')}>
                 My Applications
               </Button>
-              <Button size="sm" variant="primary" onClick={() => navigate('/student/jobs')}>
+              <Button size="sm" variant="secondary" onClick={() => navigate('/student/jobs')}>
                 Browse Job Board →
               </Button>
             </div>
@@ -288,10 +393,51 @@ export default function StudentDashboardView({ data }) {
   // VIEW B: STUDENT / JOB SEEKER DASHBOARD (JobStreet-Style Job Discovery First)
   // =========================================================================
   const displayedJobs = searchResults !== null ? searchResults : recommended_jobs;
+  const hasProfileSkills = Boolean(overview.has_profile_skills);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      {/* JobStreet-Style Hero Search & Direct Apply Feed */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Compact Application & Assessment Tracker */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+        {cards.map((c) => (
+          <MetricCard
+            key={c.key}
+            label={c.label}
+            value={c.value}
+            subtext={c.subtext}
+            link={c.link}
+            badge={c.badge}
+            badgeVariant={c.badgeVariant}
+            onClick={() => c.link && navigate(c.link)}
+          />
+        ))}
+      </div>
+
+      {/* Prompt to add skills if profile skills are empty */}
+      {!hasProfileSkills && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+            padding: '12px 16px',
+            borderRadius: 10,
+            background: '#eff6ff',
+            border: '1px solid #bfdbfe',
+          }}
+        >
+          <div style={{ fontSize: '13px', color: '#1e3a8a' }}>
+            <strong>Tip:</strong> Add your skills and programme in <strong>My Profile</strong> to get personalized job recommendations.
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => navigate('/student/profile')}>
+            Update Profile →
+          </Button>
+        </div>
+      )}
+
+      {/* JobStreet-Style Hero Search & Recommended Jobs Feed */}
       <Card>
         <div
           style={{
@@ -304,7 +450,7 @@ export default function StudentDashboardView({ data }) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
             <div>
-              <h2 style={{ margin: '0 0 4px', fontSize: '19px', fontWeight: 800, color: '#0f172a' }}>
+              <h2 style={{ margin: '0 0 4px', fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>
                 🔍 Find Your Next Hands-On TVET Role
               </h2>
               <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
@@ -346,9 +492,13 @@ export default function StudentDashboardView({ data }) {
         </div>
 
         {/* JobStreet-Style Job Cards Grid */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
           <strong style={{ fontSize: '15px', color: '#0f172a' }}>
-            {searchResults !== null ? `Search Results (${displayedJobs.length})` : 'Open TVET Vacancies Ready for Application'}
+            {searchResults !== null
+              ? `Search Results (${displayedJobs.length})`
+              : hasProfileSkills
+              ? '✨ Recommended Jobs for Your Skills'
+              : 'Open TVET Vacancies Ready for Application'}
           </strong>
           <span style={{ fontSize: '12px', color: '#64748b' }}>Click any role to view details &amp; apply</span>
         </div>
@@ -370,11 +520,18 @@ export default function StudentDashboardView({ data }) {
                   <span className="job-card-type">
                     {job.employment_type ? job.employment_type.replace('_', ' ') : 'Open Role'}
                   </span>
-                  {job.has_applied ? (
-                    <span className="job-card-status applied">Applied ✓</span>
-                  ) : (
-                    <span className="job-card-status open">Open</span>
-                  )}
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    {job.is_recommended && (
+                      <span className="badge badge-purple" style={{ fontSize: '10.5px' }}>
+                        Recommended
+                      </span>
+                    )}
+                    {job.has_applied ? (
+                      <span className="job-card-status applied">Applied ✓</span>
+                    ) : (
+                      <span className="job-card-status open">Open</span>
+                    )}
+                  </div>
                 </div>
 
                 <h3>{job.title}</h3>
@@ -389,6 +546,16 @@ export default function StudentDashboardView({ data }) {
                   <strong>{job.location}</strong>
                 </div>
 
+                {job.matched_skills && job.matched_skills.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                    {job.matched_skills.map((skill) => (
+                      <span key={skill} className="badge badge-blue" style={{ fontSize: '10.5px' }}>
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 <div className="job-card-footer">
                   <span>{job.has_applied ? 'View application' : 'View & Apply now'}</span>
                   <span aria-hidden="true">→</span>
@@ -398,22 +565,6 @@ export default function StudentDashboardView({ data }) {
           </div>
         )}
       </Card>
-
-      {/* Compact Application & Assessment Tracker */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-        {cards.map((c) => (
-          <MetricCard
-            key={c.key}
-            label={c.label}
-            value={c.value}
-            subtext={c.subtext}
-            link={c.link}
-            badge={c.badge}
-            badgeVariant={c.badgeVariant}
-            onClick={() => c.link && navigate(c.link)}
-          />
-        ))}
-      </div>
 
       {/* My Recent Applications Status */}
       <Card
