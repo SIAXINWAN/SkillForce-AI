@@ -484,26 +484,23 @@ export default function AssessmentModuleFormPage() {
               <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
                 Assessment Mode <span style={{ color: 'var(--color-danger)' }}>*</span>
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
                 <div
                   onClick={() => handleTypeSelect('single_action')}
                   style={{
-                    border: '2px solid',
+                    border: '1.5px solid',
                     borderColor: form.assessment_type === 'single_action' ? '#2563eb' : '#e2e8f0',
                     background: form.assessment_type === 'single_action' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 10,
-                    padding: '14px 16px',
+                    borderRadius: 8,
+                    padding: '12px 14px',
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'border-color 0.15s ease, background 0.15s ease',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '20px' }}>🎯</span>
-                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'single_action' ? '#1d4ed8' : '#0f172a' }}>
-                        Single Action Holding
-                      </strong>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong style={{ fontSize: '14px', color: form.assessment_type === 'single_action' ? '#1d4ed8' : '#0f172a' }}>
+                      Single Action Holding
+                    </strong>
                     <input
                       type="radio"
                       name="assessment_type"
@@ -511,30 +508,27 @@ export default function AssessmentModuleFormPage() {
                       onChange={() => handleTypeSelect('single_action')}
                     />
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
-                    Candidate holds a single standard posture or tool grip. Evaluated on sustained stability and confidence over time.
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
+                    Candidate holds a standard posture or tool grip. Scored on sustained stability.
                   </div>
                 </div>
 
                 <div
                   onClick={() => handleTypeSelect('sop_sequence')}
                   style={{
-                    border: '2px solid',
+                    border: '1.5px solid',
                     borderColor: form.assessment_type === 'sop_sequence' ? '#2563eb' : '#e2e8f0',
                     background: form.assessment_type === 'sop_sequence' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 10,
-                    padding: '14px 16px',
+                    borderRadius: 8,
+                    padding: '12px 14px',
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'border-color 0.15s ease, background 0.15s ease',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '20px' }}>🔄</span>
-                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#0f172a' }}>
-                        Sequential SOP Workflow
-                      </strong>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong style={{ fontSize: '14px', color: form.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#0f172a' }}>
+                      Sequential SOP Workflow
+                    </strong>
                     <input
                       type="radio"
                       name="assessment_type"
@@ -542,8 +536,8 @@ export default function AssessmentModuleFormPage() {
                       onChange={() => handleTypeSelect('sop_sequence')}
                     />
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
-                    Candidate performs a multi-step procedure in order (Step 1 ➔ Step 2 ➔ Step 3). Dynamic target tracking per step.
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
+                    Candidate performs a multi-step procedure in order (Step 1 → Step 2 → Step 3).
                   </div>
                 </div>
               </div>
@@ -745,14 +739,11 @@ export default function AssessmentModuleFormPage() {
             <div id="scoring-rubrics-card" style={{ padding: '16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: '16px' }}>✨</span>
-                    <label style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                      Quality Standards & Scoring Rubrics (Gemini VLM)
-                    </label>
-                  </div>
+                  <label style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', margin: 0, display: 'block' }}>
+                    Quality Standards &amp; Scoring Rubrics
+                  </label>
                   <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
-                    Define specific evaluation criteria for Google Gemini AI to grade candidate keyframe snapshots.
+                    Define specific evaluation criteria used to grade candidate performance.
                   </div>
                 </div>
 
@@ -768,18 +759,12 @@ export default function AssessmentModuleFormPage() {
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={reviewRubricsWithAi}
                     disabled={reviewingRubrics || form.scoring_rubrics.length === 0}
-                    style={{
-                      fontSize: '11.5px',
-                      borderColor: '#8b5cf6',
-                      color: '#6d28d9',
-                      fontWeight: 600,
-                      background: '#f5f3ff',
-                    }}
+                    style={{ fontSize: '11.5px' }}
                   >
-                    {reviewingRubrics ? '⏳ AI Auditing Rubrics…' : '✨ Re-audit Now ("Do you mean this?")'}
+                    {reviewingRubrics ? 'Checking Rubrics…' : 'Check Clarity'}
                   </Button>
                   <Button
                     type="button"

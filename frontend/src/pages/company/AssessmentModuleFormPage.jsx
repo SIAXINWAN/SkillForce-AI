@@ -507,28 +507,25 @@ export default function CompanyAssessmentModuleFormPage() {
             {/* Evaluation Engine Selector */}
             <div>
               <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
-                AI Evaluation Engine <span style={{ color: 'var(--color-danger)' }}>*</span>
+                Evaluation Engine <span style={{ color: 'var(--color-danger)' }}>*</span>
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
                 <div
                   onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'teachable_machine' }))}
                   style={{
-                    border: '2px solid',
+                    border: '1.5px solid',
                     borderColor: form.evaluation_engine === 'teachable_machine' ? '#2563eb' : '#e2e8f0',
                     background: form.evaluation_engine === 'teachable_machine' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 10,
-                    padding: '14px 16px',
+                    borderRadius: 8,
+                    padding: '12px 14px',
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'border-color 0.15s ease, background 0.15s ease',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '20px' }}>⚡</span>
-                      <strong style={{ fontSize: '14.5px', color: form.evaluation_engine === 'teachable_machine' ? '#1d4ed8' : '#0f172a' }}>
-                        Edge Vision Model (Teachable Machine)
-                      </strong>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong style={{ fontSize: '14px', color: form.evaluation_engine === 'teachable_machine' ? '#1d4ed8' : '#0f172a' }}>
+                      Trained Vision Model
+                    </strong>
                     <input
                       type="radio"
                       name="evaluation_engine"
@@ -536,30 +533,27 @@ export default function CompanyAssessmentModuleFormPage() {
                       onChange={() => setForm((prev) => ({ ...prev, evaluation_engine: 'teachable_machine' }))}
                     />
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
-                    Uses a trained local vision model to display live frame confidence meters on the student&apos;s screen, backed by AI snapshot audit.
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
+                    Uses a custom trained model for real-time frame detection and confidence scoring.
                   </div>
                 </div>
 
                 <div
                   onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'video_vlm' }))}
                   style={{
-                    border: '2px solid',
-                    borderColor: form.evaluation_engine === 'video_vlm' ? '#7c3aed' : '#e2e8f0',
-                    background: form.evaluation_engine === 'video_vlm' ? '#f5f3ff' : '#ffffff',
-                    borderRadius: 10,
-                    padding: '14px 16px',
+                    border: '1.5px solid',
+                    borderColor: form.evaluation_engine === 'video_vlm' ? '#2563eb' : '#e2e8f0',
+                    background: form.evaluation_engine === 'video_vlm' ? '#eff6ff' : '#ffffff',
+                    borderRadius: 8,
+                    padding: '12px 14px',
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'border-color 0.15s ease, background 0.15s ease',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '20px' }}>🎬</span>
-                      <strong style={{ fontSize: '14.5px', color: form.evaluation_engine === 'video_vlm' ? '#6d28d9' : '#0f172a' }}>
-                        Zero-Training Video AI (Gemini VLM)
-                      </strong>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong style={{ fontSize: '14px', color: form.evaluation_engine === 'video_vlm' ? '#1d4ed8' : '#0f172a' }}>
+                      Video Criteria Evaluation
+                    </strong>
                     <input
                       type="radio"
                       name="evaluation_engine"
@@ -567,8 +561,8 @@ export default function CompanyAssessmentModuleFormPage() {
                       onChange={() => setForm((prev) => ({ ...prev, evaluation_engine: 'video_vlm' }))}
                     />
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
-                    <strong style={{ color: '#6d28d9' }}>No model training needed!</strong> Define criteria in plain English sentences. Gemini watches the full video, writes timestamped action logs, and scores automatically.
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
+                    No model training required. Evaluates full video recordings against written criteria.
                   </div>
                 </div>
               </div>
@@ -579,26 +573,23 @@ export default function CompanyAssessmentModuleFormPage() {
               <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
                 Assessment Mode <span style={{ color: 'var(--color-danger)' }}>*</span>
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
                 <div
                   onClick={() => handleTypeSelect('single_action')}
                   style={{
-                    border: '2px solid',
+                    border: '1.5px solid',
                     borderColor: form.assessment_type === 'single_action' ? '#2563eb' : '#e2e8f0',
                     background: form.assessment_type === 'single_action' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 10,
-                    padding: '14px 16px',
+                    borderRadius: 8,
+                    padding: '12px 14px',
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'border-color 0.15s ease, background 0.15s ease',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '20px' }}>🎯</span>
-                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'single_action' ? '#1d4ed8' : '#0f172a' }}>
-                        Single Action Holding
-                      </strong>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong style={{ fontSize: '14px', color: form.assessment_type === 'single_action' ? '#1d4ed8' : '#0f172a' }}>
+                      Single Action Holding
+                    </strong>
                     <input
                       type="radio"
                       name="assessment_type"
@@ -606,30 +597,27 @@ export default function CompanyAssessmentModuleFormPage() {
                       onChange={() => handleTypeSelect('single_action')}
                     />
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
-                    Candidate holds a single standard posture, tool grip, or safety equipment. Evaluated on sustained stability and confidence over time.
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
+                    Candidate holds a standard posture, tool grip, or PPE. Scored on sustained stability.
                   </div>
                 </div>
 
                 <div
                   onClick={() => handleTypeSelect('sop_sequence')}
                   style={{
-                    border: '2px solid',
+                    border: '1.5px solid',
                     borderColor: form.assessment_type === 'sop_sequence' ? '#2563eb' : '#e2e8f0',
                     background: form.assessment_type === 'sop_sequence' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 10,
-                    padding: '14px 16px',
+                    borderRadius: 8,
+                    padding: '12px 14px',
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'border-color 0.15s ease, background 0.15s ease',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '20px' }}>🔄</span>
-                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#0f172a' }}>
-                        Sequential SOP Workflow
-                      </strong>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong style={{ fontSize: '14px', color: form.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#0f172a' }}>
+                      Sequential SOP Workflow
+                    </strong>
                     <input
                       type="radio"
                       name="assessment_type"
@@ -637,8 +625,8 @@ export default function CompanyAssessmentModuleFormPage() {
                       onChange={() => handleTypeSelect('sop_sequence')}
                     />
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
-                    Candidate performs a multi-step procedure in order (Step 1 ➔ Step 2 ➔ Step 3). Tracks state transitions dynamically without fixed target label.
+                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
+                    Candidate performs a multi-step procedure in order (Step 1 → Step 2 → Step 3).
                   </div>
                 </div>
               </div>
@@ -655,8 +643,8 @@ export default function CompanyAssessmentModuleFormPage() {
             />
 
             {form.evaluation_engine === 'video_vlm' ? (
-              <div style={{ padding: '14px 16px', background: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: 10, fontSize: '13px', color: '#4c1d95', lineHeight: 1.5 }}>
-                <strong>✨ Zero-Training Mode Active:</strong> You do not need to train or select an AI vision model. Simply describe the task instruction, optional SOP sequence steps, and scoring rubrics in plain sentences below — Gemini 3.5 AI will watch the candidate&apos;s continuous video recording and grade them against your exact standards.
+              <div style={{ padding: '12px 14px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: '13px', color: '#334155', lineHeight: 1.5 }}>
+                <strong>Video Criteria Mode:</strong> No trained vision model is required. Describe the candidate instructions, optional SOP steps, and scoring rubrics below.
               </div>
             ) : (
             <div>
@@ -887,18 +875,15 @@ export default function CompanyAssessmentModuleFormPage() {
               error={error.errors?.instruction?.[0]}
             />
 
-            {/* Custom Quality Rubrics (Gemini AI Evaluation) */}
+            {/* Custom Quality Rubrics */}
             <div id="scoring-rubrics-card" style={{ padding: '16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: '16px' }}>✨</span>
-                    <label style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                      Company Quality Standards & Scoring Rubrics (Gemini VLM)
-                    </label>
-                  </div>
+                  <label style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', margin: 0, display: 'block' }}>
+                    Quality Standards &amp; Scoring Rubrics
+                  </label>
                   <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
-                    Define specific evaluation criteria for Google Gemini AI to grade candidate keyframe snapshots.
+                    Define specific evaluation criteria used to grade candidate performance.
                   </div>
                 </div>
 
@@ -914,18 +899,12 @@ export default function CompanyAssessmentModuleFormPage() {
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={reviewRubricsWithAi}
                     disabled={reviewingRubrics || form.scoring_rubrics.length === 0}
-                    style={{
-                      fontSize: '11.5px',
-                      borderColor: '#8b5cf6',
-                      color: '#6d28d9',
-                      fontWeight: 600,
-                      background: '#f5f3ff',
-                    }}
+                    style={{ fontSize: '11.5px' }}
                   >
-                    {reviewingRubrics ? '⏳ AI Auditing Rubrics…' : '✨ Re-audit Now ("Do you mean this?")'}
+                    {reviewingRubrics ? 'Checking Rubrics…' : 'Check Clarity'}
                   </Button>
                   <Button
                     type="button"
