@@ -5,6 +5,8 @@ import { parseApiError } from '../../utils/apiError';
 import { Alert, Button, Card, Input, PageHeader, Textarea } from '../../components/ui';
 
 const EMPTY_PROFILE = {
+  name: '',
+  email: '',
   phone: '',
   institution: '',
   programme: '',
@@ -14,13 +16,18 @@ const EMPTY_PROFILE = {
 };
 
 export default function ProfilePage() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const profileCacheKey = `student-profile-cache-${user.id}`;
   const [form, setForm] = useState(() => {
     try {
-      return { ...EMPTY_PROFILE, ...(JSON.parse(sessionStorage.getItem(`student-profile-cache-${user.id}`)) || {}) };
+      return {
+        ...EMPTY_PROFILE,
+        name: user.name || '',
+        email: user.email || '',
+        ...(JSON.parse(sessionStorage.getItem(`student-profile-cache-${user.id}`)) || {}),
+      };
     } catch {
-      return EMPTY_PROFILE;
+      return { ...EMPTY_PROFILE, name: user.name || '', email: user.email || '' };
     }
   });
   const [loading, setLoading] = useState(() => !sessionStorage.getItem(profileCacheKey));
@@ -32,13 +39,19 @@ export default function ProfilePage() {
     client.get('/student/profile')
       .then((response) => {
         const profile = response.data.data || {};
-        const cachedProfile = { ...EMPTY_PROFILE, ...profile, skills: (profile.skills || []).join(', ') };
+        const cachedProfile = {
+          ...EMPTY_PROFILE,
+          ...profile,
+          name: profile.name ?? user.name ?? '',
+          email: profile.email ?? user.email ?? '',
+          skills: (profile.skills || []).join(', '),
+        };
         sessionStorage.setItem(profileCacheKey, JSON.stringify(cachedProfile));
         setForm(cachedProfile);
       })
       .catch((err) => setError(parseApiError(err)))
       .finally(() => setLoading(false));
-  }, [profileCacheKey]);
+  }, [profileCacheKey, user.email, user.name]);
 
   const onChange = (event) => setForm({ ...form, [event.target.name]: event.target.value });
 
@@ -50,14 +63,25 @@ export default function ProfilePage() {
     try {
       const payload = {
         ...form,
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        institution: form.institution.trim(),
+        programme: form.programme.trim(),
         graduation_year: form.graduation_year || null,
         skills: form.skills.split(',').map((skill) => skill.trim()).filter(Boolean),
       };
       const response = await client.put('/student/profile', payload);
       const profile = response.data.data || {};
-      const cachedProfile = { ...EMPTY_PROFILE, ...profile, skills: (profile.skills || []).join(', ') };
+      const cachedProfile = {
+        ...EMPTY_PROFILE,
+        ...profile,
+        name: profile.name ?? payload.name,
+        email: profile.email ?? user.email ?? '',
+        skills: (profile.skills || []).join(', '),
+      };
       sessionStorage.setItem(profileCacheKey, JSON.stringify(cachedProfile));
       setForm(cachedProfile);
+      updateUser({ name: cachedProfile.name });
       setNotice('Student profile updated.');
     } catch (err) {
       setError(parseApiError(err));
@@ -77,13 +101,15 @@ export default function ProfilePage() {
         {loading ? <div className="empty-state">Loading...</div> : (
           <form onSubmit={onSubmit}>
             <div className="form-grid">
-              <Input label="Phone" name="phone" value={form.phone} onChange={onChange} error={fieldError('phone')} />
-              <Input label="Institution" name="institution" value={form.institution} onChange={onChange} error={fieldError('institution')} />
-              <Input label="Programme" name="programme" value={form.programme} onChange={onChange} error={fieldError('programme')} />
-              <Input label="Graduation Year" name="graduation_year" type="number" value={form.graduation_year} onChange={onChange} error={fieldError('graduation_year')} />
+              <Input label="Full Name" name="name" required value={form.name || ''} onChange={onChange} error={fieldError('name')} />
+              <Input label="Email" name="email" type="email" value={form.email || ''} disabled title="Registered account email cannot be changed" />
+              <Input label="Phone" name="phone" required value={form.phone || ''} onChange={onChange} error={fieldError('phone')} />
+              <Input label="Institution" name="institution" required value={form.institution || ''} onChange={onChange} error={fieldError('institution')} />
+              <Input label="Programme" name="programme" required value={form.programme || ''} onChange={onChange} error={fieldError('programme')} />
+              <Input label="Graduation Year" name="graduation_year" type="number" value={form.graduation_year || ''} onChange={onChange} error={fieldError('graduation_year')} />
             </div>
-            <Textarea label="Bio" name="bio" value={form.bio} onChange={onChange} error={fieldError('bio')} />
-            <Input label="Skills (comma-separated)" name="skills" value={form.skills} onChange={onChange} error={fieldError('skills')} />
+            <Textarea label="Bio" name="bio" value={form.bio || ''} onChange={onChange} error={fieldError('bio')} />
+            <Input label="Skills (comma-separated)" name="skills" value={form.skills || ''} onChange={onChange} error={fieldError('skills')} />
             <div className="form-actions">
               <Button type="submit" variant="primary" disabled={saving}>
                 {saving ? 'Saving...' : 'Save Profile'}
