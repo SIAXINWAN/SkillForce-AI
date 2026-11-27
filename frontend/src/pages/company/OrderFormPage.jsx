@@ -99,11 +99,10 @@ export default function OrderFormPage() {
         }
     };
 
-    if (loading) return <div style={{padding: 20}}>Loading...</div>;
-    if (error) return <div style={{padding: 20, color: '#dc2626'}}>Error: {error}</div>;
+    if (loading) return <div className="empty-state">Loading...</div>;
 
     return (
-        <div style={{padding: 20, maxWidth: 600, margin: '0 auto'}}>
+        <>
             <PageHeader
                 title={isEdit ? `Edit Order - ${order.id}: ${order.title}` : 'Create Order'}
                 action={<Button variant="secondary" size="sm" onClick={() => navigate(isEdit ? `/company/orders/${id}` : '/company/orders')}>Back</Button>}
@@ -209,6 +208,6 @@ export default function OrderFormPage() {
                     </Card>
                 </div>
             )}
-        </div>
+        </>
     );
 }

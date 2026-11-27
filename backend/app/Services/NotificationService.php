@@ -19,6 +19,27 @@ use Illuminate\Support\Facades\Mail;
 
 class NotificationService
 {
+    private static function sendEmail(?string $recipientEmail, $mailable, string $context = 'notification'): void
+    {
+        if (empty($recipientEmail)) {
+            return;
+        }
+
+        $sendNow = function () use ($recipientEmail, $mailable, $context) {
+            try {
+                Mail::to($recipientEmail)->send($mailable);
+            } catch (\Throwable $e) {
+                Log::warning("Failed to send {$context} email to {$recipientEmail}: " . $e->getMessage());
+            }
+        };
+
+        if (app()->runningUnitTests()) {
+            $sendNow();
+        } else {
+            dispatch($sendNow)->afterResponse();
+        }
+    }
+
     /**
      * Notify company when a student submits an application.
      */
@@ -43,13 +64,7 @@ class NotificationService
         ]);
 
         // 2. Email notification to company
-        if (!empty($job->company->email)) {
-            try {
-                Mail::to($job->company->email)->send(new NewApplicationReceivedMail($application));
-            } catch (\Throwable $e) {
-                Log::warning("Failed to send new application email to {$job->company->email}: " . $e->getMessage());
-            }
-        }
+        self::sendEmail($job->company->email, new NewApplicationReceivedMail($application), 'new application');
     }
 
     /**
@@ -76,13 +91,7 @@ class NotificationService
         ]);
 
         // 2. Email notification to company
-        if (!empty($job->company->email)) {
-            try {
-                Mail::to($job->company->email)->send(new CandidateResumeUploadedMail($application));
-            } catch (\Throwable $e) {
-                Log::warning("Failed to send resume uploaded email to {$job->company->email}: " . $e->getMessage());
-            }
-        }
+        self::sendEmail($job->company->email, new CandidateResumeUploadedMail($application), 'resume uploaded');
     }
 
     /**
@@ -118,13 +127,7 @@ class NotificationService
             ]);
 
             // 2. Email notification to company
-            if (!empty($job->company->email)) {
-                try {
-                    Mail::to($job->company->email)->send(new CandidateAssessmentCompletedMail($application));
-                } catch (\Throwable $e) {
-                    Log::warning("Failed to send assessment completed email to {$job->company->email}: " . $e->getMessage());
-                }
-            }
+            self::sendEmail($job->company->email, new CandidateAssessmentCompletedMail($application), 'assessment completed');
         }
     }
 
@@ -145,19 +148,15 @@ class NotificationService
             return;
         }
 
-        try {
-            if ($newStatus === 'interviewing') {
-                Mail::to($student->email)->send(new InterviewScheduledMail($application, false));
-            } else {
-                Mail::to($student->email)->send(new ApplicationStatusUpdatedMail(
-                    $application,
-                    $newStatus,
-                    $eventPayload['message'] ?? 'Your application status has been updated.'
-                ));
-            }
-        } catch (\Throwable $e) {
-            Log::warning("Failed to send status update email to {$student->email}: " . $e->getMessage());
-        }
+        $mailable = $newStatus === 'interviewing'
+            ? new InterviewScheduledMail($application, false)
+            : new ApplicationStatusUpdatedMail(
+                $application,
+                $newStatus,
+                $eventPayload['message'] ?? 'Your application status has been updated.'
+            );
+
+        self::sendEmail($student->email, $mailable, 'status update');
     }
 
     /**
@@ -172,11 +171,7 @@ class NotificationService
             return;
         }
 
-        try {
-            Mail::to($student->email)->send(new InterviewScheduledMail($application, true));
-        } catch (\Throwable $e) {
-            Log::warning("Failed to send interview update email to {$student->email}: " . $e->getMessage());
-        }
+        self::sendEmail($student->email, new InterviewScheduledMail($application, true), 'interview update');
     }
 
     /**
@@ -211,13 +206,7 @@ class NotificationService
             ]);
 
             // 2. Email notification
-            if (!empty($student->email)) {
-                try {
-                    Mail::to($student->email)->send(new JobVacancyUpdatedMail($jobVacancy, $student, $changes));
-                } catch (\Throwable $e) {
-                    Log::warning("Failed to send job updated email to {$student->email}: " . $e->getMessage());
-                }
-            }
+            self::sendEmail($student->email, new JobVacancyUpdatedMail($jobVacancy, $student, $changes), 'job updated');
         }
     }
 
@@ -258,21 +247,19 @@ class NotificationService
             ]);
         }
 
-        if (!empty($recipientEmail)) {
-            try {
-                Mail::to($recipientEmail)->send(new WorkplaceActivityMail(
-                    "[Talentry] {$title}",
-                    $greetingName,
-                    $headline,
-                    $emailBody,
-                    $metaRows,
-                    $actionLabel,
-                    $actionPath ? self::frontendUrl($actionPath) : null
-                ));
-            } catch (\Throwable $e) {
-                Log::warning("Failed to send workplace email ({$type}) to {$recipientEmail}: " . $e->getMessage());
-            }
-        }
+        self::sendEmail(
+            $recipientEmail,
+            new WorkplaceActivityMail(
+                "[Talentry] {$title}",
+                $greetingName,
+                $headline,
+                $emailBody,
+                $metaRows,
+                $actionLabel,
+                $actionPath ? self::frontendUrl($actionPath) : null
+            ),
+            "workplace ({$type})"
+        );
     }
 
     /**

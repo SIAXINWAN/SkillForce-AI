@@ -18,7 +18,7 @@ export default function CompanyNotificationsPage() {
   const list = usePagedList('/company/notifications', { unread: '' });
   const [error, setError] = useState('');
 
-  // Mark as read, then open the related applicant details
+  // Mark as read, then route to the relevant workspace page based on notification type
   const open = async (n) => {
     if (!n.read) {
       try {
@@ -27,6 +27,15 @@ export default function CompanyNotificationsPage() {
       } catch {
         /* proceed to navigate anyway */
       }
+    }
+    const type = n.type || '';
+    if (type.startsWith('task_')) {
+      navigate('/company/reviews');
+      return;
+    }
+    if (type.startsWith('receipt_')) {
+      navigate('/company/receipts');
+      return;
     }
     if (n.application_id) {
       navigate(`/company/applications/${n.application_id}`);

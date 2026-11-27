@@ -146,17 +146,85 @@ export default function ReceiptDetailPage() {
                     <p><strong>Confirmed At:</strong> {formatDateTime(receipt.student_confirmed_at)}</p>
                 )}
                 <p><strong>Created At:</strong> {formatDateTime(receipt.created_at)}</p>
-                {receipt.receipt_file && (
-                    <Button variant="secondary" size="sm" onClick={downloadReceipt}>
-                        Download Receipt File
-                    </Button>
-                )}
-                {receipt.payment_id && receipt.payment_proof_file && (
-                    <Button variant="secondary" size="sm" onClick={downloadProof} style={{ marginLeft: 8 }}>
-                        Download Payment Proof
-                    </Button>
+
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                    {receipt.receipt_file && (
+                        <Button variant="secondary" size="sm" onClick={downloadReceipt}>
+                            Download Receipt File
+                        </Button>
+                    )}
+                    {receipt.payment_id && receipt.payment_proof_file && (
+                        <Button variant="secondary" size="sm" onClick={downloadProof}>
+                            Download Payment Proof
+                        </Button>
+                    )}
+                </div>
+
+                {/* Inline Receipt & Payment Proof Preview */}
+                {(receipt.receipt_file_url || receipt.payment_proof_url) && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginTop: 18 }}>
+                        {receipt.receipt_file_url && (
+                            <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 12, background: '#f8fafc' }}>
+                                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>
+                                    📄 Receipt File Preview
+                                </div>
+                                {/\.pdf$/i.test(receipt.receipt_file || '') ? (
+                                    <iframe
+                                        src={receipt.receipt_file_url}
+                                        title="Receipt PDF Preview"
+                                        style={{ width: '100%', height: 320, border: '1px solid #cbd5e1', borderRadius: 6, background: '#fff' }}
+                                    />
+                                ) : (
+                                    <img
+                                        src={receipt.receipt_file_url}
+                                        alt="Receipt preview"
+                                        style={{ width: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 6, background: '#fff', border: '1px solid #cbd5e1' }}
+                                    />
+                                )}
+                            </div>
+                        )}
+                        {receipt.payment_proof_url && (
+                            <div style={{ border: '1px solid #bbf7d0', borderRadius: 10, padding: 12, background: '#f0fdf4' }}>
+                                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#166534', marginBottom: 8 }}>
+                                    💳 Payment Proof Preview
+                                </div>
+                                {/\.pdf$/i.test(receipt.payment_proof_file || '') ? (
+                                    <iframe
+                                        src={receipt.payment_proof_url}
+                                        title="Payment Proof PDF Preview"
+                                        style={{ width: '100%', height: 320, border: '1px solid #86efac', borderRadius: 6, background: '#fff' }}
+                                    />
+                                ) : (
+                                    <img
+                                        src={receipt.payment_proof_url}
+                                        alt="Payment proof preview"
+                                        style={{ width: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 6, background: '#fff', border: '1px solid #86efac' }}
+                                    />
+                                )}
+                            </div>
+                        )}
+                    </div>
                 )}
             </Card>
+
+            {receipt.status === 'approved' && (
+                <>
+                    <div style={{ height: 16 }} />
+                    <Card>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                            <div>
+                                <strong style={{ fontSize: '15px', color: '#166534' }}>✅ Receipt Approved — Ready to Pay</strong>
+                                <p className="text-muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
+                                    Proceed to the Payment page to upload payment proof and mark this claim as Paid.
+                                </p>
+                            </div>
+                            <Button variant="primary" onClick={() => navigate('/company/receipts/pay')}>
+                                Proceed to Pay →
+                            </Button>
+                        </div>
+                    </Card>
+                </>
+            )}
 
             {canApproveOrReject && (
                 <>

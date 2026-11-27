@@ -89,8 +89,27 @@ export default function BadgeDetailPage() {
                 action={
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                         <Button variant="secondary" onClick={() => navigate('/student/portfolio')}>Back to Portfolio</Button>
+                        <a
+                            href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(badge.title || 'TVET Skill Credential')}&organizationName=${encodeURIComponent(badge.company?.name || 'Talentry')}&certUrl=${encodeURIComponent(badgeLink)}&certId=${encodeURIComponent(badge.verification_hash || String(badge.id))}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '7px 14px',
+                                borderRadius: 6,
+                                background: '#0a66c2',
+                                color: '#ffffff',
+                                fontSize: '13px',
+                                fontWeight: 600,
+                                textDecoration: 'none',
+                            }}
+                        >
+                            Add to LinkedIn
+                        </a>
                         <Button variant="secondary" onClick={() => copyToClipboard(badgeLink)} disabled={!badgeLink}>
-                            Share Badge
+                            Copy Verification Link
                         </Button>
                     </div>
                 }

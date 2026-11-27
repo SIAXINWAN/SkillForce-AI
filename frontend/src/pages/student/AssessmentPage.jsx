@@ -131,6 +131,8 @@ export default function AssessmentPage() {
               fontSize: '11.5px',
               padding: '3px 8px',
               borderRadius: 4,
+              whiteSpace: 'nowrap',
+              display: 'inline-block',
               background: isSingle ? '#f1f5f9' : isBest ? '#dcfce7' : '#fef3c7',
               color: isSingle ? '#475569' : isBest ? '#15803d' : '#b45309',
               fontWeight: 700,

@@ -196,7 +196,14 @@ export default function ApplicantDetailsPage() {
     }
   };
 
-  if (!data) return <><PageHeader title="Applicant Details" /><Alert>{error || 'Loading...'}</Alert></>;
+  if (!data) {
+    return (
+      <>
+        <PageHeader title="Applicant Details" />
+        {error ? <Alert>{error}</Alert> : <Card><div className="empty-state">Loading applicant details...</div></Card>}
+      </>
+    );
+  }
   const hired = data.status === 'hired';
 
   return (

@@ -134,23 +134,38 @@ export default function ProgressLogForm({assignmentId, currentProgress = 0, task
                 <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
                     Progress (%) {minProgress > 0 ? `(min: ${minProgress}%)` : ''}
                 </label>
-                <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                <div style={{display: 'flex', alignItems: 'center', gap: 10}}>
                     <Input
                         name="progress"
                         type="number"
                         min={minProgress}
                         max={100}
+                        clearable={false}
                         value={progress}
                         onChange={(e) => setProgress(e.target.value)}
-                        style={{width: 80}}
+                        onBlur={() => {
+                            if (progress !== '' && Number(progress) < minProgress) {
+                                setProgress(String(minProgress));
+                            } else if (progress !== '' && Number(progress) > 100) {
+                                setProgress('100');
+                            }
+                        }}
+                        style={{width: 82, textAlign: 'center', fontWeight: 600}}
                     />
                     <input
                         type="range"
-                        min={minProgress}
+                        min={0}
                         max={100}
-                        value={progress || minProgress}
-                        onChange={(e) => setProgress(e.target.value)}
-                        style={{flex: 1}}
+                        value={Number(progress !== '' ? progress : minProgress)}
+                        onChange={(e) => {
+                            const val = Math.max(minProgress, Number(e.target.value));
+                            setProgress(String(val));
+                        }}
+                        style={{
+                            flex: 1,
+                            accentColor: '#2563eb',
+                            cursor: 'pointer',
+                        }}
                     />
                 </div>
                 {minProgress > 0 && (

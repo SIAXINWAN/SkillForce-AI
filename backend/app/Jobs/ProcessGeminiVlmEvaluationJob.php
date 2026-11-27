@@ -176,6 +176,10 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 
                 $match = JobMatchCalculator::calculate($modArrays, $scores);
                 $app->update(['job_match_percent' => $match]);
+
+                if ($isVideoVlm && JobMatchCalculator::isComplete($modArrays, $scores)) {
+                    \App\Services\NotificationService::notifyCompanyAssessmentsCompleted($app->fresh());
+                }
             }
 
             return $result->fresh();

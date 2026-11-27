@@ -12,8 +12,25 @@ client.interceptors.request.use((config) => {
   return config;
 });
 
+let onMutationCallback = null;
+export function registerMutationInvalidator(cb) {
+  onMutationCallback = cb;
+}
+
 client.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = (response.config?.method || '').toLowerCase();
+    const url = response.config?.url || '';
+    if (
+      onMutationCallback &&
+      ['post', 'put', 'patch', 'delete'].includes(method) &&
+      !url.includes('/auth/') &&
+      !url.includes('/review-rubrics')
+    ) {
+      onMutationCallback();
+    }
+    return response;
+  },
   (error) => {
     const url = error.config?.url || '';
     const isAuthCheck = url.includes('/auth/login') || url.includes('/auth/me');

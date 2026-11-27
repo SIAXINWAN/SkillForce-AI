@@ -76,6 +76,11 @@ export default function SubmitReceiptPage() {
             setSaving(false);
             return;
         }
+        if (Number(amount) <= 0) {
+            setError('Amount must be greater than RM 0.00.');
+            setSaving(false);
+            return;
+        }
 
         const formData = new FormData();
         formData.append('amount', amount);

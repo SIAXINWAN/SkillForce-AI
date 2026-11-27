@@ -101,12 +101,12 @@ export default function AssignmentCreatePage() {
         }
     };
 
-    if (loading) return <div style={{padding: 20}}>Loading order...</div>;
-    if (workersLoading) return <div style={{padding: 20}}>Loading workers...</div>;
-    if (!order) return <div style={{padding: 20}}>Order not found.</div>;
+    if (loading) return <div className="empty-state">Loading order...</div>;
+    if (workersLoading) return <div className="empty-state">Loading workers...</div>;
+    if (!order) return <div className="empty-state">Order not found.</div>;
 
     return (
-        <div style={{padding: 20, maxWidth: 600, margin: '0 auto'}}>
+        <>
             <PageHeader
                 title={`Create Assignment - Order ${order.id}: ${order.title}`}
                 action={<Button variant="secondary" size="sm" onClick={() => navigate(`/company/orders/${id}`)}>Back</Button>}
@@ -184,6 +184,6 @@ export default function AssignmentCreatePage() {
                     </div>
                 </form>
             </Card>
-        </div>
+        </>
     );
 }

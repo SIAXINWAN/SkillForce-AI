@@ -18,17 +18,32 @@ export default function NotificationsPage() {
   const list = usePagedList('/student/notifications', { unread: '' });
   const [error, setError] = useState('');
 
-  // Mark as read, then open the related application
+  // Mark as read, then route to the relevant workspace page based on notification type
   const open = async (n) => {
     if (!n.read) {
       try {
         await client.post(`/student/notifications/${n.id}/read`);
         refresh();
       } catch {
-        /* still open the application */
+        /* still open */
       }
     }
-    navigate(`/student/applications/${n.application_id}`);
+    const type = n.type || '';
+    if (type.startsWith('task_')) {
+      navigate('/student/tasks');
+      return;
+    }
+    if (type.startsWith('receipt_')) {
+      navigate('/student/receipts');
+      return;
+    }
+    if (type === 'badge_issued') {
+      navigate('/student/portfolio');
+      return;
+    }
+    if (n.application_id) {
+      navigate(`/student/applications/${n.application_id}`);
+    }
   };
 
   const markAll = async () => {

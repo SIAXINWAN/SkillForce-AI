@@ -15,6 +15,7 @@ class NotificationResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'type' => $this->type,
             'title' => $this->title,
             'message' => $this->message,
             'read' => $read,

@@ -221,12 +221,12 @@ export default function TaskDetailPage() {
 
             <div style={{height: 16}}/>
 
-            <div style={{display: 'flex', gap: 24, flexWrap: 'wrap'}}>
-                <div style={{flex: canSubmitOrLog ? 1 : 1, minWidth: 280, width: canSubmitOrLog ? '50%' : '100%'}}>
+            <div style={{display: 'grid', gridTemplateColumns: canSubmitOrLog ? 'minmax(0, 1.8fr) minmax(240px, 1fr)' : '1fr', gap: 20, alignItems: 'start'}}>
+                <div>
                     <ProgressLogList assignmentId={id} isStudent/>
                 </div>
                 {canSubmitOrLog && (
-                    <div style={{flex: 0, minWidth: 200, maxWidth: 260}}>
+                    <div>
                         <Card title="Actions">
                             <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
                                 {!isWorkerInactive && (

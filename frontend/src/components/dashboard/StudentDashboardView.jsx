@@ -318,12 +318,7 @@ export default function StudentDashboardView({ data }) {
 
           <form
             onSubmit={handleJobSearch}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(200px, 1.8fr) minmax(160px, 1fr) auto',
-              gap: 10,
-              alignItems: 'center',
-            }}
+            className="student-job-search-form"
           >
             <Input
               name="search"
@@ -337,7 +332,7 @@ export default function StudentDashboardView({ data }) {
               onChange={(e) => setEmploymentType(e.target.value)}
               options={[{ value: '', label: 'All Employment Types' }, ...EMPLOYMENT_TYPES]}
             />
-            <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+            <div className="student-job-search-actions">
               <Button type="submit" variant="primary" disabled={searching}>
                 {searching ? 'Searching...' : 'Search Jobs'}
               </Button>

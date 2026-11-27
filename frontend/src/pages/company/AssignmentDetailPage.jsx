@@ -386,39 +386,66 @@ export default function AssignmentDetailPage() {
                             }}>
                                 <div style={{marginBottom: 12}}>
                                     <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
-                                        Decision
+                                        Decision <span className="required">*</span>
                                     </label>
                                     <Select
                                         name="decision"
                                         value={form.decision}
                                         onChange={handleFormChange}
                                         options={DECISIONS}
+                                        required
                                     />
                                 </div>
                                 <div style={{marginBottom: 12}}>
                                     <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
-                                        Feedback
+                                        Feedback <span className="required">*</span>
                                     </label>
                                     <Textarea
                                         name="feedback"
                                         value={form.feedback}
                                         onChange={handleFormChange}
                                         placeholder="Write your feedback..."
+                                        required
                                     />
                                 </div>
                                 <div style={{marginBottom: 12}}>
                                     <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
-                                        Rating (1-5) <span style={{fontWeight: 400, fontSize: '0.9em'}}>Required if approved</span>
+                                        Rating (1-5) {form.decision === 'approved' && <span className="required">*</span>}
+                                        <span style={{fontWeight: 400, fontSize: '0.85em', color: '#64748b', marginLeft: 6}}>
+                                            {form.decision === 'approved' ? 'Required to approve' : 'Optional for revision'}
+                                        </span>
                                     </label>
-                                    <Input
-                                        name="rating"
-                                        type="number"
-                                        min="1"
-                                        max="5"
-                                        value={form.decision === 'approved' ? form.rating : ''}
-                                        onChange={handleFormChange}
-                                        disabled={form.decision !== 'approved'}
-                                    />
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0' }}>
+                                        {[1, 2, 3, 4, 5].map((star) => {
+                                            const active = form.decision === 'approved' && Number(form.rating) >= star;
+                                            return (
+                                                <button
+                                                    key={star}
+                                                    type="button"
+                                                    disabled={form.decision !== 'approved'}
+                                                    onClick={() => setForm((f) => ({ ...f, rating: String(star) }))}
+                                                    aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                                                    style={{
+                                                        background: 'transparent',
+                                                        border: 'none',
+                                                        padding: 2,
+                                                        cursor: form.decision === 'approved' ? 'pointer' : 'not-allowed',
+                                                        opacity: form.decision === 'approved' ? 1 : 0.4,
+                                                        transition: 'transform 0.12s ease',
+                                                    }}
+                                                >
+                                                    <svg width="28" height="28" viewBox="0 0 24 24" fill={active ? '#f59e0b' : '#e2e8f0'} stroke={active ? '#d97706' : '#cbd5e1'} strokeWidth="1.5">
+                                                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                                    </svg>
+                                                </button>
+                                            );
+                                        })}
+                                        {form.decision === 'approved' && form.rating && (
+                                            <span style={{ marginLeft: 8, fontSize: '13px', fontWeight: 700, color: '#b45309' }}>
+                                                {form.rating} / 5 Stars
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
                                 <div style={{
                                     display: 'flex',

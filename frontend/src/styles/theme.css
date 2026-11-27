@@ -1320,3 +1320,40 @@ h2 { font-size: 16px; margin: 0; }
   .trainer-actions .btn { flex-basis: 100px; }
   .trainer-camera-wrap { max-width: 100%; }
 }
+
+/* Responsive Student JobStreet Search Bar & Table Polish */
+.student-job-search-form {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.8fr) minmax(180px, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+
+.student-job-search-actions {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 780px) {
+  .student-job-search-form {
+    grid-template-columns: 1fr;
+  }
+
+  .student-job-search-actions {
+    width: 100%;
+  }
+
+  .student-job-search-actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+  }
+}

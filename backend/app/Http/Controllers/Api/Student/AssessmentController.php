@@ -488,10 +488,6 @@ class AssessmentController extends Controller
             $this->scoreMap($application)
         );
 
-        if ($isComplete) {
-            NotificationService::notifyCompanyAssessmentsCompleted($application);
-        }
-
         return $this->success([
             'result' => $this->formatResult($result),
             'job_match_percent' => $application->job_match_percent !== null
