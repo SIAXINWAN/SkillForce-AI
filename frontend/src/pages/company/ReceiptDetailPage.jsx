@@ -18,6 +18,7 @@ export default function ReceiptDetailPage() {
     const [rejectOpen, setRejectOpen] = useState(false);
     const [rejectNotes, setRejectNotes] = useState('');
     const [rejectSaving, setRejectSaving] = useState(false);
+    const [approving, setApproving] = useState(false);
 
     useEffect(() => {
         let isMounted = true;
@@ -87,12 +88,17 @@ export default function ReceiptDetailPage() {
     };
 
     const approveReceipt = async () => {
+        if (approving || receipt?.status !== 'pending') return;
+        setApproving(true);
+        setError('');
         try {
             const res = await client.patch(`/company/receipts/${id}/approve`, {});
             setNotice('Receipt approved.');
             setReceipt(res.data.data);
         } catch (err) {
             setError(parseApiError(err).message);
+        } finally {
+            setApproving(false);
         }
     };
 
@@ -232,11 +238,11 @@ export default function ReceiptDetailPage() {
                     <Card title="Actions">
                         <div style={{ display: 'flex', gap: 8 }}>
                             <Button
-                                variant="secondary"
+                                variant="primary"
                                 onClick={approveReceipt}
-                                disabled={receipt.status !== 'pending'}
+                                disabled={approving || receipt.status !== 'pending'}
                             >
-                                Approve Receipt
+                                {approving ? 'Approving...' : 'Approve Receipt'}
                             </Button>
                             <Button
                                 variant="danger"

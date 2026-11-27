@@ -63,6 +63,11 @@ export default function SkillCamVideoRunner({
   const [countdown, setCountdown] = useState(0);
   const [remaining, setRemaining] = useState(assessment.duration_seconds);
   const [recordedBlob, setRecordedBlob] = useState(null);
+  const [cameras, setCameras] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const [inputMode, setInputMode] = useState('camera'); // 'camera' | 'upload'
+  const [uploadedFile, setUploadedFile] = useState(null);
+  const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState('');
 
   const captureThumbnail = (videoEl) => {
     try {
@@ -80,11 +85,34 @@ export default function SkillCamVideoRunner({
     }
   };
 
-  const startCamera = async () => {
+  const refreshDevices = async () => {
+    try {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      const list = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = list.filter((d) => d.kind === 'videoinput');
+      setCameras(videoInputs);
+      if (videoInputs.length > 0 && !selectedDeviceId) {
+        setSelectedDeviceId(videoInputs[0].deviceId);
+      }
+    } catch {
+      // ignore enumeration errors
+    }
+  };
+
+  const startCamera = async (deviceIdOverride = null) => {
     try {
       setFatalError('');
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      const targetDevice = deviceIdOverride ?? selectedDeviceId;
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 } },
+        video: {
+          ...(targetDevice ? { deviceId: { exact: targetDevice } } : {}),
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+        },
         audio: false,
       });
       streamRef.current = stream;
@@ -97,6 +125,7 @@ export default function SkillCamVideoRunner({
         }
       }
       setIsCameraOn(true);
+      await refreshDevices();
       return true;
     } catch (err) {
       setFatalError(friendlyError(err));
@@ -351,45 +380,189 @@ export default function SkillCamVideoRunner({
             )}
           </div>
 
-          {/* Camera Toolbar */}
-          <div className="skillcam-camera-toolbar">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: isCameraOn ? '#22c55e' : '#94a3b8',
-                  boxShadow: isCameraOn ? '0 0 8px #22c55e' : 'none',
+          {/* Camera / Upload Mode Switcher */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 8, gap: 4 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setInputMode('camera');
+                  if (!isCameraOn) startCamera();
                 }}
-              />
-              <span style={{ fontSize: '13px', fontWeight: 500, color: '#475569' }}>
-                {isCameraOn ? 'HD Video Camera Ready' : 'Camera Inactive'}
-              </span>
+                disabled={phase === 'recording' || phase === 'submitting'}
+                style={{
+                  border: 'none',
+                  borderRadius: 6,
+                  padding: '6px 12px',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  background: inputMode === 'camera' ? '#ffffff' : 'transparent',
+                  color: inputMode === 'camera' ? '#0f172a' : '#64748b',
+                  boxShadow: inputMode === 'camera' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                }}
+              >
+                🎥 Record Live Camera
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInputMode('upload');
+                  stopCamera();
+                }}
+                disabled={phase === 'recording' || phase === 'submitting'}
+                style={{
+                  border: 'none',
+                  borderRadius: 6,
+                  padding: '6px 12px',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  background: inputMode === 'upload' ? '#ffffff' : 'transparent',
+                  color: inputMode === 'upload' ? '#0f172a' : '#64748b',
+                  boxShadow: inputMode === 'upload' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                }}
+              >
+                📁 Upload Video File
+              </button>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              {!isCameraOn ? (
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={startCamera}
-                  disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
-                >
-                  ▶ Start camera
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onClick={stopCamera}
-                  disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
-                >
-                  ⏹ Stop camera
-                </Button>
+            {inputMode === 'camera' && cameras.length > 0 && (
+              <select
+                value={selectedDeviceId}
+                onChange={(e) => {
+                  setSelectedDeviceId(e.target.value);
+                  if (isCameraOn) startCamera(e.target.value);
+                }}
+                disabled={phase === 'recording' || phase === 'submitting'}
+                title="Switch between built-in webcam, external USB, or phone camera"
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 6,
+                  border: '1px solid #cbd5e1',
+                  fontSize: '12px',
+                  background: '#fff',
+                  maxWidth: 230,
+                }}
+              >
+                {cameras.map((cam, idx) => (
+                  <option key={cam.deviceId} value={cam.deviceId}>
+                    {cam.label || `Camera ${idx + 1}`}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Camera Toolbar */}
+          {inputMode === 'camera' ? (
+            <div className="skillcam-camera-toolbar">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: isCameraOn ? '#22c55e' : '#94a3b8',
+                    boxShadow: isCameraOn ? '0 0 8px #22c55e' : 'none',
+                  }}
+                />
+                <span style={{ fontSize: '13px', fontWeight: 500, color: '#475569' }}>
+                  {isCameraOn ? 'HD Video Camera Ready' : 'Camera Inactive'}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {!isCameraOn ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => startCamera()}
+                    disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
+                  >
+                    ▶ Start camera
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={stopCamera}
+                    disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
+                  >
+                    ⏹ Stop camera
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div style={{ marginTop: 8, padding: 14, borderRadius: 10, background: '#f8fafc', border: '1px dashed #cbd5e1' }}>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0f172a', marginBottom: 8 }}>
+                Upload Pre-Recorded Video (MP4 / WebM / MOV, max 25 MB)
+              </label>
+              <input
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                disabled={phase === 'submitting'}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 25 * 1024 * 1024) {
+                    setSubmitError('Video file exceeds 25 MB limit.');
+                    return;
+                  }
+                  setSubmitError('');
+                  setUploadedFile(file);
+                  if (uploadedPreviewUrl) URL.revokeObjectURL(uploadedPreviewUrl);
+                  setUploadedPreviewUrl(URL.createObjectURL(file));
+                }}
+              />
+              {uploadedPreviewUrl && (
+                <div style={{ marginTop: 12 }}>
+                  <video
+                    src={uploadedPreviewUrl}
+                    controls
+                    style={{ width: '100%', maxHeight: 260, borderRadius: 8, background: '#0f172a' }}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                    <Button
+                      variant="primary"
+                      disabled={phase === 'submitting' || !uploadedFile}
+                      onClick={async () => {
+                        if (!uploadedFile) return;
+                        snapshotsRef.current = [];
+                        thumbnailRef.current = null;
+                        // Extract up to 6 timestamped frames from the uploaded video for AI-Selected Proof
+                        try {
+                          const tempVideo = document.createElement('video');
+                          tempVideo.src = uploadedPreviewUrl;
+                          tempVideo.muted = true;
+                          tempVideo.playsInline = true;
+                          await new Promise((res) => { tempVideo.onloadedmetadata = res; tempVideo.onerror = res; });
+                          const dur = Number.isFinite(tempVideo.duration) && tempVideo.duration > 0 ? tempVideo.duration : 5;
+                          const sampleCount = Math.min(6, Math.max(2, Math.floor(dur)));
+                          for (let i = 0; i < sampleCount; i++) {
+                            const t = Number(((dur * (i + 0.5)) / sampleCount).toFixed(1));
+                            tempVideo.currentTime = t;
+                            await new Promise((res) => { tempVideo.onseeked = res; setTimeout(res, 600); });
+                            const frame = captureThumbnail(tempVideo);
+                            if (frame) {
+                              snapshotsRef.current.push({ time_sec: t, image: frame });
+                              if (!thumbnailRef.current) thumbnailRef.current = frame;
+                            }
+                          }
+                        } catch {
+                          // still upload video even if browser cannot seek codec
+                        }
+                        uploadVideoBlob(uploadedFile);
+                      }}
+                    >
+                      {phase === 'submitting' ? 'Uploading...' : 'Submit Uploaded Video →'}
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
-          </div>
+          )}
         </div>
 
         {/* RIGHT COLUMN: Video VLM Instructions & Standards HUD */}

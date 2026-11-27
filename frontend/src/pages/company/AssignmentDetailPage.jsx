@@ -105,9 +105,9 @@ export default function AssignmentDetailPage() {
             const res = await client.post(`/company/assignments/${id}/review`, payload);
             const decision = res.data.data?.review?.decision;
             if (decision === 'approved') {
-                setNotice('Task approved. Portfolio creation needed.');
+                setNotice('Task approved! You can now award a Badge or Certificate to this worker.');
             } else {
-                setNotice(res.data.message || 'Task reviewed.');
+                setNotice('Revision requested. Waiting for worker to update progress and resubmit work.');
             }
             setForm({decision: '', feedback: '', rating: ''});
             load();
@@ -210,6 +210,23 @@ export default function AssignmentDetailPage() {
 
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
+
+            {assignment.status === 'needs_correction' && (
+                <div style={{ marginBottom: 16, padding: '12px 16px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, fontSize: '13.5px', color: '#92400e' }}>
+                    ⏳ <strong>Waiting for Worker Revision:</strong> Corrections were requested. Once the worker updates progress to 100% and resubmits their work, the <strong>Review Assignment</strong> panel will reappear here.
+                </div>
+            )}
+
+            {assignment.status === 'approved' && (
+                <div style={{ marginBottom: 16, padding: '12px 16px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                    <span style={{ fontSize: '13.5px', color: '#166534' }}>
+                        ✅ <strong>Task Approved!</strong> You can now issue a verifiable Badge or Certificate to recognize this worker&apos;s achievement.
+                    </span>
+                    <Button size="sm" variant="primary" onClick={() => navigate('/company/badges/new')}>
+                        Issue Badge / Certificate →
+                    </Button>
+                </div>
+            )}
 
             <div style={{display: 'flex', gap: 20, flexWrap: 'wrap', marginBottom: 16}}>
                 <div style={{flex: 1.5, minWidth: 280}}>

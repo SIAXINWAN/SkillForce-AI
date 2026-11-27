@@ -299,6 +299,17 @@ export default function AppLayout() {
                 (location.pathname.startsWith('/company/receipts') && !location.pathname.startsWith('/company/receipts/payment-history')) ||
                 location.pathname.startsWith('/student/receipts')
               );
+              const isOrdersActive = m.label === 'Client Orders' && (
+                location.pathname.startsWith('/company/orders') ||
+                location.pathname.startsWith('/company/assignments')
+              );
+              const isPortfolioActive = m.label === 'Digital Portfolio' && (
+                location.pathname.startsWith('/student/portfolio') ||
+                location.pathname.startsWith('/student/badges')
+              );
+              const isTasksActive = m.label === 'My Tasks' && (
+                location.pathname.startsWith('/student/tasks')
+              );
 
               return (
                 <NavLink
@@ -315,6 +326,12 @@ export default function AppLayout() {
                       active = isJobVacanciesActive;
                     } else if (m.label === 'Expense Receipts') {
                       active = isReceiptsActive;
+                    } else if (m.label === 'Client Orders') {
+                      active = isOrdersActive;
+                    } else if (m.label === 'Digital Portfolio') {
+                      active = isPortfolioActive;
+                    } else if (m.label === 'My Tasks') {
+                      active = isTasksActive;
                     }
                     return 'sidebar-link' + (active ? ' active' : '');
                   }}
