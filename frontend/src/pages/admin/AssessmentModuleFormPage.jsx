@@ -479,67 +479,31 @@ export default function AssessmentModuleFormPage() {
           <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {error.message && <Alert>{error.message}</Alert>}
 
-            {/* Assessment Mode Selector */}
+            {/* Compact Assessment Mode Selector */}
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 6, display: 'block' }}>
                 Assessment Mode <span style={{ color: 'var(--color-danger)' }}>*</span>
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                <div
+              <div className="auth-segmented-control" style={{ maxWidth: 420, marginBottom: 6 }}>
+                <button
+                  type="button"
+                  className={`auth-segment-btn${form.assessment_type === 'single_action' ? ' active' : ''}`}
                   onClick={() => handleTypeSelect('single_action')}
-                  style={{
-                    border: '1.5px solid',
-                    borderColor: form.assessment_type === 'single_action' ? '#2563eb' : '#e2e8f0',
-                    background: form.assessment_type === 'single_action' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 8,
-                    padding: '12px 14px',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s ease, background 0.15s ease',
-                  }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <strong style={{ fontSize: '14px', color: form.assessment_type === 'single_action' ? '#1d4ed8' : '#0f172a' }}>
-                      Single Action Holding
-                    </strong>
-                    <input
-                      type="radio"
-                      name="assessment_type"
-                      checked={form.assessment_type === 'single_action'}
-                      onChange={() => handleTypeSelect('single_action')}
-                    />
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
-                    Candidate holds a standard posture or tool grip. Scored on sustained stability.
-                  </div>
-                </div>
-
-                <div
+                  Single Action
+                </button>
+                <button
+                  type="button"
+                  className={`auth-segment-btn${form.assessment_type === 'sop_sequence' ? ' active' : ''}`}
                   onClick={() => handleTypeSelect('sop_sequence')}
-                  style={{
-                    border: '1.5px solid',
-                    borderColor: form.assessment_type === 'sop_sequence' ? '#2563eb' : '#e2e8f0',
-                    background: form.assessment_type === 'sop_sequence' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 8,
-                    padding: '12px 14px',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s ease, background 0.15s ease',
-                  }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <strong style={{ fontSize: '14px', color: form.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#0f172a' }}>
-                      Sequential SOP Workflow
-                    </strong>
-                    <input
-                      type="radio"
-                      name="assessment_type"
-                      checked={form.assessment_type === 'sop_sequence'}
-                      onChange={() => handleTypeSelect('sop_sequence')}
-                    />
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
-                    Candidate performs a multi-step procedure in order (Step 1 → Step 2 → Step 3).
-                  </div>
-                </div>
+                  Sequential SOP
+                </button>
+              </div>
+              <div style={{ fontSize: '12px', color: '#64748b' }}>
+                {form.assessment_type === 'single_action'
+                  ? 'Candidate holds a single posture or tool grip steadily.'
+                  : 'Candidate completes a multi-step procedure in sequence (Step 1 → 2 → 3).'}
               </div>
             </div>
 

@@ -504,130 +504,59 @@ export default function CompanyAssessmentModuleFormPage() {
           <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {error.message && <Alert>{error.message}</Alert>}
 
-            {/* Evaluation Engine Selector */}
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
-                Evaluation Engine <span style={{ color: 'var(--color-danger)' }}>*</span>
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                <div
-                  onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'teachable_machine' }))}
-                  style={{
-                    border: '1.5px solid',
-                    borderColor: form.evaluation_engine === 'teachable_machine' ? '#2563eb' : '#e2e8f0',
-                    background: form.evaluation_engine === 'teachable_machine' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 8,
-                    padding: '12px 14px',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s ease, background 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <strong style={{ fontSize: '14px', color: form.evaluation_engine === 'teachable_machine' ? '#1d4ed8' : '#0f172a' }}>
-                      Trained Vision Model
-                    </strong>
-                    <input
-                      type="radio"
-                      name="evaluation_engine"
-                      checked={form.evaluation_engine === 'teachable_machine'}
-                      onChange={() => setForm((prev) => ({ ...prev, evaluation_engine: 'teachable_machine' }))}
-                    />
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
-                    Uses a custom trained model for real-time frame detection and confidence scoring.
-                  </div>
+            {/* Compact Evaluation Engine & Assessment Mode Selectors */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 6, display: 'block' }}>
+                  Evaluation Engine <span style={{ color: 'var(--color-danger)' }}>*</span>
+                </label>
+                <div className="auth-segmented-control" style={{ marginBottom: 6 }}>
+                  <button
+                    type="button"
+                    className={`auth-segment-btn${form.evaluation_engine === 'teachable_machine' ? ' active' : ''}`}
+                    onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'teachable_machine' }))}
+                  >
+                    Trained Vision Model
+                  </button>
+                  <button
+                    type="button"
+                    className={`auth-segment-btn${form.evaluation_engine === 'video_vlm' ? ' active' : ''}`}
+                    onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'video_vlm' }))}
+                  >
+                    Video Criteria
+                  </button>
                 </div>
-
-                <div
-                  onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'video_vlm' }))}
-                  style={{
-                    border: '1.5px solid',
-                    borderColor: form.evaluation_engine === 'video_vlm' ? '#2563eb' : '#e2e8f0',
-                    background: form.evaluation_engine === 'video_vlm' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 8,
-                    padding: '12px 14px',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s ease, background 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <strong style={{ fontSize: '14px', color: form.evaluation_engine === 'video_vlm' ? '#1d4ed8' : '#0f172a' }}>
-                      Video Criteria Evaluation
-                    </strong>
-                    <input
-                      type="radio"
-                      name="evaluation_engine"
-                      checked={form.evaluation_engine === 'video_vlm'}
-                      onChange={() => setForm((prev) => ({ ...prev, evaluation_engine: 'video_vlm' }))}
-                    />
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
-                    No model training required. Evaluates full video recordings against written criteria.
-                  </div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                  {form.evaluation_engine === 'teachable_machine'
+                    ? 'Uses a trained vision model for real-time frame detection.'
+                    : 'No model training needed. Evaluates full video against written criteria.'}
                 </div>
               </div>
-            </div>
 
-            {/* Assessment Type Selector */}
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
-                Assessment Mode <span style={{ color: 'var(--color-danger)' }}>*</span>
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                <div
-                  onClick={() => handleTypeSelect('single_action')}
-                  style={{
-                    border: '1.5px solid',
-                    borderColor: form.assessment_type === 'single_action' ? '#2563eb' : '#e2e8f0',
-                    background: form.assessment_type === 'single_action' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 8,
-                    padding: '12px 14px',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s ease, background 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <strong style={{ fontSize: '14px', color: form.assessment_type === 'single_action' ? '#1d4ed8' : '#0f172a' }}>
-                      Single Action Holding
-                    </strong>
-                    <input
-                      type="radio"
-                      name="assessment_type"
-                      checked={form.assessment_type === 'single_action'}
-                      onChange={() => handleTypeSelect('single_action')}
-                    />
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
-                    Candidate holds a standard posture, tool grip, or PPE. Scored on sustained stability.
-                  </div>
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 6, display: 'block' }}>
+                  Assessment Mode <span style={{ color: 'var(--color-danger)' }}>*</span>
+                </label>
+                <div className="auth-segmented-control" style={{ marginBottom: 6 }}>
+                  <button
+                    type="button"
+                    className={`auth-segment-btn${form.assessment_type === 'single_action' ? ' active' : ''}`}
+                    onClick={() => handleTypeSelect('single_action')}
+                  >
+                    Single Action
+                  </button>
+                  <button
+                    type="button"
+                    className={`auth-segment-btn${form.assessment_type === 'sop_sequence' ? ' active' : ''}`}
+                    onClick={() => handleTypeSelect('sop_sequence')}
+                  >
+                    Sequential SOP
+                  </button>
                 </div>
-
-                <div
-                  onClick={() => handleTypeSelect('sop_sequence')}
-                  style={{
-                    border: '1.5px solid',
-                    borderColor: form.assessment_type === 'sop_sequence' ? '#2563eb' : '#e2e8f0',
-                    background: form.assessment_type === 'sop_sequence' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 8,
-                    padding: '12px 14px',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s ease, background 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <strong style={{ fontSize: '14px', color: form.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#0f172a' }}>
-                      Sequential SOP Workflow
-                    </strong>
-                    <input
-                      type="radio"
-                      name="assessment_type"
-                      checked={form.assessment_type === 'sop_sequence'}
-                      onChange={() => handleTypeSelect('sop_sequence')}
-                    />
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
-                    Candidate performs a multi-step procedure in order (Step 1 → Step 2 → Step 3).
-                  </div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                  {form.assessment_type === 'single_action'
+                    ? 'Candidate holds a single posture, grip, or safety PPE steadily.'
+                    : 'Candidate completes a multi-step procedure in sequence (Step 1 → 2 → 3).'}
                 </div>
               </div>
             </div>
