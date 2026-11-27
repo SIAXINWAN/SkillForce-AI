@@ -67,6 +67,8 @@ export default function SkillCamRunner({
   const [countdown, setCountdown] = useState(0);
   const [remaining, setRemaining] = useState(assessment.duration_seconds);
   const [frameCount, setFrameCount] = useState(0);
+  const [cameras, setCameras] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
 
   const backupStorageKey = `skillforce_offline_backup_${applicationId}_${assessment.id}`;
   const [cachedPayload, setCachedPayload] = useState(() => {
@@ -101,11 +103,34 @@ export default function SkillCamRunner({
     }
   };
 
-  const startCamera = async () => {
+  const refreshDevices = async () => {
+    try {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      const list = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = list.filter((d) => d.kind === 'videoinput');
+      setCameras(videoInputs);
+      if (videoInputs.length > 0 && !selectedDeviceId) {
+        setSelectedDeviceId(videoInputs[0].deviceId);
+      }
+    } catch {
+      // ignore enumeration errors
+    }
+  };
+
+  const startCamera = async (deviceIdOverride = null) => {
     try {
       setFatalError('');
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      const targetDevice = deviceIdOverride ?? selectedDeviceId;
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 480 },
+        video: {
+          ...(targetDevice ? { deviceId: { exact: targetDevice } } : {}),
+          width: 640,
+          height: 480,
+        },
         audio: false,
       });
       streamRef.current = stream;
@@ -120,6 +145,7 @@ export default function SkillCamRunner({
         }
       }
       setIsCameraOn(true);
+      await refreshDevices();
       return true;
     } catch (err) {
       setFatalError(friendlyError(err));
@@ -549,12 +575,37 @@ export default function SkillCamRunner({
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              {cameras.length > 0 && (
+                <select
+                  value={selectedDeviceId}
+                  onChange={(e) => {
+                    setSelectedDeviceId(e.target.value);
+                    if (isCameraOn) startCamera(e.target.value);
+                  }}
+                  disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
+                  title="Switch between built-in webcam, external USB, or phone camera"
+                  style={{
+                    padding: '5px 8px',
+                    borderRadius: 6,
+                    border: '1px solid #cbd5e1',
+                    fontSize: '12px',
+                    background: '#fff',
+                    maxWidth: 190,
+                  }}
+                >
+                  {cameras.map((cam, idx) => (
+                    <option key={cam.deviceId} value={cam.deviceId}>
+                      {cam.label || `Camera ${idx + 1}`}
+                    </option>
+                  ))}
+                </select>
+              )}
               {!isCameraOn ? (
                 <Button
                   size="sm"
                   variant="primary"
-                  onClick={startCamera}
+                  onClick={() => startCamera()}
                   disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
                 >
                   ▶ Start camera

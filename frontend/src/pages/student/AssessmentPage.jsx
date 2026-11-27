@@ -110,10 +110,26 @@ export default function AssessmentPage() {
       key: 'name',
       header: 'Module',
       render: (r) => (
-        <>
-          <strong>{r.name}</strong>
-          {r.is_required && <span className="text-muted"> (Required)</span>}
-        </>
+        <div>
+          <div>
+            <strong>{r.name}</strong>
+            {r.is_required && <span className="text-muted"> (Required)</span>}
+          </div>
+          <span
+            style={{
+              display: 'inline-block',
+              marginTop: 3,
+              fontSize: '11px',
+              fontWeight: 600,
+              padding: '1px 7px',
+              borderRadius: 999,
+              background: r.evaluation_engine === 'video_vlm' ? '#f5f3ff' : '#eff6ff',
+              color: r.evaluation_engine === 'video_vlm' ? '#6d28d9' : '#1d4ed8',
+            }}
+          >
+            {r.evaluation_engine === 'video_vlm' ? '🎬 Video AI (Record / Upload)' : '⚡ Live Vision Meter'}
+          </span>
+        </div>
       ),
     },
     { key: 'instruction', header: 'Task' },

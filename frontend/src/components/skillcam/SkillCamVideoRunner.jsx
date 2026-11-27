@@ -454,6 +454,10 @@ export default function SkillCamVideoRunner({
             )}
           </div>
 
+          <div style={{ fontSize: '12px', color: '#64748b', marginBottom: 8 }}>
+            💡 Using a phone or external camera? Select it in the camera dropdown (via USB, Camo, DroidCam, or Continuity Camera), or record on your phone and switch to <strong>Upload Video File</strong>.
+          </div>
+
           {/* Camera Toolbar */}
           {inputMode === 'camera' ? (
             <div className="skillcam-camera-toolbar">
