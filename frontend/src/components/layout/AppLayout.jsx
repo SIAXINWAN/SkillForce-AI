@@ -299,9 +299,13 @@ export default function AppLayout() {
                 (location.pathname.startsWith('/company/receipts') && !location.pathname.startsWith('/company/receipts/payment-history')) ||
                 location.pathname.startsWith('/student/receipts')
               );
+              const isFromReviews = location.pathname.startsWith('/company/assignments') && location.state?.from === 'reviews';
               const isOrdersActive = m.label === 'Client Orders' && (
                 location.pathname.startsWith('/company/orders') ||
-                location.pathname.startsWith('/company/assignments')
+                (location.pathname.startsWith('/company/assignments') && !isFromReviews)
+              );
+              const isReviewsActive = m.label === 'Task Reviews' && (
+                location.pathname.startsWith('/company/reviews') || isFromReviews
               );
               const isPortfolioActive = m.label === 'Digital Portfolio' && (
                 location.pathname.startsWith('/student/portfolio') ||
@@ -328,6 +332,8 @@ export default function AppLayout() {
                       active = isReceiptsActive;
                     } else if (m.label === 'Client Orders') {
                       active = isOrdersActive;
+                    } else if (m.label === 'Task Reviews') {
+                      active = isReviewsActive;
                     } else if (m.label === 'Digital Portfolio') {
                       active = isPortfolioActive;
                     } else if (m.label === 'My Tasks') {

@@ -4,6 +4,7 @@ import { HOME } from './utils/roles';
 import AppLayout from './components/layout/AppLayout';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import CreativeLoader from './components/ui/CreativeLoader';
 import LandingPage from './pages/public/LandingPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
@@ -17,7 +18,7 @@ import publicRoutes from './routes/publicRoutes';
 
 function RootRedirect() {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  if (loading) return <CreativeLoader fullScreen message="Loading Talentry..." />;
   return user ? <Navigate to={HOME[user.role]} replace /> : <LandingPage />;
 }
 

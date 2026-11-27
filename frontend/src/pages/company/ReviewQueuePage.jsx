@@ -90,7 +90,7 @@ export default function ReviewQueuePage() {
                 ) : (
                     <Table columns={columns} rows={rows}
                            emptyText="No tasks found."
-                           onRowClick={(r) => navigate(`/company/assignments/${r.id}`)}/>
+                           onRowClick={(r) => navigate(`/company/assignments/${r.id}`, { state: { from: 'reviews' } })}/>
                 )}
                 <Pagination pagination={pagination} onPageChange={changePage}/>
             </Card>

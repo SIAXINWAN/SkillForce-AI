@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MetricCard, FunnelBarChart, DonutProgressChart } from './DashboardCharts';
-import { Button, Modal } from '../ui';
+import { Button, Card, Modal } from '../ui';
 
 export default function CompanyDashboardView({ data, showGuide = false, onCloseGuide = () => {} }) {
   const navigate = useNavigate();

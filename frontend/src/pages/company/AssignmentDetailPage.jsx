@@ -425,29 +425,28 @@ export default function AssignmentDetailPage() {
                                         required
                                     />
                                 </div>
+                                {form.decision === 'approved' && (
                                 <div style={{marginBottom: 12}}>
                                     <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
-                                        Rating (1-5) {form.decision === 'approved' && <span className="required">*</span>}
+                                        Rating (1-5) <span className="required">*</span>
                                         <span style={{fontWeight: 400, fontSize: '0.85em', color: '#64748b', marginLeft: 6}}>
-                                            {form.decision === 'approved' ? 'Required to approve' : 'Optional for revision'}
+                                            Required to approve
                                         </span>
                                     </label>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0' }}>
                                         {[1, 2, 3, 4, 5].map((star) => {
-                                            const active = form.decision === 'approved' && Number(form.rating) >= star;
+                                            const active = Number(form.rating) >= star;
                                             return (
                                                 <button
                                                     key={star}
                                                     type="button"
-                                                    disabled={form.decision !== 'approved'}
                                                     onClick={() => setForm((f) => ({ ...f, rating: String(star) }))}
                                                     aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
                                                     style={{
                                                         background: 'transparent',
                                                         border: 'none',
                                                         padding: 2,
-                                                        cursor: form.decision === 'approved' ? 'pointer' : 'not-allowed',
-                                                        opacity: form.decision === 'approved' ? 1 : 0.4,
+                                                        cursor: 'pointer',
                                                         transition: 'transform 0.12s ease',
                                                     }}
                                                 >
@@ -457,13 +456,14 @@ export default function AssignmentDetailPage() {
                                                 </button>
                                             );
                                         })}
-                                        {form.decision === 'approved' && form.rating && (
+                                        {form.rating && (
                                             <span style={{ marginLeft: 8, fontSize: '13px', fontWeight: 700, color: '#b45309' }}>
                                                 {form.rating} / 5 Stars
                                             </span>
                                         )}
                                     </div>
                                 </div>
+                                )}
                                 <div style={{
                                     display: 'flex',
                                     alignItems: 'center',
@@ -471,7 +471,9 @@ export default function AssignmentDetailPage() {
                                     marginTop: 12
                                 }}>
                                     <p style={{margin: 0, fontSize: '0.85em', color: '#666'}}>
-                                        Approving creates a portfolio entry for the student.
+                                        {form.decision === 'approved'
+                                            ? 'Approving creates a portfolio entry for the student.'
+                                            : 'Requesting correction returns the task to the worker with your feedback.'}
                                     </p>
                                     <Button type="submit" variant="primary" disabled={saving}>
                                         {saving ? 'Submitting...' : 'Submit Review'}

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { ResumeUpload } from '../../components/resume';
-import { Alert, Badge, Button, Card, PageHeader, Table } from '../../components/ui';
+import { Alert, Badge, Button, Card, CreativeLoader, PageHeader, Table } from '../../components/ui';
 
 export default function ApplicationDetailsPage() {
   const { id } = useParams();
@@ -21,7 +21,7 @@ export default function ApplicationDetailsPage() {
     return (
       <>
         <PageHeader title="Application Details" />
-        <Alert>{error || 'Loading application details...'}</Alert>
+        {error ? <Alert>{error}</Alert> : <CreativeLoader message="Loading application details..." />}
       </>
     );
   }
