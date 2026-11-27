@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import usePagedList from '../../hooks/usePagedList';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
+import { formatSalaryRange } from '../../utils/salary';
 import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
 
 export default function JobBoardPage() {
@@ -65,6 +66,11 @@ export default function JobBoardPage() {
                 <div className="job-card-meta">
                   <span className="job-card-label">Location</span>
                   <strong>{row.location || '-'}</strong>
+                </div>
+
+                <div className="job-card-meta">
+                  <span className="job-card-label">Salary</span>
+                  <strong style={{ color: '#047857' }}>{formatSalaryRange(row.salary_min, row.salary_max)}</strong>
                 </div>
 
                 <div className="job-card-footer">

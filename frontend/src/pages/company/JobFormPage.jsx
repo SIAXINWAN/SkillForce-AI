@@ -15,6 +15,8 @@ const EMPTY_FORM = {
   location: '',
   employment_type: 'contract',
   contract_duration: '',
+  salary_min: '',
+  salary_max: '',
   status: 'draft',
   closing_date: '',
 };
@@ -58,6 +60,8 @@ export default function JobFormPage() {
             location: job.location || '',
             employment_type: job.employment_type,
             contract_duration: job.contract_duration ? String(job.contract_duration) : '',
+            salary_min: job.salary_min !== null && job.salary_min !== undefined ? String(job.salary_min) : '',
+            salary_max: job.salary_max !== null && job.salary_max !== undefined ? String(job.salary_max) : '',
             status: job.status,
             closing_date: job.closing_date || '',
           });
@@ -135,6 +139,8 @@ export default function JobFormPage() {
     const payload = {
       ...form,
       contract_duration: form.employment_type === 'contract' && form.contract_duration ? Number(form.contract_duration) : null,
+      salary_min: form.salary_min !== '' ? Number(form.salary_min) : null,
+      salary_max: form.salary_max !== '' ? Number(form.salary_max) : null,
       closing_date: form.closing_date || null,
       assessment_modules: Object.entries(selected).map(([moduleId, v]) => ({
         assessment_module_id: Number(moduleId),
@@ -181,6 +187,10 @@ export default function JobFormPage() {
               <Input label="Contract duration (months)" name="contract_duration" type="number" min="1" max="120" required
                 placeholder="e.g. 6 or 12" value={form.contract_duration} onChange={onChange} error={fieldError('contract_duration')} />
             )}
+            <Input label="Salary Min (RM / month, optional)" name="salary_min" type="number" min="0" step="50"
+              placeholder="e.g. 1800" value={form.salary_min} onChange={onChange} error={fieldError('salary_min')} />
+            <Input label="Salary Max (RM / month, optional)" name="salary_max" type="number" min={form.salary_min || '0'} step="50"
+              placeholder="e.g. 2500" value={form.salary_max} onChange={onChange} error={fieldError('salary_max')} />
             <Select label="Status" name="status" required value={form.status}
               onChange={onChange} options={JOB_STATUSES} error={fieldError('status')} />
             <Input label="Closing date" name="closing_date" type="date" required min={minClosingDate} value={form.closing_date}

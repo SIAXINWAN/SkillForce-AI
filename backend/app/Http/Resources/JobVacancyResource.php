@@ -17,6 +17,8 @@ class JobVacancyResource extends JsonResource
             'location' => $this->location,
             'employment_type' => $this->employment_type,
             'contract_duration' => $this->contract_duration ? (int) $this->contract_duration : null,
+            'salary_min' => $this->salary_min !== null ? (float) $this->salary_min : null,
+            'salary_max' => $this->salary_max !== null ? (float) $this->salary_max : null,
             'status' => $this->status,
             'closing_date' => $this->closing_date?->format('Y-m-d'),
             'company' => $this->whenLoaded('company', fn() => [

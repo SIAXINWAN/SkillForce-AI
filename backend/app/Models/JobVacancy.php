@@ -13,6 +13,8 @@ class JobVacancy extends Model
         return [
             'closing_date' => 'date',
             'contract_duration' => 'integer',
+            'salary_min' => 'float',
+            'salary_max' => 'float',
         ];
     }
 

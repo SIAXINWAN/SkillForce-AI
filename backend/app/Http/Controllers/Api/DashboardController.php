@@ -359,7 +359,7 @@ class DashboardController extends Controller
         if ($isWorker) {
             $assignments = OrderAssignment::where('worker_id', $worker->id)->get();
             $totalAssignments = $assignments->count();
-            $inProgressAssignments = $assignments->where('status', 'assigned')->count();
+            $inProgressAssignments = $assignments->whereIn('status', ['assigned', 'in_progress'])->count();
             $needsCorrectionAssignments = $assignments->where('status', 'needs_correction')->count();
             $submittedAssignments = $assignments->where('status', 'submitted')->count();
             $completedAssignments = $assignments->where('status', 'approved')->count();
@@ -384,7 +384,7 @@ class DashboardController extends Controller
                     'title' => $t->clientOrder?->title ?? "Assignment #{$t->id}",
                     'location' => $t->clientOrder?->location ?: 'On-site',
                     'status' => $t->status,
-                    'progress_percentage' => (int) ($t->progress_percentage ?? 0),
+                    'progress_percentage' => (int) ($t->progress_percent ?? 0),
                     'dispatch_date' => $t->dispatch_date?->format('d M Y'),
                 ]);
 
@@ -486,6 +486,8 @@ class DashboardController extends Controller
                     'company_name' => $j->company?->companyProfile?->company_name ?? $j->company?->name ?? 'Company',
                     'location' => $j->location ?? 'Remote / Flexible',
                     'employment_type' => $j->employment_type,
+                    'salary_min' => $j->salary_min !== null ? (float) $j->salary_min : null,
+                    'salary_max' => $j->salary_max !== null ? (float) $j->salary_max : null,
                     'closing_date' => $j->closing_date?->format('d M Y'),
                     'has_applied' => in_array($j->id, $appliedJobIds, true),
                     'matched_skills' => array_slice($matchedSkills, 0, 3),

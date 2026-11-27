@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import client from '../../api/client';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
+import { formatSalaryRange } from '../../utils/salary';
 import { MetricCard } from './DashboardCharts';
 import { Button, Card, Input, Select } from '../ui';
 
@@ -33,6 +34,8 @@ export default function StudentDashboardView({ data }) {
         company_name: j.company?.name || j.company_name || 'Company',
         location: j.location || 'Remote / Flexible',
         employment_type: j.employment_type,
+        salary_min: j.salary_min,
+        salary_max: j.salary_max,
         closing_date: j.closing_date || '-',
         has_applied: Boolean(j.has_applied),
       }));
@@ -146,14 +149,8 @@ export default function StudentDashboardView({ data }) {
           </div>
         )}
 
-        {/* Uniform 4-Column Worker KPI Grid */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: 14,
-          }}
-        >
+        {/* Uniform 2x2 Worker KPI Grid */}
+        <div className="worker-kpi-grid">
           <div
             style={{
               background: 'linear-gradient(135deg, #eff6ff 0%, #ffffff 100%)',
@@ -544,6 +541,11 @@ export default function StudentDashboardView({ data }) {
                 <div className="job-card-meta">
                   <span className="job-card-label">Location</span>
                   <strong>{job.location}</strong>
+                </div>
+
+                <div className="job-card-meta">
+                  <span className="job-card-label">Salary</span>
+                  <strong style={{ color: '#047857' }}>{formatSalaryRange(job.salary_min, job.salary_max)}</strong>
                 </div>
 
                 {job.matched_skills && job.matched_skills.length > 0 && (

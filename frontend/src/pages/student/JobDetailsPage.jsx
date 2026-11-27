@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatSalaryRange } from '../../utils/salary';
 import { ResumePicker } from '../../components/resume';
 import { Alert, Button, Card, Input, Modal, PageHeader, Table } from '../../components/ui';
 
@@ -101,6 +102,7 @@ export default function JobDetailsPage() {
         <p><strong>Company:</strong> {job.company?.name || '-'}</p>
         <p><strong>Location:</strong> {job.location || '-'}</p>
         <p><strong>Employment type:</strong> <span style={{ textTransform: 'capitalize' }}>{employmentTypeLabel}</span></p>
+        <p><strong>Salary:</strong> <span style={{ color: '#047857', fontWeight: 600 }}>{formatSalaryRange(job.salary_min, job.salary_max)}</span></p>
         {job.employment_type === 'contract' && job.contract_duration && (
           <p><strong>Contract duration:</strong> {job.contract_duration} months</p>
         )}
