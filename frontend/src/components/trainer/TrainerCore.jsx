@@ -1109,54 +1109,81 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
               )}
             </div>
 
-            <div className="trainer-camera-toolbar" style={{ flexWrap: 'wrap', gap: 10 }}>
-              <span className="trainer-status-text">{status}</span>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <select
-                  aria-label="Camera source"
-                  value={selectedDeviceId}
-                  onChange={(e) => handleCameraSwitch(e.target.value)}
-                  disabled={busy || phase === 'loading'}
-                  style={{
-                    height: 32,
-                    maxWidth: 220,
-                    padding: '0 8px',
-                    borderRadius: 6,
-                    border: '1px solid #cbd5e1',
-                    fontSize: '12.5px',
-                    background: '#ffffff',
-                    color: '#0f172a',
-                  }}
-                >
-                  {videoDevices.length === 0 ? (
-                    <option value="">Default Camera</option>
-                  ) : (
-                    videoDevices.map((cam, idx) => (
-                      <option key={cam.deviceId || idx} value={cam.deviceId}>
-                        {cam.label || `Camera ${idx + 1}`}
-                      </option>
-                    ))
-                  )}
-                </select>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={refreshVideoDevices}
-                  disabled={busy}
-                  title="Refresh connected cameras (USB / Phone / Webcam)"
-                >
-                  ↻
-                </Button>
+            <div
+              className="trainer-camera-toolbar"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                width: '100%',
+                marginTop: 10,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  width: '100%',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 200px', minWidth: 0 }}>
+                  <select
+                    aria-label="Camera source"
+                    value={selectedDeviceId}
+                    onChange={(e) => handleCameraSwitch(e.target.value)}
+                    disabled={busy || phase === 'loading'}
+                    style={{
+                      height: 34,
+                      flex: 1,
+                      minWidth: 150,
+                      maxWidth: 260,
+                      padding: '0 10px',
+                      borderRadius: 8,
+                      border: '1px solid #cbd5e1',
+                      fontSize: '12.5px',
+                      background: '#ffffff',
+                      color: '#0f172a',
+                    }}
+                  >
+                    {videoDevices.length === 0 ? (
+                      <option value="">Default Camera</option>
+                    ) : (
+                      videoDevices.map((cam, idx) => (
+                        <option key={cam.deviceId || idx} value={cam.deviceId}>
+                          {cam.label || `Camera ${idx + 1}`}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={refreshVideoDevices}
+                    disabled={busy}
+                    title="Refresh connected cameras (USB / Phone / Webcam)"
+                    style={{ height: 34, padding: '0 10px' }}
+                  >
+                    ↻
+                  </Button>
+                </div>
+
                 {!isCameraOn ? (
-                  <Button variant="primary" size="sm" onClick={() => startCamera()} disabled={busy || phase === 'loading'}>
+                  <Button variant="primary" size="sm" onClick={() => startCamera()} disabled={busy || phase === 'loading'} style={{ height: 34 }}>
                     ▶ Start camera
                   </Button>
                 ) : (
-                  <Button variant="danger" size="sm" onClick={stopCamera} disabled={busy}>
+                  <Button variant="danger" size="sm" onClick={stopCamera} disabled={busy} style={{ height: 34 }}>
                     ⏹ Stop camera
                   </Button>
                 )}
+              </div>
+
+              <div className="trainer-status-text" style={{ fontSize: '12.5px', color: '#64748b', textAlign: 'left' }}>
+                {status}
               </div>
             </div>
           </div>
