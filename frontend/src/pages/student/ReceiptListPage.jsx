@@ -127,37 +127,55 @@ export default function ReceiptListPage() {
             <PageHeader title="Expense Receipts" />
             <Alert>{error}</Alert>
             <Card>
-                <div className="filter-bar" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div className="filter-bar" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                     <Input
+                        label="Search"
                         name="search"
                         placeholder="Search by assignment title"
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
-                        style={{ flex: 1, minWidth: 200 }}
+                        style={{ flex: '1 1 220px', minWidth: 200 }}
                     />
                     <Input
+                        label="Expense Date From"
                         name="start_date"
                         type="date"
                         value={startDate}
+                        max={endDate || undefined}
                         onChange={(e) => setStartDate(e.target.value)}
-                        placeholder="From"
-                        style={{ minWidth: 130 }}
+                        style={{ flex: '0 1 170px', minWidth: 150 }}
                     />
                     <Input
+                        label="Expense Date To"
                         name="end_date"
                         type="date"
                         value={endDate}
+                        min={startDate || undefined}
                         onChange={(e) => setEndDate(e.target.value)}
-                        placeholder="To"
-                        style={{ minWidth: 130 }}
+                        style={{ flex: '0 1 170px', minWidth: 150 }}
                     />
                     <Select
+                        label="Status"
                         name="status"
                         value={statusFilter}
                         options={STATUS_FILTER}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        style={{ flex: 1, minWidth: 150 }}
+                        style={{ flex: '0 1 170px', minWidth: 150 }}
                     />
+                    {(searchText || startDate || endDate || statusFilter) && (
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                setSearchText('');
+                                setStartDate('');
+                                setEndDate('');
+                                setStatusFilter('');
+                                setPage(1);
+                            }}
+                        >
+                            Clear
+                        </Button>
+                    )}
                 </div>
                 {loading ? (
                     <div className="empty-state">Loading...</div>
