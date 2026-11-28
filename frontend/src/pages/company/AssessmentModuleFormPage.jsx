@@ -71,8 +71,17 @@ export default function CompanyAssessmentModuleFormPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const defaultModelId = searchParams.get('model_id');
+  const draftStorageKey = 'company_assessment_module_draft';
 
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => {
+    if (isEdit) return EMPTY_FORM;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftStorageKey) || 'null');
+      return saved?.form ? { ...EMPTY_FORM, ...saved.form } : EMPTY_FORM;
+    } catch {
+      return EMPTY_FORM;
+    }
+  });
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -82,10 +91,27 @@ export default function CompanyAssessmentModuleFormPage() {
   const [activeTooltip, setActiveTooltip] = useState(null);
   const [modelFilter, setModelFilter] = useState('all'); // 'all' | 'private' | 'public'
   const [reviewingRubrics, setReviewingRubrics] = useState(false);
-  const [rubricAiReview, setRubricAiReview] = useState(null);
+  const [rubricAiReview, setRubricAiReview] = useState(() => {
+    if (isEdit) return null;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftStorageKey) || 'null');
+      return saved?.rubricAiReview || null;
+    } catch {
+      return null;
+    }
+  });
   const [rubricReviewError, setRubricReviewError] = useState('');
   const [rubricCardError, setRubricCardError] = useState('');
   const isApplyingSuggestionRef = useRef(false);
+
+  useEffect(() => {
+    if (isEdit || createdModule) return;
+    try {
+      sessionStorage.setItem(draftStorageKey, JSON.stringify({ form, rubricAiReview }));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [isEdit, createdModule, form, rubricAiReview]);
 
   useEffect(() => {
     const requests = [client.get('/company/ai-models', { params: { include_global: 1 } })];
@@ -120,7 +146,7 @@ export default function CompanyAssessmentModuleFormPage() {
           const matched = defaultModelId && items.find((it) => String(it.id) === String(defaultModelId));
           setForm((f) => ({
             ...f,
-            ai_model_id: matched ? String(matched.id) : String(items[0].id),
+            ai_model_id: matched ? String(matched.id) : (f.ai_model_id || String(items[0].id)),
           }));
         }
       })
@@ -461,6 +487,7 @@ export default function CompanyAssessmentModuleFormPage() {
         navigate('/company/assessment-modules');
       } else {
         const res = await client.post('/company/owned-assessment-modules', payload);
+        sessionStorage.removeItem(draftStorageKey);
         setCreatedModule(res.data.data);
         setShowCreatedModal(true);
       }
