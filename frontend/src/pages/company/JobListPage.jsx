@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import usePagedList from '../../hooks/usePagedList';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
 import { EMPLOYMENT_TYPES, JOB_STATUSES, labelOf } from '../../utils/options';
+import { collectSuggestions } from '../../utils/suggestions';
 import {
   Alert, Badge, Button, Card, Input, Modal, PageHeader, Pagination, Select, Table,
 } from '../../components/ui';
@@ -21,6 +23,32 @@ export default function JobListPage() {
   const { items: rows, pagination, filters, loading, error: queryError, updateFilters, changePage, reload } = usePagedList(
     '/company/jobs',
     { search: '', status: '' }
+  );
+  const [knownJobs, setKnownJobs] = useState([]);
+  const debouncedSearch = useDebouncedValue(searchText, 250);
+  const isFirstRun = useRef(true);
+
+  useEffect(() => {
+    if (rows.length > 0) {
+      setKnownJobs((prev) => {
+        const map = new Map(prev.map((j) => [j.id, j]));
+        rows.forEach((r) => map.set(r.id, r));
+        return Array.from(map.values());
+      });
+    }
+  }, [rows]);
+
+  useEffect(() => {
+    if (isFirstRun.current) {
+      isFirstRun.current = false;
+      return;
+    }
+    updateFilters({ search: debouncedSearch });
+  }, [debouncedSearch]);
+
+  const jobSuggestions = useMemo(
+    () => collectSuggestions(knownJobs, [(j) => j.title, (j) => j.location]),
+    [knownJobs]
   );
 
   // Set loading in event handlers (not inside the effect)
@@ -92,6 +120,11 @@ export default function JobListPage() {
       <Card>
         <form className="filter-bar" onSubmit={applySearch}>
           <Input name="search" placeholder="Search by title" value={searchText}
+            suggestions={jobSuggestions}
+            onSelectSuggestion={(val) => {
+              setSearchText(val);
+              updateFilters({ search: val });
+            }}
             onChange={(e) => setSearchText(e.target.value)} />
           <Select name="status" value={filters.status} onChange={changeStatus} options={STATUS_FILTER} />
           <Button type="submit">Search</Button>

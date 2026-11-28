@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import client from '../../api/client';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
 import { formatSalaryRange } from '../../utils/salary';
+import { collectSuggestions } from '../../utils/suggestions';
 import { MetricCard } from './DashboardCharts';
 import { Button, Card, Input, Select } from '../ui';
 
@@ -18,6 +20,61 @@ export default function StudentDashboardView({ data }) {
   const [maxSalary, setMaxSalary] = useState('');
   const [searchResults, setSearchResults] = useState(null);
   const [searching, setSearching] = useState(false);
+
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
+  const debouncedMinSalary = useDebouncedValue(minSalary, 300);
+  const debouncedMaxSalary = useDebouncedValue(maxSalary, 300);
+
+  const jobSuggestions = useMemo(
+    () => collectSuggestions(
+      [...(recommended_jobs || []), ...(searchResults || [])],
+      [(j) => j.title, (j) => j.location, (j) => j.company_name]
+    ),
+    [recommended_jobs, searchResults]
+  );
+
+  useEffect(() => {
+    const hasActiveFilter = Boolean(
+      debouncedSearchTerm.trim() || employmentType || debouncedMinSalary || debouncedMaxSalary
+    );
+    if (!hasActiveFilter) {
+      setSearchResults(null);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    client.get('/student/jobs', {
+      params: {
+        search: debouncedSearchTerm.trim(),
+        employment_type: employmentType,
+        min_salary: debouncedMinSalary,
+        max_salary: debouncedMaxSalary,
+        per_page: 6,
+      },
+    })
+      .then((res) => {
+        if (cancelled) return;
+        const items = (res.data?.data?.data || res.data?.data || []).map((j) => ({
+          id: j.id,
+          title: j.title,
+          company_name: j.company?.name || j.company_name || 'Company',
+          location: j.location || 'Remote / Flexible',
+          employment_type: j.employment_type,
+          salary_min: j.salary_min,
+          salary_max: j.salary_max,
+          closing_date: j.closing_date || '-',
+          has_applied: Boolean(j.has_applied),
+        }));
+        setSearchResults(items);
+      })
+      .catch(() => {
+        if (!cancelled) setSearchResults(null);
+      })
+      .finally(() => {
+        if (!cancelled) setSearching(false);
+      });
+    return () => { cancelled = true; };
+  }, [debouncedSearchTerm, employmentType, debouncedMinSalary, debouncedMaxSalary]);
 
   const handleJobSearch = async (e) => {
     e.preventDefault();
@@ -473,6 +530,8 @@ export default function StudentDashboardView({ data }) {
               name="search"
               placeholder="Search job title, skill, or location..."
               value={searchTerm}
+              suggestions={jobSuggestions}
+              onSelectSuggestion={(val) => setSearchTerm(val)}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
             <Select

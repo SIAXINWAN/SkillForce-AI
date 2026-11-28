@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import usePagedList from '../../hooks/usePagedList';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
 import { formatSalaryRange } from '../../utils/salary';
+import { collectSuggestions } from '../../utils/suggestions';
 import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
 
 export default function JobBoardPage() {
@@ -10,9 +12,42 @@ export default function JobBoardPage() {
   const [search, setSearch] = useState('');
   const [minSalary, setMinSalary] = useState('');
   const [maxSalary, setMaxSalary] = useState('');
+  const [knownJobs, setKnownJobs] = useState([]);
+  const debouncedSearch = useDebouncedValue(search, 250);
+  const debouncedMinSalary = useDebouncedValue(minSalary, 300);
+  const debouncedMaxSalary = useDebouncedValue(maxSalary, 300);
+  const isFirstRun = useRef(true);
+
   const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
     '/student/jobs',
     { search: '', employment_type: '', min_salary: '', max_salary: '' }
+  );
+
+  useEffect(() => {
+    if (rows.length > 0) {
+      setKnownJobs((prev) => {
+        const map = new Map(prev.map((j) => [j.id, j]));
+        rows.forEach((r) => map.set(r.id, r));
+        return Array.from(map.values());
+      });
+    }
+  }, [rows]);
+
+  useEffect(() => {
+    if (isFirstRun.current) {
+      isFirstRun.current = false;
+      return;
+    }
+    updateFilters({
+      search: debouncedSearch,
+      min_salary: debouncedMinSalary,
+      max_salary: debouncedMaxSalary,
+    });
+  }, [debouncedSearch, debouncedMinSalary, debouncedMaxSalary]);
+
+  const jobSuggestions = useMemo(
+    () => collectSuggestions(knownJobs, [(j) => j.title, (j) => j.location, (j) => j.company?.name]),
+    [knownJobs]
   );
 
   const submitSearch = (event) => {
@@ -41,6 +76,11 @@ export default function JobBoardPage() {
             name="search"
             placeholder="Search title or location"
             value={search}
+            suggestions={jobSuggestions}
+            onSelectSuggestion={(val) => {
+              setSearch(val);
+              updateFilters({ search: val });
+            }}
             onChange={(event) => setSearch(event.target.value)}
             style={{ minWidth: 180 }}
           />

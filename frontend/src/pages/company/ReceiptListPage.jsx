@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { collectSuggestions } from '../../utils/suggestions';
 import {
     Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
 } from '../../components/ui';
@@ -25,6 +26,22 @@ export default function ReceiptListPage() {
     const [statusFilter, setStatusFilter] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
+    const [knownRows, setKnownRows] = useState([]);
+
+    useEffect(() => {
+        if (rows.length > 0) {
+            setKnownRows((prev) => {
+                const map = new Map(prev.map((r) => [r.id, r]));
+                rows.forEach((r) => map.set(r.id, r));
+                return Array.from(map.values());
+            });
+        }
+    }, [rows]);
+
+    const receiptSuggestions = useMemo(
+        () => collectSuggestions(knownRows, [(r) => r.title, (r) => r.student_name]),
+        [knownRows]
+    );
 
     const load = useCallback(async () => {
         try {
@@ -120,6 +137,8 @@ export default function ReceiptListPage() {
                         name="search"
                         placeholder="Search by assignment title or student name"
                         value={searchText}
+                        suggestions={receiptSuggestions}
+                        onSelectSuggestion={(val) => setSearchText(val)}
                         onChange={(e) => setSearchText(e.target.value)}
                         style={{ flex: '1 1 220px', minWidth: 200 }}
                     />

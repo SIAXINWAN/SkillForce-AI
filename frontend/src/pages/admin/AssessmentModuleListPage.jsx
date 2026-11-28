@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import client from '../../api/client';
 import usePagedList from '../../hooks/usePagedList';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { parseApiError } from '../../utils/apiError';
 import { ACTIVE_STATUSES } from '../../utils/options';
+import { collectSuggestions } from '../../utils/suggestions';
 import {
   Alert, Badge, Button, Card, Input, Modal, PageHeader, Pagination, Select, Table,
 } from '../../components/ui';
@@ -14,6 +16,32 @@ export default function AssessmentModuleListPage() {
   const navigate = useNavigate();
   const list = usePagedList('/admin/assessment-modules', { search: '', status: '' });
   const [searchText, setSearchText] = useState('');
+  const [knownItems, setKnownItems] = useState([]);
+  const debouncedSearch = useDebouncedValue(searchText, 250);
+  const isFirstRun = useRef(true);
+
+  useEffect(() => {
+    if (list.items.length > 0) {
+      setKnownItems((prev) => {
+        const map = new Map(prev.map((m) => [m.id, m]));
+        list.items.forEach((m) => map.set(m.id, m));
+        return Array.from(map.values());
+      });
+    }
+  }, [list.items]);
+
+  useEffect(() => {
+    if (isFirstRun.current) {
+      isFirstRun.current = false;
+      return;
+    }
+    list.updateFilters({ search: debouncedSearch });
+  }, [debouncedSearch]);
+
+  const moduleSuggestions = useMemo(
+    () => collectSuggestions(knownItems, [(m) => m.name, (m) => m.ai_model?.name]),
+    [knownItems]
+  );
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
   const [toDelete, setToDelete] = useState(null);
@@ -75,6 +103,11 @@ export default function AssessmentModuleListPage() {
       <Card>
         <form className="filter-bar" onSubmit={applySearch}>
           <Input name="search" placeholder="Search by name" value={searchText}
+            suggestions={moduleSuggestions}
+            onSelectSuggestion={(val) => {
+              setSearchText(val);
+              list.updateFilters({ search: val });
+            }}
             onChange={(e) => setSearchText(e.target.value)} />
           <Select name="status" value={list.filters.status} options={STATUS_FILTER}
             onChange={(e) => list.updateFilters({ status: e.target.value })} />

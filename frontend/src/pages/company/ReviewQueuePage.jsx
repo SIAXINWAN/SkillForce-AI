@@ -1,7 +1,8 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
+import {collectSuggestions} from '../../utils/suggestions';
 import {
     Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
 } from '../../components/ui';
@@ -26,6 +27,22 @@ export default function ReviewQueuePage() {
     const [notice] = useState('');
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
+    const [knownRows, setKnownRows] = useState([]);
+
+    useEffect(() => {
+        if (rows.length > 0) {
+            setKnownRows((prev) => {
+                const map = new Map(prev.map((r) => [r.id, r]));
+                rows.forEach((r) => map.set(r.id, r));
+                return Array.from(map.values());
+            });
+        }
+    }, [rows]);
+
+    const taskSuggestions = useMemo(
+        () => collectSuggestions(knownRows, [(r) => r.title, (r) => r.order?.client_name]),
+        [knownRows]
+    );
 
     const load = useCallback(async () => {
         try {
@@ -78,6 +95,8 @@ export default function ReviewQueuePage() {
                     applyFilters();
                 }}>
                     <Input name="search" placeholder="Search by task title" value={searchText}
+                           suggestions={taskSuggestions}
+                           onSelectSuggestion={(val) => setSearchText(val)}
                            onChange={(e) => setSearchText(e.target.value)}/>
                     <Select name="status" value={statusFilter}
                             options={STATUS_OPTIONS}

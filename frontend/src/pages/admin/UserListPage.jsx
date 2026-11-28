@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import client from '../../api/client';
 import UserDetailModal from '../../components/admin/UserDetailModal';
 import usePagedList from '../../hooks/usePagedList';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
 import { USER_ROLES, USER_STATUSES } from '../../utils/options';
+import { collectSuggestions } from '../../utils/suggestions';
 import {
   Alert, Badge, Button, Card, Input, Modal, PageHeader, Pagination, Select, Table,
 } from '../../components/ui';
@@ -15,6 +17,32 @@ const STATUS_FILTER = [{ value: '', label: 'All statuses' }, ...USER_STATUSES];
 export default function UserListPage() {
   const list = usePagedList('/admin/users', { search: '', role: '', status: '' });
   const [searchText, setSearchText] = useState('');
+  const [knownUsers, setKnownUsers] = useState([]);
+  const debouncedSearch = useDebouncedValue(searchText, 250);
+  const isFirstRun = useRef(true);
+
+  useEffect(() => {
+    if (list.items.length > 0) {
+      setKnownUsers((prev) => {
+        const map = new Map(prev.map((u) => [u.id, u]));
+        list.items.forEach((u) => map.set(u.id, u));
+        return Array.from(map.values());
+      });
+    }
+  }, [list.items]);
+
+  useEffect(() => {
+    if (isFirstRun.current) {
+      isFirstRun.current = false;
+      return;
+    }
+    list.updateFilters({ search: debouncedSearch });
+  }, [debouncedSearch]);
+
+  const userSuggestions = useMemo(
+    () => collectSuggestions(knownUsers, [(u) => u.name, (u) => u.email, (u) => u.company_name]),
+    [knownUsers]
+  );
   const [viewId, setViewId] = useState(null);
   const [target, setTarget] = useState(null); // the user whose status is about to change
   const [saving, setSaving] = useState(false);
@@ -100,6 +128,11 @@ export default function UserListPage() {
             name="search"
             placeholder="Search by name, email or company"
             value={searchText}
+            suggestions={userSuggestions}
+            onSelectSuggestion={(val) => {
+              setSearchText(val);
+              list.updateFilters({ search: val });
+            }}
             onChange={(e) => setSearchText(e.target.value)}
           />
           <Select
