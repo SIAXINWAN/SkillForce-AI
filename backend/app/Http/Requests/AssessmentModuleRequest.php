@@ -30,7 +30,7 @@ class AssessmentModuleRequest extends FormRequest
             'pass_threshold' => ['required', 'numeric', 'between:0,100'],
             'status' => ['required', 'in:active,inactive'],
             'sop_sequence' => ['nullable', 'array'],
-            'sop_sequence.*' => ['string', 'max:100'],
+            'sop_sequence.*' => ['string', 'max:1000'],
             'attempt_limit' => ['nullable', 'string', 'in:one,many,two,three'],
             'result_policy' => ['nullable', 'string', 'in:highest,last,latest'],
         ];

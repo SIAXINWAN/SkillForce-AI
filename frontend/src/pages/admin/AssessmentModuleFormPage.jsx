@@ -510,8 +510,8 @@ export default function AssessmentModuleFormPage() {
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
                 {[
-                  { id: 'ppe', label: 'Safety PPE / Tool Grip' },
-                  { id: 'sop', label: 'Multi-Step Wiring SOP' },
+                  { id: 'ppe', label: 'Single Action (e.g., PPE / Posture)' },
+                  { id: 'sop', label: 'Sequential Steps (e.g., Wiring / Assembly)' },
                 ].map((item) => (
                   <button
                     key={item.id}

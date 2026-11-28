@@ -4,7 +4,7 @@ import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { ACTIVE_STATUSES } from '../../utils/options';
 import {
-  Alert, Button, Card, Input, Modal, PageHeader, Select, Textarea,
+  Alert, Button, Card, InfoButton, Input, Modal, PageHeader, Select, Textarea,
 } from '../../components/ui';
 
 const DEFAULT_SINGLE_ACTION_RUBRICS = [
@@ -111,7 +111,9 @@ export default function CompanyAssessmentModuleFormPage() {
             pass_threshold: m.pass_threshold,
             status: m.status,
             target_label: m.target_label || m.ai_model?.target_label || '',
-            sop_sequence_text: Array.isArray(m.sop_sequence) ? m.sop_sequence.join(', ') : '',
+            sop_sequence_text: Array.isArray(m.sop_sequence)
+              ? m.sop_sequence.join(m.evaluation_engine === 'video_vlm' ? '\n' : ', ')
+              : '',
             scoring_rubrics: Array.isArray(m.scoring_rubrics) ? m.scoring_rubrics : [],
           });
         } else if (items.length > 0) {
@@ -351,14 +353,18 @@ export default function CompanyAssessmentModuleFormPage() {
 
     let sopArray = null;
     if (form.assessment_type === 'sop_sequence') {
+      const isVideoVlm = form.evaluation_engine === 'video_vlm';
       sopArray = form.sop_sequence_text
-        .split(/[,，\n]/)
+        .split(isVideoVlm ? /\r?\n/ : /[,，\n]/)
         .map((s) => s.trim())
         .filter(Boolean);
 
-      if (sopArray.length < 2) {
+      const minSteps = isVideoVlm ? 1 : 2;
+      if (sopArray.length < minSteps) {
         setError({
-          message: 'SOP Sequence assessment requires at least 2 sequential steps.',
+          message: isVideoVlm
+            ? 'Please enter at least one sequential workflow step or paragraph.'
+            : 'SOP Sequence assessment requires at least 2 sequential steps.',
           errors: {},
         });
         setSaving(false);
@@ -538,8 +544,8 @@ export default function CompanyAssessmentModuleFormPage() {
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
                 {[
-                  { id: 'ppe', label: 'Safety PPE / Tool Grip' },
-                  { id: 'sop', label: 'Multi-Step Wiring SOP' },
+                  { id: 'ppe', label: 'Single Action (e.g., PPE / Posture)' },
+                  { id: 'sop', label: 'Sequential Steps (e.g., Wiring / Assembly)' },
                   { id: 'nomodel', label: 'No Trained Model Yet' },
                 ].map((item) => (
                   <button
@@ -806,38 +812,51 @@ export default function CompanyAssessmentModuleFormPage() {
             {/* SOP Sequence Configuration (Only shown in SOP Workflow mode) */}
             {form.assessment_type === 'sop_sequence' && (
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
                     SOP Sequential Workflow Steps <span style={{ color: 'var(--color-danger)' }}>*</span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => toggleTooltip('sop')}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#2563eb',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      padding: '0 4px',
-                    }}
-                    title="Click to view explanation"
-                  >
-                    ⓘ
-                  </button>
+                  <InfoButton title="SOP Sequential Workflow Guide" label="Example">
+                    <p style={{ margin: '0 0 8px' }}>
+                      Describe the ordered steps the candidate must perform from start to finish.
+                    </p>
+                    {form.evaluation_engine === 'video_vlm' ? (
+                      <div style={{ background: '#f8fafc', padding: '8px 10px', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                        <strong>Example (one step per line or full paragraph):</strong>
+                        <div style={{ marginTop: 4, color: '#475569' }}>
+                          Step 1: Stand upright so full upper body is visible.<br />
+                          Step 2: Put on safety gear or show fingers 1 to 10 in sequence.
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ background: '#f8fafc', padding: '8px 10px', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                        <strong>Example (comma-separated trained classes):</strong>
+                        <div style={{ marginTop: 4, color: '#475569' }}>
+                          Bare hands ready, Put on safety goggles, Grip tool properly
+                        </div>
+                      </div>
+                    )}
+                  </InfoButton>
                 </div>
-                {activeTooltip === 'sop' && (
-                  <div style={{ marginBottom: 6, padding: '8px 12px', background: '#eff6ff', borderRadius: 6, fontSize: '12px', color: '#1e40af', border: '1px solid #bfdbfe' }}>
-                    In Sequential SOP mode, candidates must complete each step in order. The SkillCam dynamically shifts target from Step 1 to Step 2 to Step 3. No static target label is required.
-                  </div>
+
+                {form.evaluation_engine === 'video_vlm' ? (
+                  <Textarea
+                    name="sop_sequence_text"
+                    rows={4}
+                    value={form.sop_sequence_text}
+                    placeholder={'Describe the ordered steps (one step per line or a full paragraph).\nExample:\nStep 1: Stand upright in front of the camera.\nStep 2: Perform each required action in sequence.'}
+                    onChange={onChange}
+                    required
+                  />
+                ) : (
+                  <Input
+                    name="sop_sequence_text"
+                    value={form.sop_sequence_text}
+                    placeholder="e.g. Bare hands ready, Put on safety goggles, Grip tool properly (comma-separated)"
+                    onChange={onChange}
+                    required
+                  />
                 )}
-                <Input
-                  name="sop_sequence_text"
-                  value={form.sop_sequence_text}
-                  placeholder="e.g. Bare hands ready, Put on safety goggles, Grip tool properly (comma-separated)"
-                  onChange={onChange}
-                  required
-                />
 
                 {form.evaluation_engine !== 'video_vlm' && modelLabels.length > 0 && (
                   <div style={{ marginTop: 8, padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
@@ -909,9 +928,18 @@ export default function CompanyAssessmentModuleFormPage() {
             <div id="scoring-rubrics-card" style={{ padding: '16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
                 <div>
-                  <label style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', margin: 0, display: 'block' }}>
-                    Quality Standards &amp; Scoring Rubrics
-                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <label style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                      Quality Standards &amp; Scoring Rubrics
+                    </label>
+                    <InfoButton title="Quality Standards & Scoring Rubrics" label="Guide">
+                      <ul style={{ margin: 0, paddingLeft: 16 }}>
+                        <li><strong>100% Weight:</strong> All rubric weights must add up to 100%.</li>
+                        <li><strong>Load Standard TVET Rubrics:</strong> Quickly fills pre-approved industry criteria.</li>
+                        <li><strong>Check Clarity:</strong> Reviews custom criteria for clarity before saving.</li>
+                      </ul>
+                    </InfoButton>
+                  </div>
                   <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
                     Define specific evaluation criteria used to grade candidate performance.
                   </div>
@@ -1100,7 +1128,7 @@ export default function CompanyAssessmentModuleFormPage() {
                         onClick={applyAllAiSuggestions}
                         style={{ fontSize: '11.5px', background: '#0284c7', borderColor: '#0284c7' }}
                       >
-                        ✨ Apply All AI Suggestions
+                        Apply Suggestions
                       </Button>
                       <button
                         type="button"
@@ -1140,7 +1168,7 @@ export default function CompanyAssessmentModuleFormPage() {
                           >
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                               <span style={{ fontWeight: 700, color: '#1e293b' }}>
-                                #{i + 1} {item.title} ({item.weight}%)
+                                #{i + 1} {form.scoring_rubrics[i]?.title || item.title} ({form.scoring_rubrics[i]?.weight ?? item.weight}%)
                               </span>
                               <span
                                 style={{
