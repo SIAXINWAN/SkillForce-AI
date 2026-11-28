@@ -42,6 +42,7 @@ export default function JobFormPage() {
   const [selected, setSelected] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [engineFilter, setEngineFilter] = useState('all'); // 'all' | 'teachable_machine' | 'video_vlm'
   const [error, setError] = useState({ message: '', errors: {} });
 
   useEffect(() => {
@@ -202,15 +203,58 @@ export default function JobFormPage() {
           <Textarea label="Requirements" name="requirements" value={form.requirements}
             onChange={onChange} error={fieldError('requirements')} />
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '20px 0 10px' }}>
-            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>SkillCam Assessment Modules</h2>
-            <span className="text-muted" style={{ fontSize: '12px' }}>
-              Select visual skills required or evaluated for this job vacancy
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, margin: '20px 0 12px' }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>SkillCam Assessment Modules</h2>
+              <span className="text-muted" style={{ fontSize: '12px' }}>
+                Select visual skills required or evaluated for this job vacancy
+              </span>
+            </div>
+            {catalogue.length > 0 && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {[
+                  { id: 'all', label: `All (${catalogue.length})` },
+                  {
+                    id: 'teachable_machine',
+                    label: `Trained Vision Model (${catalogue.filter((m) => m.evaluation_engine !== 'video_vlm').length})`,
+                  },
+                  {
+                    id: 'video_vlm',
+                    label: `Video Criteria (${catalogue.filter((m) => m.evaluation_engine === 'video_vlm').length})`,
+                  },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setEngineFilter(opt.id)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      border: '1px solid',
+                      borderColor: engineFilter === opt.id ? '#2563eb' : '#cbd5e1',
+                      background: engineFilter === opt.id ? '#eff6ff' : '#ffffff',
+                      color: engineFilter === opt.id ? '#1d4ed8' : '#475569',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           {catalogue.length === 0 && <div className="text-muted">No assessment modules available.</div>}
-          {catalogue.map((m) => {
+          {catalogue
+            .filter((m) => {
+              if (engineFilter === 'video_vlm') return m.evaluation_engine === 'video_vlm';
+              if (engineFilter === 'teachable_machine') return m.evaluation_engine !== 'video_vlm';
+              return true;
+            })
+            .map((m) => {
             const sel = selected[m.id];
+            const isVideoCriteria = m.evaluation_engine === 'video_vlm';
             return (
               <div className={`module-row ${sel ? 'selected' : ''}`} key={m.id}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 260px' }}>
@@ -224,19 +268,17 @@ export default function JobFormPage() {
                   <label htmlFor={`mod-${m.id}`} style={{ cursor: 'pointer', margin: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{m.name}</span>
-                      {m.evaluation_engine === 'video_vlm' && (
-                        <span style={{
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          padding: '2px 7px',
-                          borderRadius: 999,
-                          background: '#f5f3ff',
-                          color: '#6d28d9',
-                          border: '1px solid #ddd6fe',
-                        }}>
-                          🎬 Zero-Training Video AI
-                        </span>
-                      )}
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        background: isVideoCriteria ? '#f5f3ff' : '#eff6ff',
+                        color: isVideoCriteria ? '#6d28d9' : '#1d4ed8',
+                        border: isVideoCriteria ? '1px solid #ddd6fe' : '1px solid #bfdbfe',
+                      }}>
+                        {isVideoCriteria ? 'Video Criteria' : 'Trained Vision Model'}
+                      </span>
                     </div>
                     <div className="text-muted" style={{ fontSize: '12px' }}>{m.instruction}</div>
                   </label>
