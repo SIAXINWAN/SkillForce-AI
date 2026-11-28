@@ -32,6 +32,16 @@ class JobVacancyController extends Controller
                   });
             });
         }
+        $maxSalary = $request->query('max_salary');
+        if ($maxSalary !== null && $maxSalary !== '' && is_numeric($maxSalary)) {
+            $ceiling = (float) $maxSalary;
+            $query->where(function ($q) use ($ceiling) {
+                $q->where('salary_min', '<=', $ceiling)
+                  ->orWhere(function ($sub) use ($ceiling) {
+                      $sub->whereNull('salary_min')->where('salary_max', '<=', $ceiling);
+                  });
+            });
+        }
 
         return $this->paginated($query->latest('id')->paginate(15), JobVacancyResource::class);
     }

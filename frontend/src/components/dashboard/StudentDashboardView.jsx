@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import client from '../../api/client';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
-import { formatSalaryRange, SALARY_FILTER_OPTIONS } from '../../utils/salary';
+import { formatSalaryRange } from '../../utils/salary';
 import { MetricCard } from './DashboardCharts';
 import { Button, Card, Input, Select } from '../ui';
 
@@ -15,6 +15,7 @@ export default function StudentDashboardView({ data }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [employmentType, setEmploymentType] = useState('');
   const [minSalary, setMinSalary] = useState('');
+  const [maxSalary, setMaxSalary] = useState('');
   const [searchResults, setSearchResults] = useState(null);
   const [searching, setSearching] = useState(false);
 
@@ -27,6 +28,7 @@ export default function StudentDashboardView({ data }) {
           search: searchTerm.trim(),
           employment_type: employmentType,
           min_salary: minSalary,
+          max_salary: maxSalary,
           per_page: 6,
         },
       });
@@ -53,6 +55,7 @@ export default function StudentDashboardView({ data }) {
     setSearchTerm('');
     setEmploymentType('');
     setMinSalary('');
+    setMaxSalary('');
     setSearchResults(null);
   };
 
@@ -478,11 +481,24 @@ export default function StudentDashboardView({ data }) {
               onChange={(e) => setEmploymentType(e.target.value)}
               options={[{ value: '', label: 'All Employment Types' }, ...EMPLOYMENT_TYPES]}
             />
-            <Select
+            <Input
               name="min_salary"
+              type="number"
+              min="0"
+              max={maxSalary || undefined}
+              step="100"
+              placeholder="Min Salary (RM)"
               value={minSalary}
               onChange={(e) => setMinSalary(e.target.value)}
-              options={SALARY_FILTER_OPTIONS}
+            />
+            <Input
+              name="max_salary"
+              type="number"
+              min={minSalary || '0'}
+              step="100"
+              placeholder="Max Salary (RM)"
+              value={maxSalary}
+              onChange={(e) => setMaxSalary(e.target.value)}
             />
             <div className="student-job-search-actions">
               <Button type="submit" variant="primary" disabled={searching}>

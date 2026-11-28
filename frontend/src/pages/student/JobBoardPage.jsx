@@ -2,33 +2,33 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import usePagedList from '../../hooks/usePagedList';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
-import { formatSalaryRange, SALARY_FILTER_OPTIONS } from '../../utils/salary';
+import { formatSalaryRange } from '../../utils/salary';
 import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
 
 export default function JobBoardPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const [minSalary, setMinSalary] = useState('');
+  const [maxSalary, setMaxSalary] = useState('');
   const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
     '/student/jobs',
-    { search: '', employment_type: '', min_salary: '' }
+    { search: '', employment_type: '', min_salary: '', max_salary: '' }
   );
 
   const submitSearch = (event) => {
     event.preventDefault();
-    updateFilters({ search });
+    updateFilters({ search, min_salary: minSalary, max_salary: maxSalary });
   };
 
   const changeType = (event) => {
     updateFilters({ employment_type: event.target.value });
   };
 
-  const changeMinSalary = (event) => {
-    updateFilters({ min_salary: event.target.value });
-  };
-
   const clearFilters = () => {
     setSearch('');
-    updateFilters({ search: '', employment_type: '', min_salary: '' });
+    setMinSalary('');
+    setMaxSalary('');
+    updateFilters({ search: '', employment_type: '', min_salary: '', max_salary: '' });
   };
 
   return (
@@ -36,14 +36,43 @@ export default function JobBoardPage() {
       <PageHeader title="Job Board" />
       <Alert>{error}</Alert>
       <Card>
-        <form className="filter-bar" onSubmit={submitSearch}>
-          <Input name="search" placeholder="Search title or location" value={search} onChange={(event) => setSearch(event.target.value)} />
-          <Select name="employment_type" value={filters.employment_type} onChange={changeType}
-            options={[{ value: '', label: 'All employment types' }, ...EMPLOYMENT_TYPES]} />
-          <Select name="min_salary" value={filters.min_salary} onChange={changeMinSalary}
-            options={SALARY_FILTER_OPTIONS} />
+        <form className="filter-bar" style={{ flexWrap: 'wrap' }} onSubmit={submitSearch}>
+          <Input
+            name="search"
+            placeholder="Search title or location"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            style={{ minWidth: 180 }}
+          />
+          <Select
+            name="employment_type"
+            value={filters.employment_type}
+            onChange={changeType}
+            options={[{ value: '', label: 'All employment types' }, ...EMPLOYMENT_TYPES]}
+          />
+          <Input
+            name="min_salary"
+            type="number"
+            min="0"
+            max={maxSalary || undefined}
+            step="100"
+            placeholder="Min Salary (RM)"
+            value={minSalary}
+            onChange={(event) => setMinSalary(event.target.value)}
+            style={{ minWidth: 130 }}
+          />
+          <Input
+            name="max_salary"
+            type="number"
+            min={minSalary || '0'}
+            step="100"
+            placeholder="Max Salary (RM)"
+            value={maxSalary}
+            onChange={(event) => setMaxSalary(event.target.value)}
+            style={{ minWidth: 130 }}
+          />
           <Button type="submit" variant="primary">Search</Button>
-          {(filters.search || filters.employment_type || filters.min_salary) && (
+          {(filters.search || filters.employment_type || filters.min_salary || filters.max_salary) && (
             <Button type="button" variant="secondary" onClick={clearFilters}>Clear</Button>
           )}
         </form>
