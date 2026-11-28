@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import SkillCamRunner from '../../components/skillcam/SkillCamRunner';
@@ -10,9 +10,12 @@ import { Alert, Badge, Button, Card, Modal, PageHeader, Table } from '../../comp
 export default function AssessmentPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [notice, setNotice] = useState('');
+  const [submitError, setSubmitError] = useState('');
   const [active, setActive] = useState(null);
   const [confirmModule, setConfirmModule] = useState(null);
+  const [confirmFinalSubmit, setConfirmFinalSubmit] = useState(false);
 
   const {
     data,
@@ -34,7 +37,22 @@ export default function AssessmentPage() {
     },
   });
 
-  const error = queryError ? parseApiError(queryError).message : '';
+  const finalSubmitMutation = useMutation({
+    mutationFn: async () => (await client.post(`/student/applications/${id}/assessments/submit`)).data,
+    onSuccess: (res) => {
+      setConfirmFinalSubmit(false);
+      setSubmitError('');
+      setNotice(res.message || 'Assessment submitted to employer. Your scores are now locked.');
+      queryClient.invalidateQueries({ queryKey: ['student-application-assessment', id] });
+      queryClient.invalidateQueries({ queryKey: ['student-application', id] });
+    },
+    onError: (err) => {
+      setConfirmFinalSubmit(false);
+      setSubmitError(parseApiError(err).message);
+    },
+  });
+
+  const error = submitError || (queryError ? parseApiError(queryError).message : '');
 
   const handleCompleted = (payload) => {
     const r = payload.result;
@@ -77,7 +95,9 @@ export default function AssessmentPage() {
     );
   }
 
-  const closed = ['hired', 'rejected'].includes(data.application_status);
+  const closed = Boolean(data.assessments_locked) || ['interviewing', 'hired', 'rejected'].includes(data.application_status);
+  const isSubmitted = Boolean(data.assessments_submitted_at);
+  const canFinalSubmit = Boolean(data.assessment_complete) && !closed && !isSubmitted;
 
   if (active) {
     return (
@@ -208,7 +228,64 @@ export default function AssessmentPage() {
       />
       <Alert type="success">{notice}</Alert>
       <Alert>{error}</Alert>
-      {closed && <Alert>The assessment is closed because this application is {data.application_status}.</Alert>}
+      {closed && !isSubmitted && (
+        <Alert>
+          {data.closing_date_passed
+            ? `Assessments are closed because this job's closing date (${data.closing_date}) has passed.`
+            : `The assessment is closed because this application is ${data.application_status}.`}
+        </Alert>
+      )}
+
+      {isSubmitted && (
+        <Card
+          style={{
+            marginBottom: 16,
+            background: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <strong style={{ color: '#166534', fontSize: 14.5 }}>
+                ✓ Assessment Submitted &amp; Locked
+              </strong>
+              <div style={{ fontSize: 13, color: '#15803d', marginTop: 2 }}>
+                Your final SkillCam scores have been sent to the employer. Retakes are now locked.
+              </div>
+            </div>
+            <Badge status="completed" />
+          </div>
+        </Card>
+      )}
+
+      {canFinalSubmit && (
+        <Card
+          style={{
+            marginBottom: 16,
+            background: '#eff6ff',
+            border: '1px solid #93c5fd',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div style={{ flex: '1 1 280px' }}>
+              <strong style={{ color: '#1e3a8a', fontSize: 14.5 }}>
+                Ready to Submit Your Final Assessment?
+              </strong>
+              <div style={{ fontSize: 13, color: '#1e40af', marginTop: 3, lineHeight: 1.5 }}>
+                All required modules are complete. You can still retake eligible modules to improve your score, or submit now to lock your final results and notify the employer.
+              </div>
+            </div>
+            <Button
+              variant="primary"
+              onClick={() => setConfirmFinalSubmit(true)}
+              disabled={finalSubmitMutation.isPending}
+              style={{ flexShrink: 0 }}
+            >
+              {finalSubmitMutation.isPending ? 'Submitting...' : 'Submit Final Assessment'}
+            </Button>
+          </div>
+        </Card>
+      )}
 
       <Card title="Before you start">
         <ul style={{ margin: 0, paddingLeft: 20 }}>
@@ -216,10 +293,13 @@ export default function AssessmentPage() {
           <li>Use a well-lit place and keep the camera steady.</li>
           <li>Stay inside the frame and complete the practical skill. (You can submit early once finished).</li>
           <li>Check each module&apos;s attempt rule and passing score below before starting.</li>
+          {data.closing_date && (
+            <li>Job closing date: <strong>{data.closing_date}</strong> (assessments close automatically after this date).</li>
+          )}
         </ul>
         <p style={{ marginTop: 10, marginBottom: 0 }}>
           Assessment status:{' '}
-          <Badge status={data.assessment_complete ? 'completed' : 'pending'} />
+          <Badge status={isSubmitted ? 'completed' : data.assessment_complete ? 'submitted' : 'pending'} />
         </p>
       </Card>
 
@@ -228,6 +308,24 @@ export default function AssessmentPage() {
       <Card>
         <Table columns={columns} rows={data.modules} emptyText="This job has no SkillCam assessment." />
       </Card>
+
+      {/* Confirmation modal for Final Assessment Submit */}
+      {confirmFinalSubmit && (
+        <Modal
+          title="Submit Final Assessment to Employer?"
+          confirmText={finalSubmitMutation.isPending ? 'Submitting...' : 'Confirm & Lock Scores'}
+          busy={finalSubmitMutation.isPending}
+          onClose={() => setConfirmFinalSubmit(false)}
+          onConfirm={() => finalSubmitMutation.mutate()}
+        >
+          <p style={{ margin: '0 0 10px', fontSize: 14, color: '#334155', lineHeight: 1.55 }}>
+            Once submitted, your SkillCam scores will be <strong>permanently locked</strong> and the employer will be notified to review your application.
+          </p>
+          <p style={{ margin: 0, fontSize: 13, color: '#64748b' }}>
+            You will no longer be able to retake any module for this application.
+          </p>
+        </Modal>
+      )}
 
       {/* Confirmation & Instruction Dialog before starting */}
       {confirmModule && (

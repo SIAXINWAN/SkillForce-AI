@@ -17,6 +17,8 @@ class ApplicationResource extends JsonResource
             'status' => (! $isCompany && $this->status === 'hold_kiv') ? 'pending' : $this->status,
             'cover_note' => $this->cover_note,
             'job_match_percent' => $this->job_match_percent !== null ? (float) $this->job_match_percent : null,
+            'assessments_submitted_at' => $this->assessments_submitted_at?->toISOString(),
+            'assessments_locked' => $this->areAssessmentsLocked(),
             // Internal notes are only visible to the company
             'company_notes' => $this->when($isCompany, $this->company_notes),
             // Students only see the interview while the status is "interviewing"

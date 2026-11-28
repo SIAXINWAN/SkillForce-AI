@@ -225,4 +225,93 @@ class JobAssessmentPolicyTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['target_label']);
     }
+
+    public function test_retakable_assessment_stays_unlocked_until_student_final_submit(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $company = User::create([
+            'name' => 'Retake Co',
+            'email' => 'retake-co@example.com',
+            'password' => Hash::make('password'),
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+        $student = User::create([
+            'name' => 'Retake Student',
+            'email' => 'retake-student@example.com',
+            'password' => Hash::make('password'),
+            'role' => 'student',
+            'status' => 'active',
+        ]);
+
+        $model = AiModel::create([
+            'name' => 'PPE Model',
+            'description' => 'Active',
+            'model_path' => '/tmp/model.json',
+            'metadata_path' => '/tmp/metadata.json',
+            'weights_path' => '/tmp/weights.bin',
+            'target_label' => 'Gloves',
+            'status' => 'active',
+        ]);
+        $module = AssessmentModule::create([
+            'ai_model_id' => $model->id,
+            'name' => 'Gloves Check',
+            'description' => 'Wear gloves',
+            'instruction' => 'Show gloves',
+            'duration_seconds' => 10,
+            'pass_threshold' => 70,
+            'status' => 'active',
+        ]);
+
+        $job = \App\Models\JobVacancy::create([
+            'company_id' => $company->id,
+            'title' => 'Technician',
+            'description' => 'Tech role',
+            'employment_type' => 'full_time',
+            'status' => 'open',
+            'closing_date' => now()->addDays(14)->format('Y-m-d'),
+        ]);
+        $job->assessmentModules()->attach($module->id, [
+            'weight' => 1,
+            'is_required' => true,
+            'attempt_limit' => 'many',
+            'result_policy' => 'best',
+            'notify_student_before_retake' => true,
+        ]);
+
+        $application = \App\Models\Application::create([
+            'job_vacancy_id' => $job->id,
+            'student_id' => $student->id,
+            'status' => 'pending',
+        ]);
+
+        // First attempt: complete but NOT locked because retakes are allowed
+        $first = $this->actingAs($student, 'sanctum')->postJson("/api/student/applications/{$application->id}/assessment-results", [
+            'assessment_module_id' => $module->id,
+            'frame_confidences' => [0.5, 0.5, 0.5, 0.5, 0.5],
+        ]);
+        $first->assertStatus(201);
+        $first->assertJsonPath('data.assessment_complete', true);
+        $first->assertJsonPath('data.assessments_locked', false);
+
+        // Retake succeeds before final submit
+        $retake = $this->actingAs($student, 'sanctum')->postJson("/api/student/applications/{$application->id}/assessment-results", [
+            'assessment_module_id' => $module->id,
+            'frame_confidences' => [0.95, 0.95, 0.95, 0.95, 0.95],
+        ]);
+        $retake->assertStatus(201);
+
+        // Student explicitly submits final assessment -> locks scores
+        $final = $this->actingAs($student, 'sanctum')->postJson("/api/student/applications/{$application->id}/assessments/submit");
+        $final->assertOk();
+        $final->assertJsonPath('data.assessments_locked', true);
+
+        // Further retake attempts are blocked
+        $blocked = $this->actingAs($student, 'sanctum')->postJson("/api/student/applications/{$application->id}/assessment-results", [
+            'assessment_module_id' => $module->id,
+            'frame_confidences' => [0.99, 0.99, 0.99, 0.99, 0.99],
+        ]);
+        $blocked->assertStatus(422);
+    }
 }

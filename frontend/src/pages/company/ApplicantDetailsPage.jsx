@@ -342,6 +342,23 @@ export default function ApplicantDetailsPage() {
 
         <h3 style={{ marginTop: '20px', marginBottom: '14px' }}>Visual Skill Assessments</h3>
 
+        {data.job?.has_assessment_modules && data.assessment_results?.length > 0 && !data.assessments_submitted_at && !['interviewing', 'hired', 'rejected'].includes(data.status) && (
+          <div
+            style={{
+              marginBottom: 14,
+              padding: '10px 14px',
+              borderRadius: 8,
+              background: '#fffbeb',
+              border: '1px solid #fde68a',
+              fontSize: 13,
+              color: '#92400e',
+              lineHeight: 1.5,
+            }}
+          >
+            <strong>In Progress (Awaiting Final Submission)</strong> — The candidate can still retake eligible modules and has not clicked &ldquo;Submit Final Assessment&rdquo; yet. Moving the candidate to Interviewing, Hired, or Rejected will automatically lock their current scores.
+          </div>
+        )}
+
         {(!data.assessment_results || data.assessment_results.length === 0) ? (
           <div className="empty-state" style={{ padding: '24px 0' }}>
             No visual skill assessments completed yet.

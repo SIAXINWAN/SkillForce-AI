@@ -73,9 +73,17 @@ class AssessmentController extends Controller
             ];
         })->values();
 
+        $hasRetakable = $application->jobVacancy->assessmentModules
+            ->contains(fn($m) => ($m->pivot->attempt_limit ?? 'one') === 'many');
+
         return $this->success([
             'application_id' => $application->id,
             'application_status' => $application->status,
+            'closing_date' => $application->jobVacancy?->closing_date?->format('Y-m-d'),
+            'closing_date_passed' => $application->isClosingDatePassed(),
+            'assessments_submitted_at' => $application->assessments_submitted_at?->toISOString(),
+            'assessments_locked' => $application->areAssessmentsLocked(),
+            'has_retakable_modules' => $hasRetakable,
             'frame_pass_confidence' => (float) config('skillforce.frame_pass_confidence'),
             'job_match_percent' => $application->job_match_percent !== null
                 ? (float) $application->job_match_percent
@@ -95,8 +103,8 @@ class AssessmentController extends Controller
             ->with('jobVacancy.assessmentModules')
             ->findOrFail($id);
 
-        if (in_array($application->status, ['hired', 'rejected'], true)) {
-            return $this->error('Assessment is closed for this application.', 422);
+        if ($application->areAssessmentsLocked()) {
+            return $this->error('Assessment has already been submitted or closed for this application.', 422);
         }
 
         $data = $request->validated();
@@ -339,7 +347,12 @@ class AssessmentController extends Controller
             $this->scoreMap($application)
         );
 
-        if ($isComplete) {
+        $hasRetakable = $application->jobVacancy->assessmentModules
+            ->contains(fn($m) => ($m->pivot->attempt_limit ?? 'one') === 'many');
+
+        // Auto-submit only when all modules are single-attempt; retakable assessments wait for explicit student submit
+        if ($isComplete && !$hasRetakable && $application->assessments_submitted_at === null) {
+            $application->update(['assessments_submitted_at' => now()]);
             NotificationService::notifyCompanyAssessmentsCompleted($application);
         }
 
@@ -349,7 +362,45 @@ class AssessmentController extends Controller
                 ? (float) $application->job_match_percent
                 : null,
             'assessment_complete' => $isComplete,
+            'assessments_submitted_at' => $application->assessments_submitted_at?->toISOString(),
+            'assessments_locked' => $application->areAssessmentsLocked(),
         ], 'Assessment result saved', 201);
+    }
+
+    // POST /student/applications/{id}/assessments/submit
+    public function submitAll(Request $request, string $id): JsonResponse
+    {
+        $application = $request->user()->applications()
+            ->with(['jobVacancy.assessmentModules', 'assessmentResults'])
+            ->findOrFail($id);
+
+        if ($application->assessments_submitted_at !== null) {
+            return $this->success([
+                'assessments_submitted_at' => $application->assessments_submitted_at->toISOString(),
+                'assessments_locked' => true,
+            ], 'Assessment already submitted.');
+        }
+
+        if ($application->areAssessmentsLocked()) {
+            return $this->error('Assessment is closed and can no longer be submitted.', 422);
+        }
+
+        $isComplete = JobMatchCalculator::isComplete(
+            $this->moduleArrays($application),
+            $this->scoreMap($application)
+        );
+
+        if (!$isComplete) {
+            return $this->error('Please complete all required assessment modules before submitting.', 422);
+        }
+
+        $application->update(['assessments_submitted_at' => now()]);
+        NotificationService::notifyCompanyAssessmentsCompleted($application);
+
+        return $this->success([
+            'assessments_submitted_at' => $application->assessments_submitted_at->toISOString(),
+            'assessments_locked' => true,
+        ], 'Assessment submitted to employer.');
     }
 
     /**
@@ -488,12 +539,21 @@ class AssessmentController extends Controller
             $this->scoreMap($application)
         );
 
+        $hasRetakable = $application->jobVacancy->assessmentModules
+            ->contains(fn($m) => ($m->pivot->attempt_limit ?? 'one') === 'many');
+
+        if ($isComplete && !$hasRetakable && $application->assessments_submitted_at === null) {
+            $application->update(['assessments_submitted_at' => now()]);
+        }
+
         return $this->success([
             'result' => $this->formatResult($result),
             'job_match_percent' => $application->job_match_percent !== null
                 ? (float) $application->job_match_percent
                 : null,
             'assessment_complete' => $isComplete,
+            'assessments_submitted_at' => $application->assessments_submitted_at?->toISOString(),
+            'assessments_locked' => $application->areAssessmentsLocked(),
         ], 'Video assessment uploaded and queued for AI evaluation', 201);
     }
 

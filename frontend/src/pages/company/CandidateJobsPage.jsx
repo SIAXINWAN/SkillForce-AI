@@ -159,16 +159,34 @@ export default function CandidateJobsPage() {
           if (!hasAssessments) {
             return <span style={{ fontSize: '12px', color: '#94a3b8' }}>None</span>;
           }
+          const isDraft = !r.assessments_submitted_at && !['interviewing', 'hired', 'rejected'].includes(r.status);
           return (
-            <span
-              style={{
-                fontSize: '13px',
-                fontWeight: 700,
-                color: r.job_match_percent !== null && r.job_match_percent >= 70 ? '#16a34a' : '#d97706',
-              }}
-            >
-              {r.job_match_percent !== null ? `${r.job_match_percent}%` : 'Pending'}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  color: r.job_match_percent !== null && r.job_match_percent >= 70 ? '#16a34a' : '#d97706',
+                }}
+              >
+                {r.job_match_percent !== null ? `${r.job_match_percent}%` : 'Pending'}
+              </span>
+              {r.job_match_percent !== null && isDraft && (
+                <span
+                  title="Candidate has not finalized assessment submission yet"
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: 600,
+                    padding: '1px 6px',
+                    borderRadius: 999,
+                    background: '#fef3c7',
+                    color: '#b45309',
+                  }}
+                >
+                  Draft
+                </span>
+              )}
+            </div>
           );
         },
       },
