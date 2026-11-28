@@ -5,7 +5,7 @@ import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { EMPLOYMENT_TYPES, JOB_STATUSES } from '../../utils/options';
 import {
-  Alert, Button, Card, Input, PageHeader, Select, Textarea,
+  Alert, Button, Card, InfoButton, Input, PageHeader, Select, Textarea,
 } from '../../components/ui';
 
 const EMPTY_FORM = {
@@ -205,7 +205,20 @@ export default function JobFormPage() {
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, margin: '20px 0 12px' }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>SkillCam Assessment Modules</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>SkillCam Assessment Modules</h2>
+                <InfoButton title="Module Weight & Assessment Rules" label="Weight Guide">
+                  <p style={{ margin: '0 0 8px' }}>
+                    <strong>Weight (1–10):</strong> Controls how heavily each module counts toward a candidate&apos;s <strong>Overall SkillCam Match %</strong> (weighted average).
+                  </p>
+                  <div style={{ background: '#f8fafc', padding: '8px 10px', borderRadius: 6, border: '1px solid #e2e8f0', marginBottom: 8 }}>
+                    <strong>Example:</strong> If Module A has Weight <strong>3</strong> and Module B has Weight <strong>1</strong>, Module A makes up <strong>75%</strong> of the final match score.
+                  </div>
+                  <p style={{ margin: 0 }}>
+                    <strong>Required:</strong> Candidate must pass this module to qualify. Unchecking it makes it optional.
+                  </p>
+                </InfoButton>
+              </div>
               <span className="text-muted" style={{ fontSize: '12px' }}>
                 Select visual skills required or evaluated for this job vacancy
               </span>
