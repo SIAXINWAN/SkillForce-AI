@@ -58,9 +58,11 @@ export default function JobDetailsPage() {
     ? `Contract (${job.contract_duration} months)`
     : job.employment_type.replace('_', ' ');
 
+  const totalWeight = (job.assessment_modules || []).reduce((sum, m) => sum + (Number(m.weight) || 0), 0);
+
   return (
     <>
-      <PageHeader title={job.title} action={<Button onClick={() => navigate('/student/jobs')}>Back</Button>} />
+      <PageHeader title="Job Details" action={<Button variant="secondary" onClick={() => navigate('/student/jobs')}>← Back to Job Board</Button>} />
 
       {/* Prominent Banner when Applied */}
       {submittedApp && (
@@ -98,32 +100,127 @@ export default function JobDetailsPage() {
       {!submittedApp && notice && <Alert type="success">{notice}</Alert>}
       <Alert>{resolvedError}</Alert>
 
-      <Card>
-        <p><strong>Company:</strong> {job.company?.name || '-'}</p>
-        <p><strong>Location:</strong> {job.location || '-'}</p>
-        <p><strong>Employment type:</strong> <span style={{ textTransform: 'capitalize' }}>{employmentTypeLabel}</span></p>
-        <p><strong>Salary:</strong> <span style={{ color: '#047857', fontWeight: 600 }}>{formatSalaryRange(job.salary_min, job.salary_max)}</span></p>
-        {job.employment_type === 'contract' && job.contract_duration && (
-          <p><strong>Contract duration:</strong> {job.contract_duration} months</p>
-        )}
-        <h2>Description</h2><p>{job.description}</p>
-        <h2>Requirements</h2><p>{job.requirements || 'No requirements provided.'}</p>
-        <h2>Assessment modules</h2>
-        <Table
-          columns={[
-            { key: 'name', header: 'Module' },
-            { key: 'weight', header: 'Weight' },
-            { key: 'is_required', header: 'Required', render: (row) => row.is_required ? 'Yes' : 'No' },
-          ]}
-          rows={job.assessment_modules || []}
-          emptyText="No assessment modules required"
-        />
-        <div className="form-actions">
-          <Button variant="primary" disabled={job.has_applied} onClick={() => setOpen(true)}>
-            {job.has_applied ? 'Applied' : 'Apply'}
-          </Button>
+      {/* Hero Summary Card */}
+      <Card style={{ marginBottom: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
+          <div style={{ flex: '1 1 320px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+              <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>
+                {employmentTypeLabel}
+              </span>
+              {job.has_applied ? (
+                <span className="badge badge-green">Applied ✓</span>
+              ) : (
+                <span className="badge badge-green">Open for Applications</span>
+              )}
+              {job.closing_date && (
+                <span style={{ fontSize: '12px', color: '#64748b' }}>
+                  Closes {job.closing_date}
+                </span>
+              )}
+            </div>
+
+            <h1 style={{ margin: '0 0 6px', fontSize: '24px', fontWeight: 800, color: '#0f172a', lineHeight: 1.25 }}>
+              {job.title}
+            </h1>
+            <div style={{ fontSize: '15px', fontWeight: 600, color: '#334155', marginBottom: 14 }}>
+              {job.company?.name || '-'}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ padding: '8px 12px', borderRadius: 8, background: '#ecfdf5', border: '1px solid #a7f3d0', fontSize: '13.5px', fontWeight: 700, color: '#065f46' }}>
+                {formatSalaryRange(job.salary_min, job.salary_max)}
+              </div>
+              <div style={{ padding: '8px 12px', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '13px', color: '#334155' }}>
+                📍 {job.location || 'Remote / Flexible'}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+            <Button
+              variant="primary"
+              disabled={job.has_applied}
+              onClick={() => setOpen(true)}
+              style={{ minWidth: 150, height: 42, fontSize: '14.5px', fontWeight: 700 }}
+            >
+              {job.has_applied ? 'Already Applied ✓' : 'Apply Now →'}
+            </Button>
+            {hasAssessments && !job.has_applied && (
+              <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                Includes {job.assessment_modules.length} SkillCam assessment{job.assessment_modules.length > 1 ? 's' : ''}
+              </span>
+            )}
+          </div>
         </div>
       </Card>
+
+      {/* Main Content + Assessments Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18, alignItems: 'start' }}>
+        <Card>
+          <div style={{ marginBottom: 20 }}>
+            <h2 style={{ margin: '0 0 8px', fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>Job Description</h2>
+            <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.65, color: '#334155', whiteSpace: 'pre-line' }}>
+              {job.description}
+            </p>
+          </div>
+
+          <div style={{ paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
+            <h2 style={{ margin: '0 0 8px', fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>Requirements</h2>
+            <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.65, color: '#334155', whiteSpace: 'pre-line' }}>
+              {job.requirements || 'No specific requirements listed.'}
+            </p>
+          </div>
+        </Card>
+
+        <Card>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
+              SkillCam Practical Assessments
+            </h2>
+            {hasAssessments && (
+              <span className="badge badge-blue">{job.assessment_modules.length} Modules</span>
+            )}
+          </div>
+
+          {!hasAssessments ? (
+            <div className="empty-state" style={{ padding: '20px 12px' }}>
+              No practical camera assessments required for this role.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {job.assessment_modules.map((m) => {
+                const sharePct = totalWeight > 0 ? Math.round((Number(m.weight) / totalWeight) * 100) : 0;
+                return (
+                  <div
+                    key={m.id}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '14px', color: '#0f172a' }}>{m.name}</div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
+                        Weight: {m.weight} ({sharePct}% of match score)
+                      </div>
+                    </div>
+                    <span className={`badge ${m.is_required ? 'badge-blue' : 'badge-gray'}`} style={{ whiteSpace: 'nowrap' }}>
+                      {m.is_required ? 'Required' : 'Optional'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      </div>
 
       {/* Apply Modal */}
       {open && (
