@@ -202,20 +202,40 @@ export default function JobDetailsPage() {
       <div className="job-detail-layout">
         {/* Left: Unified Job Overview + 4-Grid Metadata + Description + Requirements */}
         <Card style={{ padding: '24px', borderRadius: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-            <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>
-              {employmentTypeLabel}
-            </span>
-            <span className="badge badge-green">
-              {job.has_applied ? 'Applied' : 'Open'}
-            </span>
-          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14, marginBottom: 18 }}>
+            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>
+                  {employmentTypeLabel}
+                </span>
+                <span className="badge badge-green">
+                  {job.has_applied ? 'Applied' : 'Open'}
+                </span>
+              </div>
 
-          <h2 style={{ margin: '0 0 4px', fontSize: 23, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 }}>
-            {job.title}
-          </h2>
-          <div style={{ fontSize: 14.5, fontWeight: 500, color: '#4b5563', marginBottom: 18 }}>
-            {job.company?.name || '-'}
+              <h2 style={{ margin: '0 0 4px', fontSize: 23, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 }}>
+                {job.title}
+              </h2>
+              <div style={{ fontSize: 14.5, fontWeight: 500, color: '#4b5563' }}>
+                {job.company?.name || '-'}
+              </div>
+            </div>
+
+            <Button
+              variant="primary"
+              disabled={job.has_applied}
+              onClick={() => setOpen(true)}
+              style={{
+                width: 'auto',
+                height: 38,
+                padding: '0 22px',
+                fontSize: 14,
+                fontWeight: 600,
+                flexShrink: 0,
+              }}
+            >
+              {job.has_applied ? 'Already Applied' : 'Apply Now'}
+            </Button>
           </div>
 
           {/* 4-Grid Metadata Tiles (borderless slate-50 blocks with tinted icon badges) */}
@@ -275,18 +295,6 @@ export default function JobDetailsPage() {
             />
           </div>
 
-          {/* Mobile / Narrow-container Apply CTA inside main card */}
-          <div className="job-apply-mobile">
-            <Button
-              variant="primary"
-              disabled={job.has_applied}
-              onClick={() => setOpen(true)}
-              style={{ width: '100%', height: 40, fontSize: 14.5, fontWeight: 600 }}
-            >
-              {job.has_applied ? 'Already Applied' : 'Apply for This Position'}
-            </Button>
-          </div>
-
           {/* Description */}
           <div style={{ marginBottom: 22 }}>
             <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700, color: 'var(--color-text)' }}>
@@ -314,27 +322,8 @@ export default function JobDetailsPage() {
           </div>
         </Card>
 
-        {/* Right Sticky Sidebar */}
+        {/* Right Sticky Sidebar: SkillCam Assessments */}
         <div className="job-detail-sidebar">
-          {/* Desktop Apply Card (hidden on narrow container so no isolated bar in mobile view) */}
-          <Card className="job-apply-desktop" style={{ padding: '18px 20px', borderRadius: 8 }}>
-            <Button
-              variant="primary"
-              disabled={job.has_applied}
-              onClick={() => setOpen(true)}
-              style={{ width: '100%', height: 40, fontSize: 14.5, fontWeight: 600 }}
-            >
-              {job.has_applied ? 'Already Applied' : 'Apply for This Position'}
-            </Button>
-            <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--color-text-muted)', textAlign: 'center', lineHeight: 1.45 }}>
-              {job.has_applied
-                ? 'You have already submitted an application for this role.'
-                : hasAssessments
-                  ? `Includes ${modules.length} SkillCam practical assessment${modules.length > 1 ? 's' : ''} after applying.`
-                  : 'Submit your cover note and resume directly to the employer.'}
-            </div>
-          </Card>
-
           {/* SkillCam Assessments Card (borderless slate-50 inner blocks to reduce visual clutter) */}
           <Card style={{ padding: '18px 20px', borderRadius: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
