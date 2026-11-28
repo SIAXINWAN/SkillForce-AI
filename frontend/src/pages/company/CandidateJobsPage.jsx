@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
+import { collectSuggestions } from '../../utils/suggestions';
 import { Alert, Badge, Button, Card, Input, PageHeader, Select, Table } from '../../components/ui';
 
 export default function CandidateJobsPage() {
@@ -10,7 +12,7 @@ export default function CandidateJobsPage() {
   const [selectedJob, setSelectedJob] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 120);
 
   // Cached company jobs for dropdown
   const { data: jobs = [] } = useQuery({
@@ -28,21 +30,27 @@ export default function CandidateJobsPage() {
     error: queryError,
     refetch,
   } = useQuery({
-    queryKey: ['company-candidates', selectedJob, status, appliedSearch],
+    queryKey: ['company-candidates', selectedJob, status, debouncedSearch],
     queryFn: async () => {
       const params = {};
       if (selectedJob) params.job_id = selectedJob;
       if (status) params.status = status;
-      if (appliedSearch.trim()) params.search = appliedSearch.trim();
+      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
       const res = await client.get('/company/applications', { params });
       return res.data.data.items || [];
     },
+    placeholderData: (prev) => prev,
   });
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    setAppliedSearch(search);
-  };
+  const suggestions = useMemo(
+    () => collectSuggestions(candidates, [
+      (r) => r.student?.name,
+      (r) => r.student?.email,
+      (r) => r.student?.institution,
+      (r) => r.job?.title,
+    ]),
+    [candidates],
+  );
 
   const jobOptions = [
     { value: '', label: 'All Job Vacancies' },
@@ -178,21 +186,16 @@ export default function CandidateJobsPage() {
             />
           </div>
 
-          <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: 8, flex: '1 1 240px' }}>
-            <div style={{ flex: 1 }}>
-              <Input
-                label="Search Candidate"
-                placeholder="Name, email, institution..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <Button type="submit" style={{ padding: '8px 14px' }}>
-                Search
-              </Button>
-            </div>
-          </form>
+          <div style={{ flex: '1 1 240px' }}>
+            <Input
+              label="Search Candidate"
+              placeholder="Name, email, institution..."
+              value={search}
+              suggestions={suggestions}
+              onSelectSuggestion={(val) => setSearch(val)}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
 
         {error && <Alert>{error}</Alert>}
