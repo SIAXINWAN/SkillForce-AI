@@ -25,18 +25,10 @@ class NotificationService
             return;
         }
 
-        $sendNow = function () use ($recipientEmail, $mailable, $context) {
-            try {
-                Mail::to($recipientEmail)->send($mailable);
-            } catch (\Throwable $e) {
-                Log::warning("Failed to send {$context} email to {$recipientEmail}: " . $e->getMessage());
-            }
-        };
-
-        if (app()->runningUnitTests()) {
-            $sendNow();
-        } else {
-            dispatch($sendNow)->afterResponse();
+        try {
+            Mail::to($recipientEmail)->queue($mailable);
+        } catch (\Throwable $e) {
+            Log::warning("Failed to queue {$context} email to {$recipientEmail}: " . $e->getMessage());
         }
     }
 
