@@ -22,6 +22,16 @@ class JobVacancyController extends Controller
         if ($type = $request->query('employment_type')) {
             $query->where('employment_type', $type);
         }
+        $minSalary = $request->query('min_salary');
+        if ($minSalary !== null && $minSalary !== '' && is_numeric($minSalary)) {
+            $threshold = (float) $minSalary;
+            $query->where(function ($q) use ($threshold) {
+                $q->where('salary_max', '>=', $threshold)
+                  ->orWhere(function ($sub) use ($threshold) {
+                      $sub->whereNull('salary_max')->where('salary_min', '>=', $threshold);
+                  });
+            });
+        }
 
         return $this->paginated($query->latest('id')->paginate(15), JobVacancyResource::class);
     }

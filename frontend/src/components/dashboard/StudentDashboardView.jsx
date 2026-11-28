@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import client from '../../api/client';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
-import { formatSalaryRange } from '../../utils/salary';
+import { formatSalaryRange, SALARY_FILTER_OPTIONS } from '../../utils/salary';
 import { MetricCard } from './DashboardCharts';
 import { Button, Card, Input, Select } from '../ui';
 
@@ -14,6 +14,7 @@ export default function StudentDashboardView({ data }) {
   // JobStreet-style live search state for Student mode
   const [searchTerm, setSearchTerm] = useState('');
   const [employmentType, setEmploymentType] = useState('');
+  const [minSalary, setMinSalary] = useState('');
   const [searchResults, setSearchResults] = useState(null);
   const [searching, setSearching] = useState(false);
 
@@ -25,6 +26,7 @@ export default function StudentDashboardView({ data }) {
         params: {
           search: searchTerm.trim(),
           employment_type: employmentType,
+          min_salary: minSalary,
           per_page: 6,
         },
       });
@@ -50,6 +52,7 @@ export default function StudentDashboardView({ data }) {
   const resetSearch = () => {
     setSearchTerm('');
     setEmploymentType('');
+    setMinSalary('');
     setSearchResults(null);
   };
 
@@ -474,6 +477,12 @@ export default function StudentDashboardView({ data }) {
               value={employmentType}
               onChange={(e) => setEmploymentType(e.target.value)}
               options={[{ value: '', label: 'All Employment Types' }, ...EMPLOYMENT_TYPES]}
+            />
+            <Select
+              name="min_salary"
+              value={minSalary}
+              onChange={(e) => setMinSalary(e.target.value)}
+              options={SALARY_FILTER_OPTIONS}
             />
             <div className="student-job-search-actions">
               <Button type="submit" variant="primary" disabled={searching}>

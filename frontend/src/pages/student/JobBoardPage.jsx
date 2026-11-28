@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import usePagedList from '../../hooks/usePagedList';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
-import { formatSalaryRange } from '../../utils/salary';
+import { formatSalaryRange, SALARY_FILTER_OPTIONS } from '../../utils/salary';
 import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
 
 export default function JobBoardPage() {
@@ -10,7 +10,7 @@ export default function JobBoardPage() {
   const [search, setSearch] = useState('');
   const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
     '/student/jobs',
-    { search: '', employment_type: '' }
+    { search: '', employment_type: '', min_salary: '' }
   );
 
   const submitSearch = (event) => {
@@ -22,6 +22,15 @@ export default function JobBoardPage() {
     updateFilters({ employment_type: event.target.value });
   };
 
+  const changeMinSalary = (event) => {
+    updateFilters({ min_salary: event.target.value });
+  };
+
+  const clearFilters = () => {
+    setSearch('');
+    updateFilters({ search: '', employment_type: '', min_salary: '' });
+  };
+
   return (
     <>
       <PageHeader title="Job Board" />
@@ -31,7 +40,12 @@ export default function JobBoardPage() {
           <Input name="search" placeholder="Search title or location" value={search} onChange={(event) => setSearch(event.target.value)} />
           <Select name="employment_type" value={filters.employment_type} onChange={changeType}
             options={[{ value: '', label: 'All employment types' }, ...EMPLOYMENT_TYPES]} />
-          <Button type="submit">Search</Button>
+          <Select name="min_salary" value={filters.min_salary} onChange={changeMinSalary}
+            options={SALARY_FILTER_OPTIONS} />
+          <Button type="submit" variant="primary">Search</Button>
+          {(filters.search || filters.employment_type || filters.min_salary) && (
+            <Button type="button" variant="secondary" onClick={clearFilters}>Clear</Button>
+          )}
         </form>
 
         {loading ? (
