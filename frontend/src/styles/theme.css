@@ -391,34 +391,66 @@ h2 { font-size: 16px; margin: 0; }
 .breadcrumbs {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
   font-size: 13px;
   margin-bottom: 6px;
   color: var(--color-text-muted);
+  min-width: 0;
+  max-width: 100%;
 }
 .breadcrumb-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 .breadcrumb-sep {
   color: #9ca3af;
   user-select: none;
+  flex-shrink: 0;
 }
 .breadcrumb-link {
-  color: var(--color-text-muted);
+  color: #4b5563;
   text-decoration: none;
   font-weight: 500;
-  transition: color 0.15s;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.15s ease;
 }
 .breadcrumb-link:hover {
-  color: var(--color-primary);
+  color: #2563eb;
   text-decoration: underline;
 }
 .breadcrumb-current {
   color: var(--color-text);
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.job-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.job-detail-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 72px;
+}
+@media (max-width: 900px) {
+  .job-detail-layout {
+    grid-template-columns: 1fr;
+  }
+  .job-detail-sidebar {
+    position: static;
+  }
 }
 .empty-state { padding: var(--space-6); text-align: center; color: var(--color-text-muted); }
 .dashboard-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); margin-top: var(--space-4); }

@@ -9,45 +9,6 @@ import { Alert, Button, Card, Input, Modal, PageHeader } from '../../components/
 
 const SCORE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#7c3aed', '#dc2626', '#0891b2'];
 
-function MetaItem({ icon, label, value, valueColor }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-      <div
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: 8,
-          background: '#f3f4f6',
-          color: '#4b5563',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}
-      >
-        {icon}
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 11.5, color: 'var(--color-text-muted)', fontWeight: 500 }}>
-          {label}
-        </div>
-        <div
-          style={{
-            fontSize: 13.5,
-            fontWeight: 600,
-            color: valueColor || 'var(--color-text)',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}
-        >
-          {value}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function EngineBadge({ evaluationEngine }) {
   const isVideo = evaluationEngine === 'video_vlm';
   return (
@@ -106,7 +67,7 @@ export default function JobDetailsPage() {
       <>
         <PageHeader
           title="Job Details"
-          breadcrumbs={[{ label: 'Jobs', to: '/student/jobs' }, { label: 'Job Details' }]}
+          breadcrumbs={[{ label: 'Job Board', to: '/student/jobs' }, { label: 'Job Details' }]}
         />
         <Alert>{resolvedError}</Alert>
       </>
@@ -126,7 +87,7 @@ export default function JobDetailsPage() {
       <PageHeader
         title="Job Details"
         breadcrumbs={[
-          { label: 'Jobs', to: '/student/jobs' },
+          { label: 'Job Board', to: '/student/jobs' },
           { label: job.title || 'Job Details' },
         ]}
       />
@@ -141,11 +102,12 @@ export default function JobDetailsPage() {
             marginBottom: 'var(--space-4)',
             background: '#f0fdf4',
             border: '1px solid #bbf7d0',
+            borderRadius: 8,
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
             <div>
-              <h3 style={{ margin: 0, color: '#166534', fontSize: 16, fontWeight: 700 }}>
+              <h3 style={{ margin: 0, color: '#166534', fontSize: 15.5, fontWeight: 700 }}>
                 Application Submitted Successfully
               </h3>
               <p style={{ margin: '4px 0 0', color: '#15803d', fontSize: 13.5 }}>
@@ -168,145 +130,97 @@ export default function JobDetailsPage() {
         </Card>
       )}
 
-      {/* Job Summary Card */}
-      <Card
-        style={{
-          marginBottom: 'var(--space-4)',
-          padding: 0,
-          borderRadius: 8,
-          overflow: 'hidden',
-          borderTop: '3px solid var(--color-primary)',
-        }}
-      >
-        <div style={{ padding: '20px 24px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
-            <div style={{ flex: '1 1 320px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-                <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>
-                  {employmentTypeLabel}
-                </span>
-                <span className={`badge ${job.has_applied ? 'badge-green' : 'badge-green'}`}>
-                  {job.has_applied ? 'Applied' : 'Open'}
-                </span>
-                {job.closing_date && (
-                  <span style={{ fontSize: 12.5, color: 'var(--color-text-muted)' }}>
-                    Closes {job.closing_date}
-                  </span>
-                )}
-              </div>
-
-              <h2 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.3 }}>
-                {job.title}
-              </h2>
-              <div style={{ fontSize: 14.5, fontWeight: 500, color: '#4b5563' }}>
-                {job.company?.name || '-'}
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-              <Button
-                variant="primary"
-                disabled={job.has_applied}
-                onClick={() => setOpen(true)}
-                style={{ minWidth: 140, height: 38, fontWeight: 600 }}
-              >
-                {job.has_applied ? 'Already Applied' : 'Apply Now'}
-              </Button>
-              {hasAssessments && !job.has_applied && (
-                <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-                  Includes {modules.length} SkillCam assessment{modules.length > 1 ? 's' : ''}
-                </span>
-              )}
-            </div>
+      {/* Clean 2-Column Layout: Left Main Reading Flow + Right Action & Assessments Sidebar */}
+      <div className="job-detail-layout">
+        {/* Left: Unified Job Overview + Description + Requirements */}
+        <Card style={{ padding: '24px 28px', borderRadius: 8 }}>
+          {/* Header Section */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+            <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>
+              {employmentTypeLabel}
+            </span>
+            <span className="badge badge-green">
+              {job.has_applied ? 'Applied' : 'Open'}
+            </span>
+            {job.closing_date && (
+              <span style={{ fontSize: 12.5, color: 'var(--color-text-muted)', marginLeft: 'auto' }}>
+                Closes {job.closing_date}
+              </span>
+            )}
           </div>
-        </div>
 
-        {/* Key Metadata Strip */}
-        <div
-          style={{
-            padding: '14px 24px',
-            background: '#f9fafb',
-            borderTop: '1px solid var(--color-border)',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: 16,
-          }}
-        >
-          <MetaItem
-            label="Salary"
-            value={formatSalaryRange(job.salary_min, job.salary_max)}
-            valueColor="#15803d"
-            icon={
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="6" width="20" height="12" rx="2" />
-                <circle cx="12" cy="12" r="2" />
-                <path d="M6 12h.01M18 12h.01" />
-              </svg>
-            }
-          />
-          <MetaItem
-            label="Location"
-            value={job.location || 'Remote / Flexible'}
-            icon={
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                <circle cx="12" cy="10" r="3" />
-              </svg>
-            }
-          />
-          {job.contract_duration && (
-            <MetaItem
-              label="Duration"
-              value={`${job.contract_duration} month${job.contract_duration > 1 ? 's' : ''}`}
-              icon={
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
-              }
-            />
-          )}
-          <MetaItem
-            label="Assessments"
-            value={hasAssessments ? `${modules.length} Practical Module${modules.length > 1 ? 's' : ''}` : 'None required'}
-            icon={
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="23 7 16 12 23 17 23 7" />
-                <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
-              </svg>
-            }
-          />
-        </div>
-      </Card>
+          <h2 style={{ margin: '0 0 6px', fontSize: 24, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 }}>
+            {job.title}
+          </h2>
+          <div style={{ fontSize: 15, fontWeight: 500, color: '#4b5563', marginBottom: 18 }}>
+            {job.company?.name || '-'}
+          </div>
 
-      {/* Main Content + Assessments Grid */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: 'var(--space-4)',
-          alignItems: 'start',
-        }}
-      >
-        {/* Left Column: Description & Requirements */}
-        <Card style={{ padding: '20px 24px', borderRadius: 8 }}>
-          <div style={{ marginBottom: 20 }}>
+          {/* Inline Key Facts Bar */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '10px 24px',
+              padding: '14px 16px',
+              background: '#f9fafb',
+              border: '1px solid var(--color-border)',
+              borderRadius: 8,
+              marginBottom: 24,
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Salary
+              </div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: '#15803d', marginTop: 2 }}>
+                {formatSalaryRange(job.salary_min, job.salary_max)}
+              </div>
+            </div>
+
+            <div style={{ width: 1, background: 'var(--color-border)' }} />
+
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Location
+              </div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginTop: 2 }}>
+                {job.location || 'Remote / Flexible'}
+              </div>
+            </div>
+
+            {job.contract_duration && (
+              <>
+                <div style={{ width: 1, background: 'var(--color-border)' }} />
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Duration
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginTop: 2 }}>
+                    {job.contract_duration} month{job.contract_duration > 1 ? 's' : ''}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Description */}
+          <div style={{ marginBottom: 24 }}>
             <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700, color: 'var(--color-text)' }}>
               Job Description
             </h3>
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: '#374151', whiteSpace: 'pre-line' }}>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.75, color: '#374151', whiteSpace: 'pre-line' }}>
               {job.description}
             </p>
           </div>
 
-          <div style={{ paddingTop: 18, borderTop: '1px solid var(--color-border)' }}>
+          {/* Requirements */}
+          <div style={{ paddingTop: 20, borderTop: '1px solid var(--color-border)' }}>
             <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700, color: 'var(--color-text)' }}>
               Requirements
             </h3>
             {job.requirements ? (
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: '#374151', whiteSpace: 'pre-line' }}>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.75, color: '#374151', whiteSpace: 'pre-line' }}>
                 {job.requirements}
               </p>
             ) : (
@@ -317,113 +231,135 @@ export default function JobDetailsPage() {
           </div>
         </Card>
 
-        {/* Right Column: SkillCam Practical Assessments */}
-        <Card style={{ padding: '20px 24px', borderRadius: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--color-text)' }}>
-              SkillCam Assessments
-            </h3>
-            {hasAssessments && (
-              <span className="badge badge-blue">
-                {modules.length} module{modules.length > 1 ? 's' : ''}
-              </span>
-            )}
-          </div>
-
-          {!hasAssessments ? (
-            <div className="empty-state" style={{ padding: '24px 12px', background: '#f9fafb', borderRadius: 6, border: '1px dashed var(--color-border)' }}>
-              No practical camera assessments required for this role.
+        {/* Right Sticky Sidebar: Apply CTA + SkillCam Assessments */}
+        <div className="job-detail-sidebar">
+          {/* Action Card */}
+          <Card style={{ padding: '18px 20px', borderRadius: 8 }}>
+            <Button
+              variant="primary"
+              disabled={job.has_applied}
+              onClick={() => setOpen(true)}
+              style={{ width: '100%', height: 40, fontSize: 14.5, fontWeight: 600 }}
+            >
+              {job.has_applied ? 'Already Applied' : 'Apply for This Position'}
+            </Button>
+            <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--color-text-muted)', textAlign: 'center' }}>
+              {job.has_applied
+                ? 'You have already submitted an application for this role.'
+                : hasAssessments
+                  ? `Includes ${modules.length} SkillCam practical assessment${modules.length > 1 ? 's' : ''} after applying.`
+                  : 'Submit your cover note and resume directly to the employer.'}
             </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {/* Clean Score Composition Bar */}
+          </Card>
+
+          {/* SkillCam Assessments Card */}
+          <Card style={{ padding: '18px 20px', borderRadius: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--color-text)' }}>
+                SkillCam Assessments
+              </h3>
+              {hasAssessments && (
+                <span className="badge badge-blue">
+                  {modules.length} module{modules.length > 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+
+            {!hasAssessments ? (
               <div
-                style={{
-                  background: '#f9fafb',
-                  borderRadius: 6,
-                  padding: '10px 12px',
-                  border: '1px solid var(--color-border)',
-                  marginBottom: 4,
-                }}
+                className="empty-state"
+                style={{ padding: '20px 12px', background: '#f9fafb', borderRadius: 6, border: '1px dashed var(--color-border)' }}
               >
-                <div style={{ fontSize: 12, color: '#374151', fontWeight: 600, marginBottom: 6 }}>
-                  Score Weight Distribution
-                </div>
-                <div style={{ display: 'flex', gap: 2, height: 6, borderRadius: 999, overflow: 'hidden', background: '#e5e7eb' }}>
-                  {modules.map((m, i) => {
-                    const pct = totalWeight > 0 ? (Number(m.weight) / totalWeight) * 100 : 0;
-                    return (
-                      <div
-                        key={m.id}
-                        style={{
-                          width: `${pct}%`,
-                          background: SCORE_COLORS[i % SCORE_COLORS.length],
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-                <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
-                  {modules.map((m, i) => {
-                    const pct = totalWeight > 0 ? Math.round((Number(m.weight) / totalWeight) * 100) : 0;
-                    return (
-                      <span key={m.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: '#4b5563' }}>
-                        <span
+                No practical camera assessments required.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {/* Score Composition Bar */}
+                <div
+                  style={{
+                    background: '#f9fafb',
+                    borderRadius: 6,
+                    padding: '10px 12px',
+                    border: '1px solid var(--color-border)',
+                  }}
+                >
+                  <div style={{ fontSize: 12, color: '#374151', fontWeight: 600, marginBottom: 6 }}>
+                    Score Weight Distribution
+                  </div>
+                  <div style={{ display: 'flex', gap: 2, height: 6, borderRadius: 999, overflow: 'hidden', background: '#e5e7eb' }}>
+                    {modules.map((m, i) => {
+                      const pct = totalWeight > 0 ? (Number(m.weight) / totalWeight) * 100 : 0;
+                      return (
+                        <div
+                          key={m.id}
                           style={{
-                            width: 7,
-                            height: 7,
-                            borderRadius: 2,
+                            width: `${pct}%`,
                             background: SCORE_COLORS[i % SCORE_COLORS.length],
-                            flexShrink: 0,
                           }}
                         />
-                        {m.name} ({pct}%)
-                      </span>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+                  <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: '4px 10px' }}>
+                    {modules.map((m, i) => {
+                      const pct = totalWeight > 0 ? Math.round((Number(m.weight) / totalWeight) * 100) : 0;
+                      return (
+                        <span key={m.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: '#4b5563' }}>
+                          <span
+                            style={{
+                              width: 7,
+                              height: 7,
+                              borderRadius: 2,
+                              background: SCORE_COLORS[i % SCORE_COLORS.length],
+                              flexShrink: 0,
+                            }}
+                          />
+                          {m.name} ({pct}%)
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              {/* Module Cards */}
-              {modules.map((m) => {
-                const sharePct = totalWeight > 0 ? Math.round((Number(m.weight) / totalWeight) * 100) : 0;
-                return (
-                  <div
-                    key={m.id}
-                    style={{
-                      padding: '12px 14px',
-                      borderRadius: 6,
-                      background: '#ffffff',
-                      border: '1px solid var(--color-border)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--color-text)', marginBottom: 4 }}>
+                {/* Module Items */}
+                {modules.map((m) => {
+                  const sharePct = totalWeight > 0 ? Math.round((Number(m.weight) / totalWeight) * 100) : 0;
+                  return (
+                    <div
+                      key={m.id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 6,
+                        background: '#ffffff',
+                        border: '1px solid var(--color-border)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                        <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--color-text)' }}>
                           {m.name}
                         </div>
-                        {m.description && (
-                          <div style={{ fontSize: 12.5, color: 'var(--color-text-muted)', marginBottom: 8, lineHeight: 1.45 }}>
-                            {m.description}
-                          </div>
-                        )}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <EngineBadge evaluationEngine={m.evaluation_engine} />
-                          <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-                            Weight {m.weight} ({sharePct}% of score)
-                          </span>
-                        </div>
+                        <span className={`badge ${m.is_required ? 'badge-blue' : 'badge-gray'}`} style={{ whiteSpace: 'nowrap' }}>
+                          {m.is_required ? 'Required' : 'Optional'}
+                        </span>
                       </div>
-                      <span className={`badge ${m.is_required ? 'badge-blue' : 'badge-gray'}`} style={{ whiteSpace: 'nowrap' }}>
-                        {m.is_required ? 'Required' : 'Optional'}
-                      </span>
+                      {m.description && (
+                        <div style={{ fontSize: 12.5, color: 'var(--color-text-muted)', marginTop: 4, lineHeight: 1.45 }}>
+                          {m.description}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                        <EngineBadge evaluationEngine={m.evaluation_engine} />
+                        <span style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>
+                          Weight {m.weight} ({sharePct}%)
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
       </div>
 
       {/* Apply Modal */}
