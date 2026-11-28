@@ -1098,8 +1098,27 @@ export default function CompanyAssessmentModuleFormPage() {
                 </div>
               )}
 
+              {reviewingRubrics && (
+                <div style={{
+                  marginTop: 12,
+                  padding: '10px 14px',
+                  borderRadius: 8,
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  color: '#1d4ed8',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                }}>
+                  <span className="inline-spin" aria-hidden="true" />
+                  <span>Review is in progress — checking rubric clarity and visual alignment...</span>
+                </div>
+              )}
+
               {/* Interactive AI Rubric Audit & Alignment Card */}
-              {rubricAiReview && (
+              {!reviewingRubrics && rubricAiReview && (
                 <div
                   style={{
                     marginTop: 14,
@@ -1295,8 +1314,14 @@ export default function CompanyAssessmentModuleFormPage() {
             )}
 
             <div className="form-actions" style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-              <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? 'Saving...' : isEdit ? 'Update Module' : 'Create Module'}
+              <Button type="submit" variant="primary" disabled={saving || reviewingRubrics}>
+                {saving
+                  ? 'Saving...'
+                  : reviewingRubrics
+                  ? 'Review in progress...'
+                  : isEdit
+                  ? 'Update Module'
+                  : 'Create Module'}
               </Button>
               <Button type="button" onClick={() => navigate('/company/assessment-modules')}>
                 Cancel

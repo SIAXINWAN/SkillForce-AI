@@ -587,7 +587,7 @@ h2 { font-size: 16px; margin: 0; }
   gap: 12px;
 }
 
-.textarea { height: auto; padding: var(--space-2) var(--space-3); }
+.textarea { height: auto; padding: var(--space-2) var(--space-3); font-family: inherit; font-size: inherit; }
 
 .filter-bar { display: flex; gap: var(--space-2); align-items: flex-start; margin-bottom: var(--space-3); }
 .filter-bar .field { margin-bottom: 0; flex: 1; }
@@ -1464,6 +1464,17 @@ h2 { font-size: 16px; margin: 0; }
   to {
     transform: rotate(360deg);
   }
+}
+
+.inline-spin {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  border: 2px solid #bfdbfe;
+  border-top-color: #2563eb;
+  animation: creativeSpin 0.8s linear infinite;
+  flex-shrink: 0;
 }
 
 .info-btn-wrap {
