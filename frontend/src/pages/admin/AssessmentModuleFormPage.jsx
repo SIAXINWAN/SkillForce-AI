@@ -398,7 +398,7 @@ export default function AssessmentModuleFormPage() {
       // Ensure all custom or edited rubrics have been reviewed
       const allStandard = form.scoring_rubrics.every((r) => r.is_standard);
       if (!allStandard && !rubricAiReview) {
-        const msg = 'Custom or modified rubrics must undergo AI Visual Audit before saving. Please wait a moment or click "Re-audit Now".';
+        const msg = 'Custom or modified rubrics must be checked before saving. Please wait a moment or click "Check Clarity".';
         setError({ message: msg, errors: {} });
         setRubricCardError(msg);
         setSaving(false);
@@ -410,7 +410,7 @@ export default function AssessmentModuleFormPage() {
 
       // Check if AI review flagged non-visual / placeholder / gibberish items
       if (!allStandard && rubricAiReview && !rubricAiReview.is_ready) {
-        const msg = 'All rubric criteria must pass AI Visual Audit. Please resolve the flagged non-visual items or click "Apply All AI Suggestions" before saving.';
+        const msg = 'All rubric criteria must pass visual verification. Please edit the flagged items or click "Apply Suggestions" before saving.';
         setError({ message: msg, errors: {} });
         setRubricCardError(msg);
         setSaving(false);
@@ -985,7 +985,7 @@ export default function AssessmentModuleFormPage() {
                         onClick={applyAllAiSuggestions}
                         style={{ fontSize: '11.5px', background: '#0284c7', borderColor: '#0284c7' }}
                       >
-                        ✨ Apply All AI Suggestions
+                        Apply Suggestions
                       </Button>
                       <button
                         type="button"
@@ -1025,7 +1025,7 @@ export default function AssessmentModuleFormPage() {
                           >
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                               <span style={{ fontWeight: 700, color: '#1e293b' }}>
-                                #{i + 1} {item.title} ({item.weight}%)
+                                #{i + 1} {form.scoring_rubrics[i]?.title || item.title} ({form.scoring_rubrics[i]?.weight ?? item.weight}%)
                               </span>
                               <span
                                 style={{
@@ -1075,8 +1075,9 @@ export default function AssessmentModuleFormPage() {
                                 <Button
                                   type="button"
                                   size="sm"
+                                  variant="primary"
                                   onClick={() => applySingleAiSuggestion(item.index)}
-                                  style={{ fontSize: '11px', padding: '2px 8px', height: '24px', flexShrink: 0 }}
+                                  style={{ fontSize: '11.5px', padding: '4px 12px', height: '28px', flexShrink: 0 }}
                                 >
                                   Apply
                                 </Button>
