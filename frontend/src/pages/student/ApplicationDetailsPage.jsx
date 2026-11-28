@@ -20,7 +20,10 @@ export default function ApplicationDetailsPage() {
   if (!application) {
     return (
       <>
-        <PageHeader title="Application Details" />
+        <PageHeader
+          title="Application Details"
+          breadcrumbs={[{ label: 'My Applications', to: '/student/applications' }, { label: 'Application Details' }]}
+        />
         {error ? <Alert>{error}</Alert> : <CreativeLoader message="Loading application details..." />}
       </>
     );
@@ -52,7 +55,10 @@ export default function ApplicationDetailsPage() {
     <>
       <PageHeader
         title="Application Details"
-        action={<Button onClick={() => navigate('/student/applications')}>Back to Applications</Button>}
+        breadcrumbs={[
+          { label: 'My Applications', to: '/student/applications' },
+          { label: application.job?.title || `Application #${application.id}` },
+        ]}
       />
       <Alert>{error}</Alert>
 

@@ -190,7 +190,13 @@ export default function JobFormPage() {
 
   return (
     <>
-      <PageHeader title={isEdit ? 'Edit Job Vacancy' : 'New Job Vacancy'} />
+      <PageHeader
+        title={isEdit ? 'Edit Job Vacancy' : 'New Job Vacancy'}
+        breadcrumbs={[
+          { label: 'Job Vacancies', to: '/company/jobs' },
+          { label: isEdit ? (form.title || 'Edit Job Vacancy') : 'New Job Vacancy' },
+        ]}
+      />
       <Alert>{error.message}</Alert>
 
       <Card>

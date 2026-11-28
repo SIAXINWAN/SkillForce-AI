@@ -199,7 +199,10 @@ export default function ApplicantDetailsPage() {
   if (!data) {
     return (
       <>
-        <PageHeader title="Applicant Details" />
+        <PageHeader
+          title="Applicant Details"
+          breadcrumbs={[{ label: 'Job Applicants', to: '/company/applicants' }, { label: 'Applicant Details' }]}
+        />
         {error ? <Alert>{error}</Alert> : <Card><div className="empty-state">Loading applicant details...</div></Card>}
       </>
     );
@@ -208,7 +211,13 @@ export default function ApplicantDetailsPage() {
 
   return (
     <>
-      <PageHeader title="Applicant Details" action={<Button onClick={() => navigate(-1)}>Back</Button>} />
+      <PageHeader
+        title="Applicant Details"
+        breadcrumbs={[
+          { label: 'Job Applicants', onClick: () => navigate(-1) },
+          { label: data.student?.name || 'Applicant Details' },
+        ]}
+      />
       <Alert type="success">{notice}</Alert>
       <Alert>{error}</Alert>
       <Card>

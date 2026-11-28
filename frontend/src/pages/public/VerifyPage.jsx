@@ -58,7 +58,18 @@ export default function VerifyPage() {
     return (
         <div style={{ padding: 24, maxWidth: 800, margin: '0 auto' }}>
             <div style={{ textAlign: 'center', marginBottom: 24 }}>
-                <PageHeader center title={badge.title} />
+                <PageHeader
+                    center
+                    title={badge.title}
+                    breadcrumbs={
+                        badge.worker?.student?.id
+                            ? [
+                                { label: 'Portfolio', to: `/portfolio/${badge.worker.student.id}` },
+                                { label: badge.title },
+                              ]
+                            : undefined
+                    }
+                />
                 <Badge status={badge.type} />
             </div>
 
@@ -100,10 +111,6 @@ export default function VerifyPage() {
                     </div>
                 </div>
             </Card>
-
-            <div style={{ marginTop: 20, textAlign: 'center' }}>
-                <Button variant="secondary" onClick={() => navigate(`/portfolio/${badge.worker?.student?.id ?? ''}`)}>Back to Portfolio</Button>
-            </div>
         </div>
     );
 }

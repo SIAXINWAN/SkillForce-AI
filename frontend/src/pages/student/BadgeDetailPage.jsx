@@ -86,9 +86,12 @@ export default function BadgeDetailPage() {
         <>
             <PageHeader
                 title={badge.title}
+                breadcrumbs={[
+                    { label: 'Digital Portfolio', to: '/student/portfolio' },
+                    { label: badge.title },
+                ]}
                 action={
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                        <Button variant="secondary" onClick={() => navigate('/student/portfolio')}>Back to Portfolio</Button>
                         <a
                             href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(badge.title || 'TVET Skill Credential')}&organizationName=${encodeURIComponent(badge.company?.name || 'Talentry')}&certUrl=${encodeURIComponent(badgeLink)}&certId=${encodeURIComponent(badge.verification_hash || String(badge.id))}`}
                             target="_blank"

@@ -20,7 +20,10 @@ export default function ApplicationResumePage() {
   if (!application) {
     return (
       <>
-        <PageHeader title="Resume" />
+        <PageHeader
+          title="Resume"
+          breadcrumbs={[{ label: 'My Applications', to: '/student/applications' }, { label: 'Resume' }]}
+        />
         <Alert>{error}</Alert>
       </>
     );
@@ -30,7 +33,11 @@ export default function ApplicationResumePage() {
     <>
       <PageHeader
         title="Resume"
-        action={<Button onClick={() => navigate(-1)}>Back</Button>}
+        breadcrumbs={[
+          { label: 'My Applications', to: '/student/applications' },
+          { label: application.job?.title || 'Application', to: `/student/applications/${application.id}` },
+          { label: 'Resume' },
+        ]}
       />
       <Card title={application.job.title}>
         <p className="text-muted">

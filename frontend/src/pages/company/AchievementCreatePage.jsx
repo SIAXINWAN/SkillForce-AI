@@ -137,9 +137,13 @@ export default function AchievementCreatePage() {
 
     return (
         <>
-            <PageHeader title="Issue Achievement" action={
-                <Button variant="secondary" onClick={() => navigate('/company/badges')}>Back</Button>
-            } />
+            <PageHeader
+                title="Issue Achievement"
+                breadcrumbs={[
+                    { label: 'Badges', to: '/company/badges' },
+                    { label: 'Issue Achievement' },
+                ]}
+            />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
             <Card title="Issue Achievement">

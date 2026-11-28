@@ -105,7 +105,18 @@ export default function OrderFormPage() {
         <>
             <PageHeader
                 title={isEdit ? `Edit Order - ${order.id}: ${order.title}` : 'Create Order'}
-                action={<Button variant="secondary" size="sm" onClick={() => navigate(isEdit ? `/company/orders/${id}` : '/company/orders')}>Back</Button>}
+                breadcrumbs={
+                    isEdit
+                        ? [
+                            { label: 'Client Orders', to: '/company/orders' },
+                            { label: order.title || `Order #${order.id}`, to: `/company/orders/${id}` },
+                            { label: 'Edit Order' },
+                        ]
+                        : [
+                            { label: 'Client Orders', to: '/company/orders' },
+                            { label: 'Create Order' },
+                        ]
+                }
             />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>

@@ -19,7 +19,10 @@ export default function CandidateResumePage() {
   if (!application) {
     return (
       <>
-        <PageHeader title="Candidate Resume" />
+        <PageHeader
+          title="Candidate Resume"
+          breadcrumbs={[{ label: 'Applicant Details', onClick: () => navigate(-1) }, { label: 'Candidate Resume' }]}
+        />
         <Alert>{error}</Alert>
       </>
     );
@@ -31,7 +34,10 @@ export default function CandidateResumePage() {
     <>
       <PageHeader
         title="Candidate Resume"
-        action={<Button onClick={() => navigate(-1)}>Back</Button>}
+        breadcrumbs={[
+          { label: 'Applicant Details', onClick: () => navigate(-1) },
+          { label: student.name || 'Candidate Resume' },
+        ]}
       />
       <Card title={student.name}>
         <p className="text-muted">

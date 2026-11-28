@@ -22,7 +22,13 @@ export default function PortfolioDetailPage() {
 
     return (
         <>
-            <PageHeader title="Portfolio Entry" action={<Button onClick={() => navigate('/student/portfolio')} variant="secondary">Back</Button>}/>
+            <PageHeader
+                title="Portfolio Entry"
+                breadcrumbs={[
+                    { label: 'Digital Portfolio', to: '/student/portfolio' },
+                    { label: entry.title || 'Portfolio Entry' },
+                ]}
+            />
             <Alert>{error}</Alert>
 
             <Card title="Entry Details">

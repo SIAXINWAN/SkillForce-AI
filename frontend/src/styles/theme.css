@@ -386,8 +386,8 @@ h2 { font-size: 16px; margin: 0; }
   display: none;
 }
 
-.content { padding: var(--space-4); min-width: 0; }
-.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+.content { padding: var(--space-4); min-width: 0; container-type: inline-size; }
+.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); gap: 12px; flex-wrap: wrap; }
 .breadcrumbs {
   display: flex;
   align-items: center;
@@ -433,7 +433,7 @@ h2 { font-size: 16px; margin: 0; }
 }
 .job-detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -444,12 +444,33 @@ h2 { font-size: 16px; margin: 0; }
   position: sticky;
   top: 72px;
 }
-@media (max-width: 900px) {
+.job-apply-mobile {
+  display: none;
+  margin-bottom: 22px;
+}
+.job-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+@container (max-width: 780px) {
   .job-detail-layout {
     grid-template-columns: 1fr;
   }
   .job-detail-sidebar {
     position: static;
+  }
+  .job-apply-desktop {
+    display: none;
+  }
+  .job-apply-mobile {
+    display: block;
+  }
+}
+@container (max-width: 480px) {
+  .job-meta-grid {
+    grid-template-columns: 1fr;
   }
 }
 .empty-state { padding: var(--space-6); text-align: center; color: var(--color-text-muted); }

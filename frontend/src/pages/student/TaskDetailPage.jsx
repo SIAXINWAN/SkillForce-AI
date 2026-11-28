@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card,
+    Alert, Badge, Breadcrumbs, Button, Card,
 } from '../../components/ui';
 import ProgressLogList from './ProgressLogList';
 import { formatDateTime } from '../../utils/format';
@@ -84,6 +84,12 @@ export default function TaskDetailPage() {
 
     return (
         <>
+            <Breadcrumbs
+                items={[
+                    { label: 'My Tasks', to: '/student/tasks' },
+                    { label: data.title || `Task #${data.id}` },
+                ]}
+            />
             <div style={{display: 'flex', alignItems: 'start', gap: 24, marginBottom: 16}}>
                 <div style={{flex: 1, minWidth: 0}}>
                     <h1 style={{margin: 0, fontSize: '1.5rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
@@ -110,7 +116,6 @@ export default function TaskDetailPage() {
                             <span style={{fontSize: '0.85em', fontWeight: 600, minWidth: 30, textAlign: 'right'}}>{data.progress_percent ?? 0}%</span>
                         </div>
                     </div>
-                    <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>Back</Button>
                 </div>
             </div>
 

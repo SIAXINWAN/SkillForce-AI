@@ -111,7 +111,11 @@ export default function SubmitReceiptPage() {
         <>
             <PageHeader
                 title="Submit Expense Receipt"
-                action={<Button onClick={() => navigate(`/student/tasks/${id}`)} variant="secondary">Back</Button>}
+                breadcrumbs={[
+                    { label: 'My Tasks', to: '/student/tasks' },
+                    { label: task.title || `Task #${id}`, to: `/student/tasks/${id}` },
+                    { label: 'Submit Expense Receipt' },
+                ]}
             />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>

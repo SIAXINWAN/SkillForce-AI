@@ -3,7 +3,7 @@ import {useNavigate, useParams} from 'react-router-dom';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, Modal, Table,
+    Alert, Badge, Breadcrumbs, Button, Card, Modal, Table,
 } from '../../components/ui';
 
 const safeString = (val, fallback = '-') => {
@@ -124,6 +124,12 @@ export default function WorkerDetailPage() {
 
     return (
         <div style={{padding: 10, margin: '0 auto', fontSize: '1.05em'}}>
+            <Breadcrumbs
+                items={[
+                    { label: 'Workers', to: '/company/workers' },
+                    { label: safeString(worker.student?.name, `Worker #${worker.id}`) },
+                ]}
+            />
             <div style={{display: 'flex', alignItems: 'start', gap: 24, marginBottom: 20}}>
                 <div style={{flex: 1, minWidth: 0}}>
                     <h1 style={{
@@ -142,7 +148,6 @@ export default function WorkerDetailPage() {
                 <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
                     <Badge status={safeString(worker.status, 'unknown')} size="lg"/>
                     <Badge status={safeString(worker.availability, 'unknown')} size="lg"/>
-                    <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>Back</Button>
                 </div>
             </div>
 

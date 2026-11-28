@@ -65,18 +65,17 @@ export default function PortfolioPage() {
 
     return (
         <>
-            <PageHeader title="Digital Portfolio" action={
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    {isWorker && (
-                        <Button variant="secondary" onClick={() => navigate('/student/tasks')}>Back to Tasks</Button>
-                    )}
-                    {hasAchievements && (
+            <PageHeader
+                title="Digital Portfolio"
+                breadcrumbs={isWorker ? [{ label: 'My Tasks', to: '/student/tasks' }, { label: 'Digital Portfolio' }] : undefined}
+                action={
+                    hasAchievements ? (
                         <Button variant="primary" onClick={() => setShareOpen(true)} disabled={!portfolioLink}>
                             Share Portfolio
                         </Button>
-                    )}
-                </div>
-            } />
+                    ) : null
+                }
+            />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
             <Card>

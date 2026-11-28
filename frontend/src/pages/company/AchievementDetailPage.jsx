@@ -74,7 +74,10 @@ export default function AchievementDetailPage() {
         <>
             <PageHeader
                 title="Achievement Detail"
-                action={<Button onClick={() => navigate('/company/badges')} variant="secondary">Back</Button>}
+                breadcrumbs={[
+                    { label: 'Badges', to: '/company/badges' },
+                    { label: achievement.title || 'Achievement Detail' },
+                ]}
             />
             <Alert>{error}</Alert>
 

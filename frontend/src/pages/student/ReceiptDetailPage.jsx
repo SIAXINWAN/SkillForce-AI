@@ -100,7 +100,10 @@ export default function ReceiptDetailPage() {
         <>
             <PageHeader
                 title="Receipt Details"
-                action={<Button onClick={() => navigate('/student/receipts')} variant="secondary">Back</Button>}
+                breadcrumbs={[
+                    { label: 'Expense Receipts', to: '/student/receipts' },
+                    { label: `Receipt #${receipt.id}` },
+                ]}
             />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>

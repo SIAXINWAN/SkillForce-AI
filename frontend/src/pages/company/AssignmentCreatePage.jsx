@@ -109,7 +109,11 @@ export default function AssignmentCreatePage() {
         <>
             <PageHeader
                 title={`Create Assignment - Order ${order.id}: ${order.title}`}
-                action={<Button variant="secondary" size="sm" onClick={() => navigate(`/company/orders/${id}`)}>Back</Button>}
+                breadcrumbs={[
+                    { label: 'Client Orders', to: '/company/orders' },
+                    { label: order.title || `Order #${order.id}`, to: `/company/orders/${id}` },
+                    { label: 'Create Assignment' },
+                ]}
             />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>

@@ -71,9 +71,14 @@ export default function PortfolioBadgeDetailPage() {
     return (
         <>
             <div style={{ marginTop: 16 }}>
-                <PageHeader center title={badge.title} action={
-                    <Button variant="secondary" onClick={() => navigate(`/portfolio/${student_id}`)}>Back to Portfolio</Button>
-                } />
+                <PageHeader
+                    center
+                    title={badge.title}
+                    breadcrumbs={[
+                        { label: 'Portfolio', to: `/portfolio/${student_id}` },
+                        { label: badge.title },
+                    ]}
+                />
             </div>
             {error && <Alert>{error}</Alert>}
             <div style={{ padding: 16, maxWidth: 800, margin: '0 auto' }}>

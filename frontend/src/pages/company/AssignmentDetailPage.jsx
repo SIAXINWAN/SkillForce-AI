@@ -3,7 +3,7 @@ import {useNavigate, useParams} from 'react-router-dom';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, Input, Modal, Select, Textarea,
+    Alert, Badge, Breadcrumbs, Button, Card, Input, Modal, Select, Textarea,
 } from '../../components/ui';
 import {formatDateTime} from '../../utils/format';
 
@@ -149,6 +149,14 @@ export default function AssignmentDetailPage() {
 
     return (
         <>
+            <Breadcrumbs
+                items={[
+                    assignment.order?.id
+                        ? { label: assignment.order.title || `Order #${assignment.order.id}`, to: `/company/orders/${assignment.order.id}` }
+                        : { label: 'Assignments', onClick: () => navigate(-1) },
+                    { label: assignment.title || `Assignment #${assignment.id}` },
+                ]}
+            />
             <div style={{display: 'flex', alignItems: 'start', gap: 24, marginBottom: 16}}>
                 <div style={{flex: 1, minWidth: 0}}>
                     <h1 style={{
@@ -193,7 +201,6 @@ export default function AssignmentDetailPage() {
                         </div>
                     </div>
                     <div style={{display: 'flex', gap: 8}}>
-                        <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>Back</Button>
                         {canEdit && (
                             <Button variant="secondary" size="sm" onClick={() => navigate(`/company/assignments/${id}/edit`)}>
                                 Edit

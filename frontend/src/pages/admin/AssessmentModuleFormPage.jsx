@@ -505,6 +505,10 @@ export default function AssessmentModuleFormPage() {
     <>
       <PageHeader
         title={isEdit ? `Edit Assessment Module: ${form.name}` : 'Create Assessment Module'}
+        breadcrumbs={[
+          { label: 'Assessment Modules', to: '/admin/assessment-modules' },
+          { label: isEdit ? (form.name || 'Edit Module') : 'Create Module' },
+        ]}
         action={
           <div style={{ display: 'flex', gap: 8 }}>
             <Button variant="secondary" onClick={() => setShowGuide(true)}>Module Handbook</Button>

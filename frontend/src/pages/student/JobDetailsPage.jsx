@@ -9,6 +9,73 @@ import { Alert, Button, Card, Input, Modal, PageHeader } from '../../components/
 
 const SCORE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#7c3aed', '#dc2626', '#0891b2'];
 
+function formatClosingMeta(closingDate) {
+  if (!closingDate) return { value: 'Open until filled', sub: null };
+  const target = new Date(`${closingDate}T23:59:59`);
+  const now = new Date();
+  const diffDays = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+  if (Number.isNaN(diffDays)) return { value: closingDate, sub: null };
+  if (diffDays < 0) return { value: closingDate, sub: 'Closed' };
+  if (diffDays === 0) return { value: closingDate, sub: 'Closes today' };
+  return { value: closingDate, sub: `${diffDays} day${diffDays === 1 ? '' : 's'} left` };
+}
+
+function MetaTile({ icon, iconBg, iconColor, label, value, sub, valueColor }) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        padding: '12px 14px',
+        borderRadius: 8,
+        background: '#f8fafc',
+        minWidth: 0,
+      }}
+    >
+      <div
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 8,
+          background: iconBg || '#eff6ff',
+          color: iconColor || '#2563eb',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        {icon}
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+          {label}
+        </div>
+        <div
+          style={{
+            fontSize: 13.5,
+            fontWeight: 600,
+            color: valueColor || 'var(--color-text)',
+            marginTop: 1,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+          title={value}
+        >
+          {value}
+        </div>
+        {sub && (
+          <div style={{ fontSize: 11.5, color: 'var(--color-text-muted)', marginTop: 1 }}>
+            {sub}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function EngineBadge({ evaluationEngine }) {
   const isVideo = evaluationEngine === 'video_vlm';
   return (
@@ -81,6 +148,7 @@ export default function JobDetailsPage() {
       ? `Contract (${job.contract_duration} Months)`
       : job.employment_type.replace('_', ' ');
   const totalWeight = modules.reduce((sum, m) => sum + (Number(m.weight) || 0), 0);
+  const closingMeta = formatClosingMeta(job.closing_date);
 
   return (
     <>
@@ -130,82 +198,97 @@ export default function JobDetailsPage() {
         </Card>
       )}
 
-      {/* Clean 2-Column Layout: Left Main Reading Flow + Right Action & Assessments Sidebar */}
+      {/* Aligned 2-Column Layout */}
       <div className="job-detail-layout">
-        {/* Left: Unified Job Overview + Description + Requirements */}
-        <Card style={{ padding: '24px 28px', borderRadius: 8 }}>
-          {/* Header Section */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+        {/* Left: Unified Job Overview + 4-Grid Metadata + Description + Requirements */}
+        <Card style={{ padding: '24px', borderRadius: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
             <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>
               {employmentTypeLabel}
             </span>
             <span className="badge badge-green">
               {job.has_applied ? 'Applied' : 'Open'}
             </span>
-            {job.closing_date && (
-              <span style={{ fontSize: 12.5, color: 'var(--color-text-muted)', marginLeft: 'auto' }}>
-                Closes {job.closing_date}
-              </span>
-            )}
           </div>
 
-          <h2 style={{ margin: '0 0 6px', fontSize: 24, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 }}>
+          <h2 style={{ margin: '0 0 4px', fontSize: 23, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 }}>
             {job.title}
           </h2>
-          <div style={{ fontSize: 15, fontWeight: 500, color: '#4b5563', marginBottom: 18 }}>
+          <div style={{ fontSize: 14.5, fontWeight: 500, color: '#4b5563', marginBottom: 18 }}>
             {job.company?.name || '-'}
           </div>
 
-          {/* Inline Key Facts Bar */}
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '10px 24px',
-              padding: '14px 16px',
-              background: '#f9fafb',
-              border: '1px solid var(--color-border)',
-              borderRadius: 8,
-              marginBottom: 24,
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Salary
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#15803d', marginTop: 2 }}>
-                {formatSalaryRange(job.salary_min, job.salary_max)}
-              </div>
-            </div>
+          {/* 4-Grid Metadata Tiles (borderless slate-50 blocks with tinted icon badges) */}
+          <div className="job-meta-grid">
+            <MetaTile
+              label="Salary"
+              value={formatSalaryRange(job.salary_min, job.salary_max)}
+              valueColor="#15803d"
+              iconBg="#dcfce7"
+              iconColor="#15803d"
+              icon={
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2" />
+                  <circle cx="12" cy="12" r="2" />
+                  <path d="M6 12h.01M18 12h.01" />
+                </svg>
+              }
+            />
+            <MetaTile
+              label="Location"
+              value={job.location || 'Remote / Flexible'}
+              iconBg="#eff6ff"
+              iconColor="#2563eb"
+              icon={
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              }
+            />
+            <MetaTile
+              label={job.contract_duration ? 'Duration' : 'Employment Type'}
+              value={job.contract_duration ? `${job.contract_duration} month${job.contract_duration > 1 ? 's' : ''}` : employmentTypeLabel}
+              iconBg="#f3e8ff"
+              iconColor="#7c3aed"
+              icon={
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+                  <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                </svg>
+              }
+            />
+            <MetaTile
+              label="Closing Date"
+              value={closingMeta.value}
+              sub={closingMeta.sub}
+              iconBg="#fef3c7"
+              iconColor="#b45309"
+              icon={
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+              }
+            />
+          </div>
 
-            <div style={{ width: 1, background: 'var(--color-border)' }} />
-
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Location
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginTop: 2 }}>
-                {job.location || 'Remote / Flexible'}
-              </div>
-            </div>
-
-            {job.contract_duration && (
-              <>
-                <div style={{ width: 1, background: 'var(--color-border)' }} />
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Duration
-                  </div>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginTop: 2 }}>
-                    {job.contract_duration} month{job.contract_duration > 1 ? 's' : ''}
-                  </div>
-                </div>
-              </>
-            )}
+          {/* Mobile / Narrow-container Apply CTA inside main card */}
+          <div className="job-apply-mobile">
+            <Button
+              variant="primary"
+              disabled={job.has_applied}
+              onClick={() => setOpen(true)}
+              style={{ width: '100%', height: 40, fontSize: 14.5, fontWeight: 600 }}
+            >
+              {job.has_applied ? 'Already Applied' : 'Apply for This Position'}
+            </Button>
           </div>
 
           {/* Description */}
-          <div style={{ marginBottom: 24 }}>
+          <div style={{ marginBottom: 22 }}>
             <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700, color: 'var(--color-text)' }}>
               Job Description
             </h3>
@@ -215,7 +298,7 @@ export default function JobDetailsPage() {
           </div>
 
           {/* Requirements */}
-          <div style={{ paddingTop: 20, borderTop: '1px solid var(--color-border)' }}>
+          <div style={{ paddingTop: 18, borderTop: '1px solid var(--color-border)' }}>
             <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700, color: 'var(--color-text)' }}>
               Requirements
             </h3>
@@ -231,10 +314,10 @@ export default function JobDetailsPage() {
           </div>
         </Card>
 
-        {/* Right Sticky Sidebar: Apply CTA + SkillCam Assessments */}
+        {/* Right Sticky Sidebar */}
         <div className="job-detail-sidebar">
-          {/* Action Card */}
-          <Card style={{ padding: '18px 20px', borderRadius: 8 }}>
+          {/* Desktop Apply Card (hidden on narrow container so no isolated bar in mobile view) */}
+          <Card className="job-apply-desktop" style={{ padding: '18px 20px', borderRadius: 8 }}>
             <Button
               variant="primary"
               disabled={job.has_applied}
@@ -243,7 +326,7 @@ export default function JobDetailsPage() {
             >
               {job.has_applied ? 'Already Applied' : 'Apply for This Position'}
             </Button>
-            <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--color-text-muted)', textAlign: 'center' }}>
+            <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--color-text-muted)', textAlign: 'center', lineHeight: 1.45 }}>
               {job.has_applied
                 ? 'You have already submitted an application for this role.'
                 : hasAssessments
@@ -252,9 +335,9 @@ export default function JobDetailsPage() {
             </div>
           </Card>
 
-          {/* SkillCam Assessments Card */}
+          {/* SkillCam Assessments Card (borderless slate-50 inner blocks to reduce visual clutter) */}
           <Card style={{ padding: '18px 20px', borderRadius: 8 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--color-text)' }}>
                 SkillCam Assessments
               </h3>
@@ -268,25 +351,24 @@ export default function JobDetailsPage() {
             {!hasAssessments ? (
               <div
                 className="empty-state"
-                style={{ padding: '20px 12px', background: '#f9fafb', borderRadius: 6, border: '1px dashed var(--color-border)' }}
+                style={{ padding: '20px 12px', background: '#f8fafc', borderRadius: 8 }}
               >
                 No practical camera assessments required.
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {/* Score Composition Bar */}
+                {/* Score Composition Bar (borderless slate-50 block) */}
                 <div
                   style={{
-                    background: '#f9fafb',
-                    borderRadius: 6,
-                    padding: '10px 12px',
-                    border: '1px solid var(--color-border)',
+                    background: '#f8fafc',
+                    borderRadius: 8,
+                    padding: '12px 14px',
                   }}
                 >
-                  <div style={{ fontSize: 12, color: '#374151', fontWeight: 600, marginBottom: 6 }}>
+                  <div style={{ fontSize: 12, color: '#374151', fontWeight: 600, marginBottom: 8 }}>
                     Score Weight Distribution
                   </div>
-                  <div style={{ display: 'flex', gap: 2, height: 6, borderRadius: 999, overflow: 'hidden', background: '#e5e7eb' }}>
+                  <div style={{ display: 'flex', gap: 2, height: 6, borderRadius: 999, overflow: 'hidden', background: '#e2e8f0' }}>
                     {modules.map((m, i) => {
                       const pct = totalWeight > 0 ? (Number(m.weight) / totalWeight) * 100 : 0;
                       return (
@@ -304,7 +386,7 @@ export default function JobDetailsPage() {
                     {modules.map((m, i) => {
                       const pct = totalWeight > 0 ? Math.round((Number(m.weight) / totalWeight) * 100) : 0;
                       return (
-                        <span key={m.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: '#4b5563' }}>
+                        <span key={m.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: '#475569' }}>
                           <span
                             style={{
                               width: 7,
@@ -321,7 +403,7 @@ export default function JobDetailsPage() {
                   </div>
                 </div>
 
-                {/* Module Items */}
+                {/* Module Items (borderless slate-50 blocks) */}
                 {modules.map((m) => {
                   const sharePct = totalWeight > 0 ? Math.round((Number(m.weight) / totalWeight) * 100) : 0;
                   return (
@@ -329,9 +411,8 @@ export default function JobDetailsPage() {
                       key={m.id}
                       style={{
                         padding: '12px 14px',
-                        borderRadius: 6,
-                        background: '#ffffff',
-                        border: '1px solid var(--color-border)',
+                        borderRadius: 8,
+                        background: '#f8fafc',
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>

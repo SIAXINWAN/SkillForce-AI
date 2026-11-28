@@ -1,27 +1,9 @@
-import { Link } from 'react-router-dom';
+import Breadcrumbs from './Breadcrumbs';
 
 export default function PageHeader({ title, action, breadcrumbs, center = false }) {
   return (
     <div style={{ marginBottom: 'var(--space-4)' }}>
-      {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav aria-label="Breadcrumb" className="breadcrumbs">
-          {breadcrumbs.map((item, idx) => {
-            const isLast = idx === breadcrumbs.length - 1;
-            return (
-              <span key={idx} className="breadcrumb-item">
-                {idx > 0 && <span className="breadcrumb-sep" aria-hidden="true">/</span>}
-                {item.to && !isLast ? (
-                  <Link to={item.to} className="breadcrumb-link">
-                    {item.label}
-                  </Link>
-                ) : (
-                  <span className="breadcrumb-current">{item.label}</span>
-                )}
-              </span>
-            );
-          })}
-        </nav>
-      )}
+      <Breadcrumbs items={breadcrumbs} center={center} />
       <div
         className="page-header"
         style={{

@@ -68,7 +68,10 @@ export default function AssessmentPage() {
   if (!data) {
     return (
       <>
-        <PageHeader title="SkillCam Assessment" />
+        <PageHeader
+          title="SkillCam Assessment"
+          breadcrumbs={[{ label: 'My Applications', to: '/student/applications' }, { label: 'SkillCam Assessment' }]}
+        />
         <Alert>{error}</Alert>
       </>
     );
@@ -195,7 +198,14 @@ export default function AssessmentPage() {
 
   return (
     <>
-      <PageHeader title="SkillCam Assessment" action={<Button onClick={() => navigate(-1)}>Back</Button>} />
+      <PageHeader
+        title="SkillCam Assessment"
+        breadcrumbs={[
+          { label: 'My Applications', to: '/student/applications' },
+          { label: 'Application Details', to: `/student/applications/${data.application_id}` },
+          { label: 'SkillCam Assessment' },
+        ]}
+      />
       <Alert type="success">{notice}</Alert>
       <Alert>{error}</Alert>
       {closed && <Alert>The assessment is closed because this application is {data.application_status}.</Alert>}

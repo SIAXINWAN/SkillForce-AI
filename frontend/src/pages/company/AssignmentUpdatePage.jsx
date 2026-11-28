@@ -79,7 +79,10 @@ export default function AssignmentUpdatePage() {
         <div style={{padding: 20, maxWidth: 600, margin: '0 auto'}}>
             <PageHeader
                 title={`Edit Assignment - ${assignment.id}: ${assignment.title}`}
-                action={<Button variant="secondary" size="sm" onClick={() => navigate(`/company/assignments/${id}`)}>Back</Button>}
+                breadcrumbs={[
+                    { label: assignment.title || `Assignment #${assignment.id}`, to: `/company/assignments/${id}` },
+                    { label: 'Edit Assignment' },
+                ]}
             />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
