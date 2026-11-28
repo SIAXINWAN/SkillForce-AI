@@ -116,6 +116,7 @@ export default function CandidateJobsPage() {
       {
         key: 'candidate',
         header: 'Candidate',
+        width: includeJobColumn ? '30%' : '40%',
         render: (r) => (
           <div>
             <strong style={{ fontSize: '14px', color: '#0f172a' }}>{r.student?.name || 'Applicant'}</strong>
@@ -136,6 +137,7 @@ export default function CandidateJobsPage() {
       cols.push({
         key: 'job_title',
         header: 'Applied Job Vacancy',
+        width: '22%',
         render: (r) => (
           <div>
             <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>{r.job?.title || 'Unknown Job'}</strong>
@@ -151,6 +153,7 @@ export default function CandidateJobsPage() {
       {
         key: 'job_match',
         header: 'Visual Match',
+        width: '14%',
         render: (r) => {
           const hasAssessments = r.job?.has_assessment_modules ?? ((r.job?.assessment_modules_count ?? 0) > 0);
           if (!hasAssessments) {
@@ -172,11 +175,13 @@ export default function CandidateJobsPage() {
       {
         key: 'status',
         header: 'Stage',
+        width: '14%',
         render: (r) => <Badge status={r.status} />,
       },
       {
         key: 'applied_at',
         header: 'Applied Date',
+        width: '16%',
         render: (r) => (
           <span style={{ fontSize: '12.5px', color: '#64748b', whiteSpace: 'nowrap' }}>
             {r.created_at ? new Date(r.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
@@ -186,6 +191,7 @@ export default function CandidateJobsPage() {
       {
         key: 'actions',
         header: 'Action',
+        width: '16%',
         render: (r) => (
           <button
             type="button"
@@ -319,6 +325,8 @@ export default function CandidateJobsPage() {
                 {isExpanded && (
                   <div style={{ padding: '4px 12px 12px' }}>
                     <Table
+                      fixedLayout
+                      minWidth={680}
                       columns={groupedColumns}
                       rows={group.items}
                       emptyText="No candidates in this position."

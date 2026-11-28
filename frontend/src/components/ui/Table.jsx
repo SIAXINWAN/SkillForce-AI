@@ -1,6 +1,6 @@
 import EmptyState from './EmptyState';
 
-export default function Table({ columns, rows, emptyText, onRowClick }) {
+export default function Table({ columns, rows, emptyText, onRowClick, fixedLayout = false, minWidth }) {
   if (!rows || rows.length === 0) return <EmptyState message={emptyText} />;
 
   const handleRowKeyDown = (event, row) => {
@@ -12,9 +12,21 @@ export default function Table({ columns, rows, emptyText, onRowClick }) {
 
   return (
     <div className="table-responsive" style={{ width: '100%', overflowX: 'auto' }}>
-      <table className="table">
+      <table
+        className="table"
+        style={{
+          ...(fixedLayout ? { tableLayout: 'fixed', width: '100%' } : null),
+          ...(minWidth ? { minWidth } : null),
+        }}
+      >
         <thead>
-          <tr>{columns.map((c) => <th key={c.key}>{c.header}</th>)}</tr>
+          <tr>
+            {columns.map((c) => (
+              <th key={c.key} style={c.width ? { width: c.width } : undefined}>
+                {c.header}
+              </th>
+            ))}
+          </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
