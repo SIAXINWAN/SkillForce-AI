@@ -42,6 +42,15 @@ class JobVacancyResource extends JsonResource
             ),
             'applications_count' => $this->whenCounted('applications'),
             'has_applied' => $this->when(isset($this->has_applied), fn() => (bool) $this->has_applied),
+            'my_application_id' => $this->whenLoaded('applications', fn() => $this->applications->first()?->id),
+            'my_application_status' => $this->whenLoaded('applications', function () {
+                $status = $this->applications->first()?->status;
+                if (!$status) {
+                    return null;
+                }
+                // "hold_kiv" is internal: students always see it as pending
+                return $status === 'hold_kiv' ? 'pending' : $status;
+            }),
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

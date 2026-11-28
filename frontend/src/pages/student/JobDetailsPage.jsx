@@ -114,7 +114,12 @@ export default function JobDetailsPage() {
       return (await client.post(`/student/jobs/${id}/apply`, { cover_note: coverNote || null })).data;
     },
     onSuccess: (response) => {
-      queryClient.setQueryData(['student-job', id], (current) => ({ ...current, has_applied: true }));
+      queryClient.setQueryData(['student-job', id], (current) => ({
+        ...current,
+        has_applied: true,
+        my_application_id: response.data?.id ?? current?.my_application_id,
+        my_application_status: response.data?.status ?? 'pending',
+      }));
       queryClient.invalidateQueries({ queryKey: ['/student/jobs'] });
       setOpen(false);
       setResumeFile(null);
@@ -149,6 +154,7 @@ export default function JobDetailsPage() {
       : job.employment_type.replace('_', ' ');
   const totalWeight = modules.reduce((sum, m) => sum + (Number(m.weight) || 0), 0);
   const closingMeta = formatClosingMeta(job.closing_date);
+  const isRejected = job.my_application_status === 'rejected';
 
   return (
     <>
@@ -162,6 +168,31 @@ export default function JobDetailsPage() {
 
       <Alert>{resolvedError}</Alert>
       {!submittedApp && notice && <Alert type="success">{notice}</Alert>}
+
+      {/* Rejected application notice */}
+      {isRejected && (
+        <div
+          style={{
+            marginBottom: 'var(--space-4)',
+            padding: '12px 16px',
+            borderRadius: 8,
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div style={{ fontSize: 13.5, color: '#991b1b', lineHeight: 1.5 }}>
+            <strong>Application Not Selected</strong> — You were not selected for this position. Explore other open roles on the Job Board.
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/student/jobs')}>
+            Browse Job Board
+          </Button>
+        </div>
+      )}
 
       {/* Post-application banner */}
       {submittedApp && (
@@ -208,9 +239,13 @@ export default function JobDetailsPage() {
                 <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>
                   {employmentTypeLabel}
                 </span>
-                <span className="badge badge-green">
-                  {job.has_applied ? 'Applied' : 'Open'}
-                </span>
+                {isRejected ? (
+                  <span className="badge badge-red">Not Selected</span>
+                ) : (
+                  <span className="badge badge-green">
+                    {job.has_applied ? 'Applied' : 'Open'}
+                  </span>
+                )}
               </div>
 
               <h2 style={{ margin: '0 0 4px', fontSize: 23, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 }}>
@@ -221,21 +256,42 @@ export default function JobDetailsPage() {
               </div>
             </div>
 
-            <Button
-              variant="primary"
-              disabled={job.has_applied}
-              onClick={() => setOpen(true)}
-              style={{
-                width: 'auto',
-                height: 38,
-                padding: '0 22px',
-                fontSize: 14,
-                fontWeight: 600,
-                flexShrink: 0,
-              }}
-            >
-              {job.has_applied ? 'Already Applied' : 'Apply Now'}
-            </Button>
+            {isRejected ? (
+              <Button
+                variant="secondary"
+                disabled
+                style={{
+                  width: 'auto',
+                  height: 38,
+                  padding: '0 20px',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  flexShrink: 0,
+                  background: '#fef2f2',
+                  borderColor: '#fecaca',
+                  color: '#991b1b',
+                  opacity: 1,
+                }}
+              >
+                Not Selected
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                disabled={job.has_applied}
+                onClick={() => setOpen(true)}
+                style={{
+                  width: 'auto',
+                  height: 38,
+                  padding: '0 22px',
+                  fontSize: 14,
+                  fontWeight: 600,
+                  flexShrink: 0,
+                }}
+              >
+                {job.has_applied ? 'Already Applied' : 'Apply Now'}
+              </Button>
+            )}
           </div>
 
           {/* 4-Grid Metadata Tiles (borderless slate-50 blocks with tinted icon badges) */}

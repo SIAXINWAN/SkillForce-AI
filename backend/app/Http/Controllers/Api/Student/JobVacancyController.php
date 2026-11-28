@@ -65,7 +65,11 @@ class JobVacancyController extends Controller
         $studentId = $request->user()->id;
 
         return JobVacancy::open()
-            ->with(['company.companyProfile', 'assessmentModules'])
+            ->with([
+                'company.companyProfile',
+                'assessmentModules',
+                'applications' => fn($q) => $q->where('student_id', $studentId)->select(['id', 'job_vacancy_id', 'student_id', 'status']),
+            ])
             ->withExists(['applications as has_applied' => fn($q) => $q->where('student_id', $studentId)]);
     }
 }

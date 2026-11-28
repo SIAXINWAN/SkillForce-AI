@@ -215,7 +215,13 @@ export default function JobBoardPage() {
                       ? `Contract (${row.contract_duration} months)`
                       : row.employment_type.replace('_', ' ')}
                   </span>
-                  {row.has_applied ? <span className="job-card-status applied">Applied</span> : <span className="job-card-status open">Open</span>}
+                  {row.my_application_status === 'rejected' ? (
+                    <span className="job-card-status rejected">Not Selected</span>
+                  ) : row.has_applied ? (
+                    <span className="job-card-status applied">Applied</span>
+                  ) : (
+                    <span className="job-card-status open">Open</span>
+                  )}
                 </div>
 
                 <h3>{row.title}</h3>
