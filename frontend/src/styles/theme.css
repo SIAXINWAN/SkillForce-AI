@@ -1203,6 +1203,14 @@ h2 { font-size: 16px; margin: 0; }
   gap: 12px;
   flex-wrap: wrap;
 }
+.module-row-controls label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.module-row-controls select.input {
+  width: auto;
+  min-width: 135px;
+}
 .module-row input[type='number'] { width: 75px; }
 
 

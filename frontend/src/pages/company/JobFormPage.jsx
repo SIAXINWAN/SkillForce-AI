@@ -396,7 +396,7 @@ export default function JobFormPage() {
                       <span>{sel.is_required ? 'Required ✓' : 'Optional (Bonus)'}</span>
                     </label>
 
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', margin: 0 }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', margin: 0, whiteSpace: 'nowrap' }}>
                       <span style={{ fontWeight: 600 }}>Attempts <span style={{ color: 'var(--color-danger)' }}>*</span>:</span>
                       <select
                         className="input"
@@ -406,7 +406,7 @@ export default function JobFormPage() {
                           attempt_limit: e.target.value,
                           result_policy: e.target.value === 'many' ? (sel.result_policy || '') : '',
                         })}
-                        style={{ padding: '4px 8px', fontSize: '12px' }}
+                        style={{ padding: '4px 8px', fontSize: '12px', width: 'auto' }}
                       >
                         <option value="">Select attempts...</option>
                         <option value="one">1 attempt only</option>
@@ -415,14 +415,14 @@ export default function JobFormPage() {
                     </label>
 
                     {sel.attempt_limit === 'many' && (
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', margin: 0 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', margin: 0, whiteSpace: 'nowrap' }}>
                         <span style={{ fontWeight: 600 }}>Policy <span style={{ color: 'var(--color-danger)' }}>*</span>:</span>
                         <select
                           className="input"
                           required
                           value={sel.result_policy ?? ''}
                           onChange={(e) => updateModule(m.id, { result_policy: e.target.value })}
-                          style={{ padding: '4px 8px', fontSize: '12px' }}
+                          style={{ padding: '4px 8px', fontSize: '12px', width: 'auto' }}
                         >
                           <option value="">Select policy...</option>
                           <option value="last">Use last result</option>
