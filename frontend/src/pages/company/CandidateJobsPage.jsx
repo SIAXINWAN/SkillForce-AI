@@ -196,7 +196,10 @@ export default function CandidateJobsPage() {
           <button
             type="button"
             className="btn btn-sm btn-soft"
-            onClick={() => navigate(`/company/applications/${r.id}`)}
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/company/applications/${r.id}`);
+            }}
             style={{ padding: '4px 12px', whiteSpace: 'nowrap' }}
           >
             Review →
@@ -329,6 +332,7 @@ export default function CandidateJobsPage() {
                       minWidth={680}
                       columns={groupedColumns}
                       rows={group.items}
+                      onRowClick={(r) => navigate(`/company/applications/${r.id}`)}
                       emptyText="No candidates in this position."
                     />
                   </div>
@@ -342,6 +346,7 @@ export default function CandidateJobsPage() {
           <Table
             columns={flatColumns}
             rows={candidates}
+            onRowClick={(r) => navigate(`/company/applications/${r.id}`)}
             emptyText="No candidates matched the current filter criteria."
           />
         </Card>
