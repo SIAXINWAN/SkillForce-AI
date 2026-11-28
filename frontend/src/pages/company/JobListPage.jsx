@@ -25,7 +25,7 @@ export default function JobListPage() {
     { search: '', status: '' }
   );
   const [knownJobs, setKnownJobs] = useState([]);
-  const debouncedSearch = useDebouncedValue(searchText, 250);
+  const debouncedSearch = useDebouncedValue(searchText, 120);
   const isFirstRun = useRef(true);
 
   useEffect(() => {

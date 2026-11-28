@@ -10,7 +10,7 @@ export default function ApplicantListPage() {
   const { id } = useParams(); const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [knownRows, setKnownRows] = useState([]);
-  const debouncedSearch = useDebouncedValue(search, 250);
+  const debouncedSearch = useDebouncedValue(search, 120);
   const isFirstRun = useRef(true);
   const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
     `/company/jobs/${id}/applications`,

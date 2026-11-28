@@ -25,9 +25,9 @@ export default function StudentDashboardView({ data }) {
   const [searchResults, setSearchResults] = useState(null);
   const [searching, setSearching] = useState(false);
 
-  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
-  const debouncedMinSalary = useDebouncedValue(minSalary, 300);
-  const debouncedMaxSalary = useDebouncedValue(maxSalary, 300);
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 120);
+  const debouncedMinSalary = useDebouncedValue(minSalary, 180);
+  const debouncedMaxSalary = useDebouncedValue(maxSalary, 180);
 
   const jobSuggestions = useMemo(
     () => collectSuggestions(
@@ -533,21 +533,21 @@ export default function StudentDashboardView({ data }) {
           </div>
 
           <form onSubmit={handleJobSearch}>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-              <div style={{ flex: '1 1 240px', minWidth: 200 }}>
-                <Input
-                  name="search"
-                  placeholder="Search job title, skill, or location..."
-                  value={searchTerm}
-                  suggestions={jobSuggestions}
-                  onSelectSuggestion={(val) => setSearchTerm(val)}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
+            <div className="filter-bar" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 0 }}>
+              <Input
+                name="search"
+                placeholder="Search job title, skill, or location..."
+                value={searchTerm}
+                suggestions={jobSuggestions}
+                onSelectSuggestion={(val) => setSearchTerm(val)}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                style={{ height: 38, minWidth: 200 }}
+              />
               <Button
                 type="button"
                 variant={showFilters || employmentType || locationFilter || minSalary || maxSalary ? 'primary' : 'secondary'}
                 onClick={() => setShowFilters((prev) => !prev)}
+                style={{ height: 38 }}
               >
                 {[employmentType, locationFilter, minSalary, maxSalary].filter(Boolean).length > 0
                   ? `Filters (${[employmentType, locationFilter, minSalary, maxSalary].filter(Boolean).length})`
@@ -581,7 +581,7 @@ export default function StudentDashboardView({ data }) {
                 Hide Applied
               </label>
               {searchResults !== null && (
-                <Button type="button" variant="secondary" onClick={resetSearch}>
+                <Button type="button" variant="secondary" onClick={resetSearch} style={{ height: 38 }}>
                   Reset
                 </Button>
               )}

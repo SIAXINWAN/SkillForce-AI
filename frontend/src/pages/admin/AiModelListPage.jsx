@@ -17,7 +17,7 @@ export default function AiModelListPage() {
   const list = usePagedList('/admin/ai-models', { search: '', status: '' });
   const [searchText, setSearchText] = useState('');
   const [knownItems, setKnownItems] = useState([]);
-  const debouncedSearch = useDebouncedValue(searchText, 250);
+  const debouncedSearch = useDebouncedValue(searchText, 120);
   const isFirstRun = useRef(true);
 
   useEffect(() => {

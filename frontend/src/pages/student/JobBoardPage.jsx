@@ -15,9 +15,9 @@ export default function JobBoardPage() {
   const [maxSalary, setMaxSalary] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [knownJobs, setKnownJobs] = useState([]);
-  const debouncedSearch = useDebouncedValue(search, 250);
-  const debouncedMinSalary = useDebouncedValue(minSalary, 300);
-  const debouncedMaxSalary = useDebouncedValue(maxSalary, 300);
+  const debouncedSearch = useDebouncedValue(search, 120);
+  const debouncedMinSalary = useDebouncedValue(minSalary, 180);
+  const debouncedMaxSalary = useDebouncedValue(maxSalary, 180);
   const isFirstRun = useRef(true);
 
   const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
@@ -89,25 +89,25 @@ export default function JobBoardPage() {
       <Alert>{error}</Alert>
       <Card>
         <form onSubmit={submitSearch} style={{ marginBottom: 'var(--space-3)' }}>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div style={{ flex: '1 1 240px', minWidth: 200 }}>
-              <Input
-                name="search"
-                placeholder="Search job title, area, or company..."
-                value={search}
-                suggestions={jobSuggestions}
-                onSelectSuggestion={(val) => {
-                  setSearch(val);
-                  updateFilters({ search: val });
-                }}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </div>
+          <div className="filter-bar" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 0 }}>
+            <Input
+              name="search"
+              placeholder="Search job title, area, or company..."
+              value={search}
+              suggestions={jobSuggestions}
+              onSelectSuggestion={(val) => {
+                setSearch(val);
+                updateFilters({ search: val });
+              }}
+              onChange={(event) => setSearch(event.target.value)}
+              style={{ height: 38, minWidth: 200 }}
+            />
 
             <Button
               type="button"
               variant={showFilters || activeExtraFilterCount > 0 ? 'primary' : 'secondary'}
               onClick={() => setShowFilters((prev) => !prev)}
+              style={{ height: 38 }}
             >
               {activeExtraFilterCount > 0 ? `Filters (${activeExtraFilterCount})` : 'Filters'} {showFilters ? '▲' : '▼'}
             </Button>
@@ -140,7 +140,7 @@ export default function JobBoardPage() {
             </label>
 
             {(filters.search || activeExtraFilterCount > 0 || filters.hide_applied) && (
-              <Button type="button" variant="secondary" onClick={clearFilters}>Clear</Button>
+              <Button type="button" variant="secondary" onClick={clearFilters} style={{ height: 38 }}>Clear</Button>
             )}
           </div>
 

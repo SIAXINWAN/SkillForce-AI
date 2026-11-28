@@ -18,7 +18,7 @@ export default function UserListPage() {
   const list = usePagedList('/admin/users', { search: '', role: '', status: '' });
   const [searchText, setSearchText] = useState('');
   const [knownUsers, setKnownUsers] = useState([]);
-  const debouncedSearch = useDebouncedValue(searchText, 250);
+  const debouncedSearch = useDebouncedValue(searchText, 120);
   const isFirstRun = useRef(true);
 
   useEffect(() => {
