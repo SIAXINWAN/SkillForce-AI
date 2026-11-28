@@ -21,6 +21,7 @@ export default function StudentDashboardView({ data }) {
   const [minSalary, setMinSalary] = useState('');
   const [maxSalary, setMaxSalary] = useState('');
   const [hideApplied, setHideApplied] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [searchResults, setSearchResults] = useState(null);
   const [searching, setSearching] = useState(false);
 
@@ -531,85 +532,111 @@ export default function StudentDashboardView({ data }) {
             </Button>
           </div>
 
-          <form
-            onSubmit={handleJobSearch}
-            className="student-job-search-form"
-          >
-            <Input
-              name="search"
-              placeholder="Search job title, skill, or location..."
-              value={searchTerm}
-              suggestions={jobSuggestions}
-              onSelectSuggestion={(val) => setSearchTerm(val)}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            <Select
-              name="employment_type"
-              value={employmentType}
-              onChange={(e) => setEmploymentType(e.target.value)}
-              options={[{ value: '', label: 'All Employment Types' }, ...EMPLOYMENT_TYPES]}
-            />
-            <Select
-              name="location"
-              value={locationFilter}
-              onChange={(e) => setLocationFilter(e.target.value)}
-              options={[{ value: '', label: 'All States (Malaysia)' }, ...MALAYSIA_STATES.map((s) => ({ value: s, label: s }))]}
-            />
-            <Input
-              name="min_salary"
-              type="number"
-              min="0"
-              max={maxSalary || undefined}
-              step="100"
-              placeholder="Min Salary (RM)"
-              value={minSalary}
-              onChange={(e) => setMinSalary(e.target.value)}
-            />
-            <Input
-              name="max_salary"
-              type="number"
-              min={minSalary || '0'}
-              step="100"
-              placeholder="Max Salary (RM)"
-              value={maxSalary}
-              onChange={(e) => setMaxSalary(e.target.value)}
-            />
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '0 10px',
-                height: 38,
-                borderRadius: 8,
-                border: '1px solid',
-                borderColor: hideApplied ? '#2563eb' : '#cbd5e1',
-                background: hideApplied ? '#eff6ff' : '#ffffff',
-                color: hideApplied ? '#1d4ed8' : '#334155',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={hideApplied}
-                onChange={(e) => setHideApplied(e.target.checked)}
-                style={{ cursor: 'pointer' }}
-              />
-              Hide Applied
-            </label>
-            <div className="student-job-search-actions">
-              <Button type="submit" variant="primary" disabled={searching}>
-                {searching ? 'Searching...' : 'Search Jobs'}
+          <form onSubmit={handleJobSearch}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ flex: '1 1 240px', minWidth: 200 }}>
+                <Input
+                  name="search"
+                  placeholder="Search job title, skill, or location..."
+                  value={searchTerm}
+                  suggestions={jobSuggestions}
+                  onSelectSuggestion={(val) => setSearchTerm(val)}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+              <Button
+                type="button"
+                variant={showFilters || employmentType || locationFilter || minSalary || maxSalary ? 'primary' : 'secondary'}
+                onClick={() => setShowFilters((prev) => !prev)}
+              >
+                {[employmentType, locationFilter, minSalary, maxSalary].filter(Boolean).length > 0
+                  ? `Filters (${[employmentType, locationFilter, minSalary, maxSalary].filter(Boolean).length})`
+                  : 'Filters'}{' '}
+                {showFilters ? '▲' : '▼'}
               </Button>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '0 12px',
+                  height: 38,
+                  borderRadius: 8,
+                  border: '1px solid',
+                  borderColor: hideApplied ? '#2563eb' : '#cbd5e1',
+                  background: hideApplied ? '#eff6ff' : '#ffffff',
+                  color: hideApplied ? '#1d4ed8' : '#334155',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={hideApplied}
+                  onChange={(e) => setHideApplied(e.target.checked)}
+                  style={{ cursor: 'pointer' }}
+                />
+                Hide Applied
+              </label>
               {searchResults !== null && (
                 <Button type="button" variant="secondary" onClick={resetSearch}>
                   Reset
                 </Button>
               )}
             </div>
+
+            {showFilters && (
+              <div
+                style={{
+                  marginTop: 12,
+                  padding: 14,
+                  borderRadius: 10,
+                  background: '#ffffff',
+                  border: '1px solid #dbeafe',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                  gap: 12,
+                }}
+              >
+                <Select
+                  label="Employment Type"
+                  name="employment_type"
+                  value={employmentType}
+                  onChange={(e) => setEmploymentType(e.target.value)}
+                  options={[{ value: '', label: 'All Employment Types' }, ...EMPLOYMENT_TYPES]}
+                />
+                <Select
+                  label="State (Malaysia)"
+                  name="location"
+                  value={locationFilter}
+                  onChange={(e) => setLocationFilter(e.target.value)}
+                  options={[{ value: '', label: 'All States (Malaysia)' }, ...MALAYSIA_STATES.map((s) => ({ value: s, label: s }))]}
+                />
+                <Input
+                  label="Min Salary (RM)"
+                  name="min_salary"
+                  type="number"
+                  min="0"
+                  max={maxSalary || undefined}
+                  step="100"
+                  placeholder="e.g. 1500"
+                  value={minSalary}
+                  onChange={(e) => setMinSalary(e.target.value)}
+                />
+                <Input
+                  label="Max Salary (RM)"
+                  name="max_salary"
+                  type="number"
+                  min={minSalary || '0'}
+                  step="100"
+                  placeholder="e.g. 3500"
+                  value={maxSalary}
+                  onChange={(e) => setMaxSalary(e.target.value)}
+                />
+              </div>
+            )}
           </form>
         </div>
 

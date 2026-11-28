@@ -94,9 +94,12 @@ export async function fetchMalaysiaPlaceSuggestions(query) {
   if (q.length < 3) return [];
 
   try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=my&addressdetails=1&limit=6&q=${encodeURIComponent(q)}`;
+    const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=my&addressdetails=1&limit=6&accept-language=en&q=${encodeURIComponent(q)}`;
     const res = await fetch(url, {
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        'Accept-Language': 'en',
+      },
     });
     if (!res.ok) return [];
     const data = await res.json();

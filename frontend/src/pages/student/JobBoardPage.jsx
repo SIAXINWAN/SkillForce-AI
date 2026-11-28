@@ -13,6 +13,7 @@ export default function JobBoardPage() {
   const [search, setSearch] = useState('');
   const [minSalary, setMinSalary] = useState('');
   const [maxSalary, setMaxSalary] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [knownJobs, setKnownJobs] = useState([]);
   const debouncedSearch = useDebouncedValue(search, 250);
   const debouncedMinSalary = useDebouncedValue(minSalary, 300);
@@ -75,86 +76,123 @@ export default function JobBoardPage() {
     updateFilters({ search: '', employment_type: '', location: '', min_salary: '', max_salary: '', hide_applied: '' });
   };
 
+  const activeExtraFilterCount = [
+    filters.employment_type,
+    filters.location,
+    filters.min_salary,
+    filters.max_salary,
+  ].filter(Boolean).length;
+
   return (
     <>
       <PageHeader title="Job Board" />
       <Alert>{error}</Alert>
       <Card>
-        <form className="filter-bar" style={{ flexWrap: 'wrap' }} onSubmit={submitSearch}>
-          <Input
-            name="search"
-            placeholder="Search title or location"
-            value={search}
-            suggestions={jobSuggestions}
-            onSelectSuggestion={(val) => {
-              setSearch(val);
-              updateFilters({ search: val });
-            }}
-            onChange={(event) => setSearch(event.target.value)}
-            style={{ minWidth: 180 }}
-          />
-          <Select
-            name="employment_type"
-            value={filters.employment_type}
-            onChange={changeType}
-            options={[{ value: '', label: 'All employment types' }, ...EMPLOYMENT_TYPES]}
-          />
-          <Select
-            name="location"
-            value={filters.location}
-            onChange={changeLocation}
-            options={[{ value: '', label: 'All States (Malaysia)' }, ...MALAYSIA_STATES.map((s) => ({ value: s, label: s }))]}
-          />
-          <Input
-            name="min_salary"
-            type="number"
-            min="0"
-            max={maxSalary || undefined}
-            step="100"
-            placeholder="Min Salary (RM)"
-            value={minSalary}
-            onChange={(event) => setMinSalary(event.target.value)}
-            style={{ minWidth: 130 }}
-          />
-          <Input
-            name="max_salary"
-            type="number"
-            min={minSalary || '0'}
-            step="100"
-            placeholder="Max Salary (RM)"
-            value={maxSalary}
-            onChange={(event) => setMaxSalary(event.target.value)}
-            style={{ minWidth: 130 }}
-          />
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '0 10px',
-              height: 38,
-              borderRadius: 8,
-              border: '1px solid',
-              borderColor: filters.hide_applied ? '#2563eb' : '#cbd5e1',
-              background: filters.hide_applied ? '#eff6ff' : '#ffffff',
-              color: filters.hide_applied ? '#1d4ed8' : '#334155',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={Boolean(filters.hide_applied)}
-              onChange={toggleHideApplied}
-              style={{ cursor: 'pointer' }}
-            />
-            Hide Applied
-          </label>
-          <Button type="submit" variant="primary">Search</Button>
-          {(filters.search || filters.employment_type || filters.location || filters.min_salary || filters.max_salary || filters.hide_applied) && (
-            <Button type="button" variant="secondary" onClick={clearFilters}>Clear</Button>
+        <form onSubmit={submitSearch} style={{ marginBottom: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ flex: '1 1 240px', minWidth: 200 }}>
+              <Input
+                name="search"
+                placeholder="Search job title, area, or company..."
+                value={search}
+                suggestions={jobSuggestions}
+                onSelectSuggestion={(val) => {
+                  setSearch(val);
+                  updateFilters({ search: val });
+                }}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+
+            <Button
+              type="button"
+              variant={showFilters || activeExtraFilterCount > 0 ? 'primary' : 'secondary'}
+              onClick={() => setShowFilters((prev) => !prev)}
+            >
+              {activeExtraFilterCount > 0 ? `Filters (${activeExtraFilterCount})` : 'Filters'} {showFilters ? '▲' : '▼'}
+            </Button>
+
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '0 12px',
+                height: 38,
+                borderRadius: 8,
+                border: '1px solid',
+                borderColor: filters.hide_applied ? '#2563eb' : '#cbd5e1',
+                background: filters.hide_applied ? '#eff6ff' : '#ffffff',
+                color: filters.hide_applied ? '#1d4ed8' : '#334155',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(filters.hide_applied)}
+                onChange={toggleHideApplied}
+                style={{ cursor: 'pointer' }}
+              />
+              Hide Applied
+            </label>
+
+            {(filters.search || activeExtraFilterCount > 0 || filters.hide_applied) && (
+              <Button type="button" variant="secondary" onClick={clearFilters}>Clear</Button>
+            )}
+          </div>
+
+          {showFilters && (
+            <div
+              style={{
+                marginTop: 12,
+                padding: 14,
+                borderRadius: 10,
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: 12,
+              }}
+            >
+              <Select
+                label="Employment Type"
+                name="employment_type"
+                value={filters.employment_type}
+                onChange={changeType}
+                options={[{ value: '', label: 'All employment types' }, ...EMPLOYMENT_TYPES]}
+              />
+              <Select
+                label="State (Malaysia)"
+                name="location"
+                value={filters.location}
+                onChange={changeLocation}
+                options={[{ value: '', label: 'All States (Malaysia)' }, ...MALAYSIA_STATES.map((s) => ({ value: s, label: s }))]}
+              />
+              <Input
+                label="Min Salary (RM)"
+                name="min_salary"
+                type="number"
+                min="0"
+                max={maxSalary || undefined}
+                step="100"
+                placeholder="e.g. 1500"
+                value={minSalary}
+                onChange={(event) => setMinSalary(event.target.value)}
+              />
+              <Input
+                label="Max Salary (RM)"
+                name="max_salary"
+                type="number"
+                min={minSalary || '0'}
+                step="100"
+                placeholder="e.g. 3500"
+                value={maxSalary}
+                onChange={(event) => setMaxSalary(event.target.value)}
+              />
+            </div>
           )}
         </form>
 
