@@ -222,6 +222,7 @@ export default function AssessmentModuleFormPage() {
       });
       setRubricAiReview(res.data.data);
       setRubricCardError('');
+      setError({ message: '', errors: {} });
     } catch (err) {
       setRubricReviewError(err.response?.data?.message || 'Failed to review rubrics with AI.');
     } finally {
@@ -971,8 +972,8 @@ export default function AssessmentModuleFormPage() {
                       <span style={{ fontSize: '18px' }}>{rubricAiReview.is_ready ? '🟢' : '⚠️'}</span>
                       <strong style={{ fontSize: '14px', color: rubricAiReview.is_ready ? '#166534' : '#92400e' }}>
                         {rubricAiReview.is_ready
-                          ? '100% AI Visual Alignment Verified (VLM-Ready)'
-                          : 'AI Rubric Audit: Visual Clarification Recommended'}
+                          ? '100% Visual Alignment Verified (Ready to Save)'
+                          : 'Action Required: Refine Flagged Rubrics Before Saving'}
                       </strong>
                     </div>
 
