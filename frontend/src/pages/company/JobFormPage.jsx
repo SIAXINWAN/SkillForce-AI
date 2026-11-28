@@ -231,9 +231,15 @@ export default function JobFormPage() {
                       padding: '4px 10px',
                       borderRadius: 999,
                       border: '1px solid',
-                      borderColor: engineFilter === opt.id ? '#2563eb' : '#cbd5e1',
-                      background: engineFilter === opt.id ? '#eff6ff' : '#ffffff',
-                      color: engineFilter === opt.id ? '#1d4ed8' : '#475569',
+                      borderColor: engineFilter === opt.id
+                        ? (opt.id === 'video_vlm' ? '#10b981' : '#2563eb')
+                        : '#cbd5e1',
+                      background: engineFilter === opt.id
+                        ? (opt.id === 'video_vlm' ? '#d1fae5' : '#dbeafe')
+                        : '#ffffff',
+                      color: engineFilter === opt.id
+                        ? (opt.id === 'video_vlm' ? '#065f46' : '#1e40af')
+                        : '#475569',
                       fontSize: '12px',
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -270,12 +276,12 @@ export default function JobFormPage() {
                       <span style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{m.name}</span>
                       <span style={{
                         fontSize: '11px',
-                        fontWeight: 600,
-                        padding: '2px 8px',
+                        fontWeight: 700,
+                        padding: '2px 9px',
                         borderRadius: 999,
-                        background: isVideoCriteria ? '#f5f3ff' : '#eff6ff',
-                        color: isVideoCriteria ? '#6d28d9' : '#1d4ed8',
-                        border: isVideoCriteria ? '1px solid #ddd6fe' : '1px solid #bfdbfe',
+                        background: isVideoCriteria ? '#d1fae5' : '#dbeafe',
+                        color: isVideoCriteria ? '#065f46' : '#1e40af',
+                        border: isVideoCriteria ? '1px solid #6ee7b7' : '1px solid #93c5fd',
                       }}>
                         {isVideoCriteria ? 'Video Criteria' : 'Trained Vision Model'}
                       </span>
