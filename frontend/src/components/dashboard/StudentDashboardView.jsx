@@ -589,15 +589,13 @@ export default function StudentDashboardView({ data }) {
 
             {showFilters && (
               <div
+                className="job-filters-grid"
                 style={{
                   marginTop: 12,
                   padding: 14,
                   borderRadius: 10,
                   background: '#ffffff',
                   border: '1px solid #dbeafe',
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
-                  gap: 12,
                 }}
               >
                 <Select

@@ -17,7 +17,7 @@ export default function AchievementCreatePage() {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [feedback, setFeedback] = useState('');
-    const [type, setType] = useState('badge');
+    const [type, setType] = useState('');
     const [file_type, setFileType] = useState('image');
     const [worker_id, setWorkerId] = useState('');
     const [assignment_id, setAssignmentId] = useState('');
@@ -33,9 +33,6 @@ export default function AchievementCreatePage() {
             const workerItems = wRes.data.data.items || [];
             setWorkers(workerItems);
             setAssignments(aRes.data.data.items || []);
-            if (workerItems.length > 0) {
-                setWorkerId((prev) => prev || String(workerItems[0].id));
-            }
             setError('');
         } catch (err) {
             setError(parseApiError(err).message);
@@ -102,6 +99,7 @@ export default function AchievementCreatePage() {
         const missing = [];
         if (!title) missing.push('Title');
         if (!description) missing.push('Description');
+        if (!type) missing.push('Type');
         if (!file) missing.push('Badge file');
         if (!worker_id) missing.push('Worker');
         if (missing.length > 0) {
@@ -182,6 +180,7 @@ export default function AchievementCreatePage() {
                             onChange={(e) => setType(e.target.value)}
                             required
                             options={[
+                                { value: '', label: 'Select type...' },
                                 { value: 'badge', label: 'Badge' },
                                 { value: 'certificate', label: 'Certificate' },
                             ]}
@@ -197,10 +196,13 @@ export default function AchievementCreatePage() {
                             value={worker_id}
                             onChange={(e) => setWorkerId(e.target.value)}
                             required
-                            options={workers.map((w) => ({
-                                value: w.id,
-                                label: `${w.student?.name} (${w.student?.email})`,
-                            }))}
+                            options={[
+                                { value: '', label: 'Select worker...' },
+                                ...workers.map((w) => ({
+                                    value: w.id,
+                                    label: `${w.student?.name} (${w.student?.email})`,
+                                })),
+                            ]}
                         />
                     </div>
                     <div className="field">

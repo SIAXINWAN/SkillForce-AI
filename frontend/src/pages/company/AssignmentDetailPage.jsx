@@ -24,7 +24,7 @@ export default function AssignmentDetailPage() {
     const [saving, setSaving] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [cancellingModal, setCancellingModal] = useState(false);
-    const [form, setForm] = useState({decision: 'approved', feedback: '', rating: ''});
+    const [form, setForm] = useState({decision: '', feedback: '', rating: ''});
 
     const load = useCallback(async () => {
         try {
@@ -416,7 +416,7 @@ export default function AssignmentDetailPage() {
                                         name="decision"
                                         value={form.decision}
                                         onChange={handleFormChange}
-                                        options={DECISIONS}
+                                        options={[{value: '', label: 'Select decision...'}, ...DECISIONS]}
                                         required
                                     />
                                 </div>

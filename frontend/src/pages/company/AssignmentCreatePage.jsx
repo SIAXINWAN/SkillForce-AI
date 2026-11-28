@@ -128,10 +128,14 @@ export default function AssignmentCreatePage() {
                             name="worker_id"
                             value={form.worker_id}
                             onChange={onChange}
-                            options={workers.map((w) => ({
-                                value: w.id,
-                                label: w.student?.name ?? w.student_name ?? '-',
-                            }))}
+                            required
+                            options={[
+                                { value: '', label: 'Select worker...' },
+                                ...workers.map((w) => ({
+                                    value: w.id,
+                                    label: w.student?.name ?? w.student_name ?? '-',
+                                })),
+                            ]}
                         />
                     </div>
                     <div style={{marginBottom: 12}}>

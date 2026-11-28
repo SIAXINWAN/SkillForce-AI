@@ -146,15 +146,13 @@ export default function JobBoardPage() {
 
           {showFilters && (
             <div
+              className="job-filters-grid"
               style={{
                 marginTop: 12,
                 padding: 14,
                 borderRadius: 10,
                 background: '#f8fafc',
                 border: '1px solid #e2e8f0',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                gap: 12,
               }}
             >
               <Select

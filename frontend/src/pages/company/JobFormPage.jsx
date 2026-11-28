@@ -15,11 +15,11 @@ const EMPTY_FORM = {
   description: '',
   requirements: '',
   location: '',
-  employment_type: 'contract',
+  employment_type: '',
   contract_duration: '',
   salary_min: '',
   salary_max: '',
-  status: 'draft',
+  status: '',
   closing_date: '',
 };
 
@@ -126,8 +126,8 @@ export default function JobFormPage() {
       else copy[moduleId] = {
         weight: 1,
         is_required: true,
-        attempt_limit: 'one',
-        result_policy: 'last',
+        attempt_limit: '',
+        result_policy: '',
         notify_student_before_retake: true,
       };
       return copy;
@@ -153,6 +153,23 @@ export default function JobFormPage() {
       return;
     }
 
+    const missingAttempt = Object.entries(selected).find(([, v]) => !v.attempt_limit);
+    if (missingAttempt) {
+      setError({
+        message: 'Please select an attempt option for every checked SkillCam assessment module.',
+        errors: {},
+      });
+      return;
+    }
+    const missingPolicy = Object.entries(selected).find(([, v]) => v.attempt_limit === 'many' && !v.result_policy);
+    if (missingPolicy) {
+      setError({
+        message: 'Please select a scoring policy (last or best result) for modules allowing multiple attempts.',
+        errors: {},
+      });
+      return;
+    }
+
     setSaving(true);
 
     const payload = {
@@ -165,8 +182,8 @@ export default function JobFormPage() {
         assessment_module_id: Number(moduleId),
         weight: Number(v.weight),
         is_required: v.is_required,
-        attempt_limit: v.attempt_limit || 'one',
-        result_policy: v.attempt_limit === 'many' ? (v.result_policy || 'last') : null,
+        attempt_limit: v.attempt_limit,
+        result_policy: v.attempt_limit === 'many' ? v.result_policy : null,
         notify_student_before_retake: true,
       })),
     };
@@ -215,7 +232,9 @@ export default function JobFormPage() {
               error={fieldError('location')}
             />
             <Select label="Employment type" name="employment_type" required value={form.employment_type}
-              onChange={onChange} options={EMPLOYMENT_TYPES} error={fieldError('employment_type')} />
+              onChange={onChange}
+              options={[{ value: '', label: 'Select employment type...' }, ...EMPLOYMENT_TYPES]}
+              error={fieldError('employment_type')} />
             {form.employment_type === 'contract' && (
               <Input label="Contract duration (months)" name="contract_duration" type="number" min="1" max="120" required
                 placeholder="e.g. 6 or 12" value={form.contract_duration} onChange={onChange} error={fieldError('contract_duration')} />
@@ -225,7 +244,9 @@ export default function JobFormPage() {
             <Input label="Salary Max (RM / month, optional)" name="salary_max" type="number" min={form.salary_min || '0'} step="50"
               placeholder="e.g. 2500" value={form.salary_max} onChange={onChange} error={fieldError('salary_max')} />
             <Select label="Status" name="status" required value={form.status}
-              onChange={onChange} options={JOB_STATUSES} error={fieldError('status')} />
+              onChange={onChange}
+              options={[{ value: '', label: 'Select status...' }, ...JOB_STATUSES]}
+              error={fieldError('status')} />
             <Input label="Closing date" name="closing_date" type="date" required min={minClosingDate} value={form.closing_date}
               onChange={onChange} error={fieldError('closing_date')} />
           </div>
@@ -376,16 +397,18 @@ export default function JobFormPage() {
                     </label>
 
                     <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', margin: 0 }}>
-                      <span style={{ fontWeight: 600 }}>Attempts:</span>
+                      <span style={{ fontWeight: 600 }}>Attempts <span style={{ color: 'var(--color-danger)' }}>*</span>:</span>
                       <select
                         className="input"
-                        value={sel.attempt_limit || 'one'}
+                        required
+                        value={sel.attempt_limit ?? ''}
                         onChange={(e) => updateModule(m.id, {
                           attempt_limit: e.target.value,
-                          result_policy: e.target.value === 'many' ? (sel.result_policy || 'last') : null,
+                          result_policy: e.target.value === 'many' ? (sel.result_policy || '') : '',
                         })}
                         style={{ padding: '4px 8px', fontSize: '12px' }}
                       >
+                        <option value="">Select attempts...</option>
                         <option value="one">1 attempt only</option>
                         <option value="many">Multiple attempts</option>
                       </select>
@@ -393,13 +416,15 @@ export default function JobFormPage() {
 
                     {sel.attempt_limit === 'many' && (
                       <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', margin: 0 }}>
-                        <span style={{ fontWeight: 600 }}>Policy:</span>
+                        <span style={{ fontWeight: 600 }}>Policy <span style={{ color: 'var(--color-danger)' }}>*</span>:</span>
                         <select
                           className="input"
-                          value={sel.result_policy || 'last'}
+                          required
+                          value={sel.result_policy ?? ''}
                           onChange={(e) => updateModule(m.id, { result_policy: e.target.value })}
                           style={{ padding: '4px 8px', fontSize: '12px' }}
                         >
+                          <option value="">Select policy...</option>
                           <option value="last">Use last result</option>
                           <option value="best">Use best result</option>
                         </select>
