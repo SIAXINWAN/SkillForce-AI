@@ -154,7 +154,20 @@ export default function JobDetailsPage() {
       : job.employment_type.replace('_', ' ');
   const totalWeight = modules.reduce((sum, m) => sum + (Number(m.weight) || 0), 0);
   const closingMeta = formatClosingMeta(job.closing_date);
-  const isRejected = job.my_application_status === 'rejected';
+  const appStatus = job.my_application_status;
+  const isRejected = appStatus === 'rejected';
+  const isHired = appStatus === 'hired';
+  const statusBadge = isHired
+    ? { cls: 'badge-green', label: 'Hired' }
+    : appStatus === 'interviewing'
+      ? { cls: 'badge-purple', label: 'Interviewing' }
+      : appStatus === 'shortlisted'
+        ? { cls: 'badge-blue', label: 'Shortlisted' }
+        : isRejected
+          ? { cls: 'badge-red', label: 'Not Selected' }
+          : job.has_applied
+            ? { cls: 'badge-green', label: 'Applied' }
+            : { cls: 'badge-green', label: 'Open' };
 
   return (
     <>
@@ -168,6 +181,33 @@ export default function JobDetailsPage() {
 
       <Alert>{resolvedError}</Alert>
       {!submittedApp && notice && <Alert type="success">{notice}</Alert>}
+
+      {/* Hired congratulation notice */}
+      {isHired && (
+        <div
+          style={{
+            marginBottom: 'var(--space-4)',
+            padding: '12px 16px',
+            borderRadius: 8,
+            background: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div style={{ fontSize: 13.5, color: '#166534', lineHeight: 1.5 }}>
+            <strong>Congratulations! You&apos;re Hired</strong> — You have been selected for this position.
+          </div>
+          {job.my_application_id && (
+            <Button variant="secondary" size="sm" onClick={() => navigate(`/student/applications/${job.my_application_id}`)}>
+              View Application
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Rejected application notice */}
       {isRejected && (
@@ -239,13 +279,7 @@ export default function JobDetailsPage() {
                 <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>
                   {employmentTypeLabel}
                 </span>
-                {isRejected ? (
-                  <span className="badge badge-red">Not Selected</span>
-                ) : (
-                  <span className="badge badge-green">
-                    {job.has_applied ? 'Applied' : 'Open'}
-                  </span>
-                )}
+                <span className={`badge ${statusBadge.cls}`}>{statusBadge.label}</span>
               </div>
 
               <h2 style={{ margin: '0 0 4px', fontSize: 23, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 }}>
@@ -274,6 +308,25 @@ export default function JobDetailsPage() {
                 }}
               >
                 Not Selected
+              </Button>
+            ) : isHired ? (
+              <Button
+                variant="secondary"
+                disabled
+                style={{
+                  width: 'auto',
+                  height: 38,
+                  padding: '0 20px',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  flexShrink: 0,
+                  background: '#dcfce7',
+                  borderColor: '#86efac',
+                  color: '#15803d',
+                  opacity: 1,
+                }}
+              >
+                Hired ✓
               </Button>
             ) : (
               <Button

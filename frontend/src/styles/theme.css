@@ -1122,6 +1122,9 @@ h2 { font-size: 16px; margin: 0; }
 
 .job-card-status.open { background: #ecfdf5; color: #166534; }
 .job-card-status.applied { background: #e0f2fe; color: #0f766e; }
+.job-card-status.shortlisted { background: #dbeafe; color: #1d4ed8; }
+.job-card-status.interviewing { background: #ede9fe; color: #6d28d9; }
+.job-card-status.hired { background: #dcfce7; color: #15803d; }
 .job-card-status.rejected { background: #fef2f2; color: #991b1b; }
 
 .job-card h3 {
