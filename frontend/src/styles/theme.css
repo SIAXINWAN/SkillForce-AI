@@ -388,6 +388,38 @@ h2 { font-size: 16px; margin: 0; }
 
 .content { padding: var(--space-4); min-width: 0; }
 .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  margin-bottom: 6px;
+  color: var(--color-text-muted);
+}
+.breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.breadcrumb-sep {
+  color: #9ca3af;
+  user-select: none;
+}
+.breadcrumb-link {
+  color: var(--color-text-muted);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 0.15s;
+}
+.breadcrumb-link:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.breadcrumb-current {
+  color: var(--color-text);
+  font-weight: 600;
+}
 .empty-state { padding: var(--space-6); text-align: center; color: var(--color-text-muted); }
 .dashboard-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
 .dashboard-stat-value { font-size: 24px; font-weight: 700; }

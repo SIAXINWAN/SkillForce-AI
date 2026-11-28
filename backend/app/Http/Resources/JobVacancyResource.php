@@ -31,6 +31,8 @@ class JobVacancyResource extends JsonResource
                 $this->assessmentModules->map(fn($m) => [
                     'id' => $m->id,
                     'name' => $m->name,
+                    'description' => $m->description,
+                    'evaluation_engine' => $m->evaluation_engine ?? 'teachable_machine',
                     'weight' => (int) $m->pivot->weight,
                     'is_required' => (bool) $m->pivot->is_required,
                     'attempt_limit' => $m->pivot->attempt_limit ?? 'one',
