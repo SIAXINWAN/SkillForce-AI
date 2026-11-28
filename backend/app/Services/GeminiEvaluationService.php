@@ -295,7 +295,7 @@ class GeminiEvaluationService
             ],
             'generationConfig' => [
                 'responseMimeType' => 'application/json',
-                'temperature' => 0.2,
+                'temperature' => 0.0,
             ],
         ]);
 
@@ -437,7 +437,7 @@ class GeminiEvaluationService
             ],
             'generationConfig' => [
                 'responseMimeType' => 'application/json',
-                'temperature' => 0.2,
+                'temperature' => 0.0,
             ],
         ]);
 
@@ -548,6 +548,24 @@ class GeminiEvaluationService
 
         $totalWeight = array_reduce($rubrics, fn($sum, $r) => $sum + (float)($r['weight'] ?? 0), 0);
 
+        // Deterministic cache key based on semantic rubric content (ignoring weight-only tweaks)
+        $semanticRubrics = array_map(fn($r) => [
+            'title' => trim((string)($r['title'] ?? '')),
+            'criteria' => trim((string)($r['criteria'] ?? '')),
+        ], $rubrics);
+        $cacheKey = 'rubric_review_' . sha1(json_encode([
+            trim((string)$moduleName),
+            $type,
+            trim((string)$target),
+            trim((string)$instruction),
+            $semanticRubrics,
+        ]));
+
+        if ($cached = \Illuminate\Support\Facades\Cache::get($cacheKey)) {
+            $cached['weight_sum'] = $totalWeight;
+            return $cached;
+        }
+
         $apiKey = config('skillforce.gemini.api_key');
         $modelName = config('skillforce.gemini.model', 'gemini-1.5-flash');
 
@@ -559,6 +577,7 @@ class GeminiEvaluationService
                     if ($result && isset($result['items'])) {
                         $result['provider'] = 'gemini';
                         $result['weight_sum'] = $totalWeight;
+                        \Illuminate\Support\Facades\Cache::put($cacheKey, $result, now()->addHours(6));
                         return $result;
                     }
                 } catch (\Throwable $e) {
@@ -628,7 +647,7 @@ class GeminiEvaluationService
             ],
             'generationConfig' => [
                 'responseMimeType' => 'application/json',
-                'temperature' => 0.2,
+                'temperature' => 0.0,
             ],
         ]);
 
