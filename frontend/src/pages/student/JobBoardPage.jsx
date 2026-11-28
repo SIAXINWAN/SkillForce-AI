@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import usePagedList from '../../hooks/usePagedList';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
+import { MALAYSIA_STATES } from '../../utils/malaysiaLocations';
 import { formatSalaryRange } from '../../utils/salary';
 import { collectSuggestions } from '../../utils/suggestions';
 import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
@@ -20,7 +21,7 @@ export default function JobBoardPage() {
 
   const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
     '/student/jobs',
-    { search: '', employment_type: '', min_salary: '', max_salary: '' }
+    { search: '', employment_type: '', location: '', min_salary: '', max_salary: '', hide_applied: '' }
   );
 
   useEffect(() => {
@@ -59,11 +60,19 @@ export default function JobBoardPage() {
     updateFilters({ employment_type: event.target.value });
   };
 
+  const changeLocation = (event) => {
+    updateFilters({ location: event.target.value });
+  };
+
+  const toggleHideApplied = (event) => {
+    updateFilters({ hide_applied: event.target.checked ? '1' : '' });
+  };
+
   const clearFilters = () => {
     setSearch('');
     setMinSalary('');
     setMaxSalary('');
-    updateFilters({ search: '', employment_type: '', min_salary: '', max_salary: '' });
+    updateFilters({ search: '', employment_type: '', location: '', min_salary: '', max_salary: '', hide_applied: '' });
   };
 
   return (
@@ -90,6 +99,12 @@ export default function JobBoardPage() {
             onChange={changeType}
             options={[{ value: '', label: 'All employment types' }, ...EMPLOYMENT_TYPES]}
           />
+          <Select
+            name="location"
+            value={filters.location}
+            onChange={changeLocation}
+            options={[{ value: '', label: 'All States (Malaysia)' }, ...MALAYSIA_STATES.map((s) => ({ value: s, label: s }))]}
+          />
           <Input
             name="min_salary"
             type="number"
@@ -111,8 +126,34 @@ export default function JobBoardPage() {
             onChange={(event) => setMaxSalary(event.target.value)}
             style={{ minWidth: 130 }}
           />
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '0 10px',
+              height: 38,
+              borderRadius: 8,
+              border: '1px solid',
+              borderColor: filters.hide_applied ? '#2563eb' : '#cbd5e1',
+              background: filters.hide_applied ? '#eff6ff' : '#ffffff',
+              color: filters.hide_applied ? '#1d4ed8' : '#334155',
+              fontSize: '13px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(filters.hide_applied)}
+              onChange={toggleHideApplied}
+              style={{ cursor: 'pointer' }}
+            />
+            Hide Applied
+          </label>
           <Button type="submit" variant="primary">Search</Button>
-          {(filters.search || filters.employment_type || filters.min_salary || filters.max_salary) && (
+          {(filters.search || filters.employment_type || filters.location || filters.min_salary || filters.max_salary || filters.hide_applied) && (
             <Button type="button" variant="secondary" onClick={clearFilters}>Clear</Button>
           )}
         </form>

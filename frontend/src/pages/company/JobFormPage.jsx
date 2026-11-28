@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { EMPLOYMENT_TYPES, JOB_STATUSES } from '../../utils/options';
+import { fetchMalaysiaPlaceSuggestions, MALAYSIA_AREAS } from '../../utils/malaysiaLocations';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import {
   Alert, Button, Card, InfoButton, Input, PageHeader, Select, Textarea,
 } from '../../components/ui';
@@ -43,7 +45,23 @@ export default function JobFormPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [engineFilter, setEngineFilter] = useState('all'); // 'all' | 'teachable_machine' | 'video_vlm'
+  const [remoteLocations, setRemoteLocations] = useState([]);
+  const debouncedLocation = useDebouncedValue(form.location, 350);
   const [error, setError] = useState({ message: '', errors: {} });
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!debouncedLocation || debouncedLocation.trim().length < 3) {
+      setRemoteLocations([]);
+      return undefined;
+    }
+    fetchMalaysiaPlaceSuggestions(debouncedLocation).then((places) => {
+      if (!cancelled) setRemoteLocations(places);
+    });
+    return () => { cancelled = true; };
+  }, [debouncedLocation]);
+
+  const locationSuggestions = Array.from(new Set([...remoteLocations, ...MALAYSIA_AREAS]));
 
   useEffect(() => {
     const requests = [client.get('/company/assessment-modules')];
@@ -180,8 +198,16 @@ export default function JobFormPage() {
           <div className="form-grid">
             <Input label="Title" name="title" required value={form.title}
               onChange={onChange} error={fieldError('title')} />
-            <Input label="Location" name="location" value={form.location}
-              onChange={onChange} error={fieldError('location')} />
+            <Input
+              label="Location (Malaysia)"
+              name="location"
+              placeholder="e.g. Shah Alam, Selangor"
+              value={form.location}
+              suggestions={locationSuggestions}
+              onSelectSuggestion={(val) => setForm((f) => ({ ...f, location: val }))}
+              onChange={onChange}
+              error={fieldError('location')}
+            />
             <Select label="Employment type" name="employment_type" required value={form.employment_type}
               onChange={onChange} options={EMPLOYMENT_TYPES} error={fieldError('employment_type')} />
             {form.employment_type === 'contract' && (

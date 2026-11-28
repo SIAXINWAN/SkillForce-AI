@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import client from '../../api/client';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
+import { MALAYSIA_STATES } from '../../utils/malaysiaLocations';
 import { formatSalaryRange } from '../../utils/salary';
 import { collectSuggestions } from '../../utils/suggestions';
 import { MetricCard } from './DashboardCharts';
@@ -16,8 +17,10 @@ export default function StudentDashboardView({ data }) {
   // JobStreet-style live search state for Student mode
   const [searchTerm, setSearchTerm] = useState('');
   const [employmentType, setEmploymentType] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
   const [minSalary, setMinSalary] = useState('');
   const [maxSalary, setMaxSalary] = useState('');
+  const [hideApplied, setHideApplied] = useState(false);
   const [searchResults, setSearchResults] = useState(null);
   const [searching, setSearching] = useState(false);
 
@@ -35,7 +38,7 @@ export default function StudentDashboardView({ data }) {
 
   useEffect(() => {
     const hasActiveFilter = Boolean(
-      debouncedSearchTerm.trim() || employmentType || debouncedMinSalary || debouncedMaxSalary
+      debouncedSearchTerm.trim() || employmentType || locationFilter || debouncedMinSalary || debouncedMaxSalary || hideApplied
     );
     if (!hasActiveFilter) {
       setSearchResults(null);
@@ -47,8 +50,10 @@ export default function StudentDashboardView({ data }) {
       params: {
         search: debouncedSearchTerm.trim(),
         employment_type: employmentType,
+        location: locationFilter,
         min_salary: debouncedMinSalary,
         max_salary: debouncedMaxSalary,
+        hide_applied: hideApplied ? '1' : '',
         per_page: 6,
       },
     })
@@ -74,7 +79,7 @@ export default function StudentDashboardView({ data }) {
         if (!cancelled) setSearching(false);
       });
     return () => { cancelled = true; };
-  }, [debouncedSearchTerm, employmentType, debouncedMinSalary, debouncedMaxSalary]);
+  }, [debouncedSearchTerm, employmentType, locationFilter, debouncedMinSalary, debouncedMaxSalary, hideApplied]);
 
   const handleJobSearch = async (e) => {
     e.preventDefault();
@@ -84,8 +89,10 @@ export default function StudentDashboardView({ data }) {
         params: {
           search: searchTerm.trim(),
           employment_type: employmentType,
+          location: locationFilter,
           min_salary: minSalary,
           max_salary: maxSalary,
+          hide_applied: hideApplied ? '1' : '',
           per_page: 6,
         },
       });
@@ -111,8 +118,10 @@ export default function StudentDashboardView({ data }) {
   const resetSearch = () => {
     setSearchTerm('');
     setEmploymentType('');
+    setLocationFilter('');
     setMinSalary('');
     setMaxSalary('');
+    setHideApplied(false);
     setSearchResults(null);
   };
 
@@ -540,6 +549,12 @@ export default function StudentDashboardView({ data }) {
               onChange={(e) => setEmploymentType(e.target.value)}
               options={[{ value: '', label: 'All Employment Types' }, ...EMPLOYMENT_TYPES]}
             />
+            <Select
+              name="location"
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              options={[{ value: '', label: 'All States (Malaysia)' }, ...MALAYSIA_STATES.map((s) => ({ value: s, label: s }))]}
+            />
             <Input
               name="min_salary"
               type="number"
@@ -559,6 +574,32 @@ export default function StudentDashboardView({ data }) {
               value={maxSalary}
               onChange={(e) => setMaxSalary(e.target.value)}
             />
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '0 10px',
+                height: 38,
+                borderRadius: 8,
+                border: '1px solid',
+                borderColor: hideApplied ? '#2563eb' : '#cbd5e1',
+                background: hideApplied ? '#eff6ff' : '#ffffff',
+                color: hideApplied ? '#1d4ed8' : '#334155',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={hideApplied}
+                onChange={(e) => setHideApplied(e.target.checked)}
+                style={{ cursor: 'pointer' }}
+              />
+              Hide Applied
+            </label>
             <div className="student-job-search-actions">
               <Button type="submit" variant="primary" disabled={searching}>
                 {searching ? 'Searching...' : 'Search Jobs'}

@@ -22,6 +22,13 @@ class JobVacancyController extends Controller
         if ($type = $request->query('employment_type')) {
             $query->where('employment_type', $type);
         }
+        if ($location = $request->query('location')) {
+            $query->where('location', 'like', "%{$location}%");
+        }
+        if ($request->boolean('hide_applied')) {
+            $studentId = $request->user()->id;
+            $query->whereDoesntHave('applications', fn ($q) => $q->where('student_id', $studentId));
+        }
         $minSalary = $request->query('min_salary');
         if ($minSalary !== null && $minSalary !== '' && is_numeric($minSalary)) {
             $threshold = (float) $minSalary;
