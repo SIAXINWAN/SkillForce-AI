@@ -553,7 +553,7 @@ class GeminiEvaluationService
             'title' => trim((string)($r['title'] ?? '')),
             'criteria' => trim((string)($r['criteria'] ?? '')),
         ], $rubrics);
-        $cacheKey = 'rubric_review_' . sha1(json_encode([
+        $cacheKey = 'rubric_review_v2_' . sha1(json_encode([
             trim((string)$moduleName),
             $type,
             trim((string)$target),
@@ -575,6 +575,11 @@ class GeminiEvaluationService
                 try {
                     $result = self::callGeminiRubricReview($apiKey, $model, $moduleName, $type, $target, $instruction, $rubrics);
                     if ($result && isset($result['items'])) {
+                        $allItemsPass = !empty($result['items']) && collect($result['items'])->every(
+                            fn ($item) => ($item['status'] ?? '') === 'pass'
+                        );
+                        $result['is_ready'] = $allItemsPass;
+                        $result['all_pass'] = $allItemsPass;
                         $result['provider'] = 'gemini';
                         $result['weight_sum'] = $totalWeight;
                         \Illuminate\Support\Facades\Cache::put($cacheKey, $result, now()->addHours(6));

@@ -435,7 +435,11 @@ export default function AssessmentModuleFormPage() {
       }
 
       // Check if AI review flagged non-visual / placeholder / gibberish items
-      if (!allStandard && rubricAiReview && !rubricAiReview.is_ready) {
+      const auditPassed = Boolean(rubricAiReview?.is_ready) && (
+        !Array.isArray(rubricAiReview?.items) ||
+        rubricAiReview.items.every((item) => item.status === 'pass' || item.is_standard)
+      );
+      if (!allStandard && rubricAiReview && !auditPassed) {
         const msg = 'All rubric criteria must pass visual verification. Please edit the flagged items or click "Apply Suggestions" before saving.';
         setError({ message: msg, errors: {} });
         setRubricCardError(msg);
@@ -985,22 +989,27 @@ export default function AssessmentModuleFormPage() {
               )}
 
               {/* Interactive AI Rubric Audit & Alignment Card */}
-              {!reviewingRubrics && rubricAiReview && (
+              {!reviewingRubrics && rubricAiReview && (() => {
+                const isAuditReady = Boolean(rubricAiReview.is_ready) && (
+                  !Array.isArray(rubricAiReview.items) ||
+                  rubricAiReview.items.every((item) => item.status === 'pass' || item.is_standard)
+                );
+                return (
                 <div
                   style={{
                     marginTop: 14,
                     padding: '16px',
                     borderRadius: 8,
-                    background: rubricAiReview.is_ready ? '#f0fdf4' : '#fffbeb',
-                    border: rubricAiReview.is_ready ? '1.5px solid #86efac' : '1.5px solid #fde68a',
+                    background: isAuditReady ? '#f0fdf4' : '#fffbeb',
+                    border: isAuditReady ? '1.5px solid #86efac' : '1.5px solid #fde68a',
                     boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '18px' }}>{rubricAiReview.is_ready ? '🟢' : '⚠️'}</span>
-                      <strong style={{ fontSize: '14px', color: rubricAiReview.is_ready ? '#166534' : '#92400e' }}>
-                        {rubricAiReview.is_ready
+                      <span style={{ fontSize: '18px' }}>{isAuditReady ? '🟢' : '⚠️'}</span>
+                      <strong style={{ fontSize: '14px', color: isAuditReady ? '#166534' : '#92400e' }}>
+                        {isAuditReady
                           ? '100% Visual Alignment Verified (Ready to Save)'
                           : 'Action Required: Refine Flagged Rubrics Before Saving'}
                       </strong>
@@ -1118,7 +1127,8 @@ export default function AssessmentModuleFormPage() {
                     </div>
                   )}
                 </div>
-              )}
+                );
+              })()}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
