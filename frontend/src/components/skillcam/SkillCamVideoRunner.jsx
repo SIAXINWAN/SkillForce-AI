@@ -55,9 +55,6 @@ export default function SkillCamVideoRunner({
   const mountedRef = useRef(false);
   const timerIntervalRef = useRef(null);
   const autoStopTimerRef = useRef(null);
-  const snapshotIntervalRef = useRef(null);
-  const thumbnailRef = useRef(null);
-  const snapshotsRef = useRef([]);
 
   const sopSteps = Array.isArray(assessment.sop_sequence) ? assessment.sop_sequence : [];
   const isSopMode = assessment.assessment_type === 'sop_sequence' || sopSteps.length > 0;
@@ -80,22 +77,6 @@ export default function SkillCamVideoRunner({
   const [inputMode, setInputMode] = useState('camera'); // 'camera' | 'upload'
   const [uploadedFile, setUploadedFile] = useState(null);
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState('');
-
-  const captureThumbnail = (videoEl) => {
-    try {
-      if (!videoEl || videoEl.readyState < 2) return null;
-      const width = Math.min(640, videoEl.videoWidth || 640);
-      const height = Math.round((width * (videoEl.videoHeight || 480)) / (videoEl.videoWidth || 640));
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(videoEl, 0, 0, width, height);
-      return canvas.toDataURL('image/jpeg', 0.75);
-    } catch {
-      return null;
-    }
-  };
 
   const refreshDevices = async (activeDeviceId = '') => {
     try {
@@ -246,7 +227,6 @@ export default function SkillCamVideoRunner({
       cancelled = true;
       mountedRef.current = false;
       clearInterval(timerIntervalRef.current);
-      clearInterval(snapshotIntervalRef.current);
       clearTimeout(autoStopTimerRef.current);
       stopCamera();
     };
@@ -260,14 +240,6 @@ export default function SkillCamVideoRunner({
     formData.append('assessment_module_id', String(assessment.id));
     const filename = blob.name || `skillcam_${assessment.id}.${getVideoExtension(blob.type)}`;
     formData.append('video', blob, filename);
-    const captured = snapshotsRef.current;
-    const fallbackThumb = thumbnailRef.current || (captured.length > 0 ? captured[Math.floor(captured.length / 2)].image : null);
-    if (fallbackThumb) {
-      formData.append('evidence_image', fallbackThumb);
-    }
-    if (captured.length > 0) {
-      formData.append('video_snapshots', JSON.stringify(captured));
-    }
 
     try {
       const res = await client.post(
@@ -289,7 +261,6 @@ export default function SkillCamVideoRunner({
 
   const finishRecording = () => {
     clearInterval(timerIntervalRef.current);
-    clearInterval(snapshotIntervalRef.current);
     clearTimeout(autoStopTimerRef.current);
     if (recorderRef.current && recorderRef.current.state === 'recording') {
       recorderRef.current.stop();
@@ -299,8 +270,6 @@ export default function SkillCamVideoRunner({
   const startRecording = async () => {
     setSubmitError('');
     setRecordedBlob(null);
-    thumbnailRef.current = null;
-    snapshotsRef.current = [];
 
     if (!isCameraOn) {
       const ok = await startCamera();
@@ -346,22 +315,6 @@ export default function SkillCamVideoRunner({
 
       const startedAt = Date.now();
       const durationMs = assessment.duration_seconds * 1000;
-
-      // Capture timestamped snapshots throughout recording so Gemini can pick the exact proof moment
-      const captureTimestampedFrame = () => {
-        if (!mountedRef.current || !videoRef.current || snapshotsRef.current.length >= 12) return;
-        const dataUrl = captureThumbnail(videoRef.current);
-        if (dataUrl) {
-          const timeSec = Number(((Date.now() - startedAt) / 1000).toFixed(1));
-          snapshotsRef.current.push({ time_sec: timeSec, image: dataUrl });
-          if (!thumbnailRef.current) {
-            thumbnailRef.current = dataUrl;
-          }
-        }
-      };
-
-      setTimeout(captureTimestampedFrame, 500);
-      snapshotIntervalRef.current = setInterval(captureTimestampedFrame, 1000);
 
       timerIntervalRef.current = setInterval(() => {
         const elapsed = Date.now() - startedAt;
@@ -609,32 +562,8 @@ export default function SkillCamVideoRunner({
                     <Button
                       variant="primary"
                       disabled={phase === 'submitting' || !uploadedFile}
-                      onClick={async () => {
+                      onClick={() => {
                         if (!uploadedFile) return;
-                        snapshotsRef.current = [];
-                        thumbnailRef.current = null;
-                        // Extract up to 6 timestamped frames from the uploaded video for AI-Selected Proof
-                        try {
-                          const tempVideo = document.createElement('video');
-                          tempVideo.src = uploadedPreviewUrl;
-                          tempVideo.muted = true;
-                          tempVideo.playsInline = true;
-                          await new Promise((res) => { tempVideo.onloadedmetadata = res; tempVideo.onerror = res; });
-                          const dur = Number.isFinite(tempVideo.duration) && tempVideo.duration > 0 ? tempVideo.duration : 5;
-                          const sampleCount = Math.min(6, Math.max(2, Math.floor(dur)));
-                          for (let i = 0; i < sampleCount; i++) {
-                            const t = Number(((dur * (i + 0.5)) / sampleCount).toFixed(1));
-                            tempVideo.currentTime = t;
-                            await new Promise((res) => { tempVideo.onseeked = res; setTimeout(res, 600); });
-                            const frame = captureThumbnail(tempVideo);
-                            if (frame) {
-                              snapshotsRef.current.push({ time_sec: t, image: frame });
-                              if (!thumbnailRef.current) thumbnailRef.current = frame;
-                            }
-                          }
-                        } catch {
-                          // still upload video even if browser cannot seek codec
-                        }
                         uploadVideoBlob(uploadedFile);
                       }}
                     >
@@ -739,9 +668,19 @@ export default function SkillCamVideoRunner({
             <Alert>
               {submitError}
               {recordedBlob && (
-                <div style={{ marginTop: 8 }}>
+                <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <Button size="sm" variant="primary" onClick={() => uploadVideoBlob(recordedBlob)}>
                     🔄 Retry Video Upload
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setRecordedBlob(null);
+                      setSubmitError('');
+                    }}
+                  >
+                    Discard & Re-record
                   </Button>
                 </div>
               )}
@@ -770,7 +709,7 @@ export default function SkillCamVideoRunner({
                 variant="primary"
                 size="lg"
                 onClick={startRecording}
-                disabled={phase !== 'ready' || !isCameraOn}
+                disabled={phase !== 'ready' || !isCameraOn || Boolean(recordedBlob)}
                 style={{ flex: 2, justifyContent: 'center' }}
               >
                 🎬 Start Video Assessment

@@ -35,12 +35,12 @@ class JobMatchCalculatorTest extends TestCase
         $this->assertSame(50.0, JobMatchCalculator::calculate($modules, [1 => 100.0]));
     }
 
-    public function test_pending_manual_review_is_submitted_but_does_not_produce_a_match_score(): void
+    public function test_required_manual_review_is_not_complete_until_it_has_a_score(): void
     {
         $modules = [$this->module(1, 1, true)];
         $scores = [1 => null];
 
-        $this->assertTrue(JobMatchCalculator::isComplete($modules, $scores));
+        $this->assertFalse(JobMatchCalculator::isComplete($modules, $scores));
         $this->assertNull(JobMatchCalculator::calculate($modules, $scores));
     }
 

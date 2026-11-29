@@ -6,27 +6,26 @@ use App\Models\ApplicationAssessmentResult;
 use App\Models\AssessmentModule;
 use App\Services\GeminiEvaluationService;
 use App\Services\JobMatchCalculator;
+use App\Services\SkillCamInferenceService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 2;
+
     public int $timeout = 90; // Increased for video processing
 
     /**
-     * @param int $resultId
-     * @param int $moduleId
-     * @param array $keyframes
-     * @param array $metrics
-     * @param array $keyframeUrls
-     * @param string|null $videoPath  Local storage path for video VLM engine
+     * @param  string|null  $videoPath  Local storage path for video VLM engine
      */
     public function __construct(
         public int $resultId,
@@ -63,7 +62,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
         $result = ApplicationAssessmentResult::with('application.jobVacancy.assessmentModules')->find($resultId);
         $module = AssessmentModule::find($moduleId);
 
-        if (!$result || !$module) {
+        if (! $result || ! $module) {
             return null;
         }
 
@@ -73,9 +72,40 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 
         try {
             // Route to the appropriate evaluation engine
-            $isVideoVlm = $module->usesVideoVlm() && !empty($videoPath);
+            $isVideoVlm = $module->usesVideoVlm() && ! empty($videoPath);
 
+            $selectedPreviousBest = false;
             if ($isVideoVlm) {
+                $rawResult = $result->raw_result ?? [];
+                $capturedFrames = $rawResult['captured_frames'] ?? [];
+                if (! is_array($capturedFrames) || $capturedFrames === []) {
+                    $extracted = app(SkillCamInferenceService::class)->extractSnapshots(
+                        $videoPath,
+                        (int) $module->duration_seconds
+                    );
+                    foreach ($extracted['snapshots'] as $index => $snapshot) {
+                        $binary = base64_decode(
+                            substr($snapshot['image'], strpos($snapshot['image'], ',') + 1),
+                            true
+                        );
+                        if ($binary === false) {
+                            continue;
+                        }
+                        $path = "evidence/frames/app_{$result->application_id}_mod_{$module->id}_"
+                            .Str::uuid()."_{$index}.jpg";
+                        if (! Storage::disk('private')->put($path, $binary)) {
+                            throw new \RuntimeException('Could not store server-generated proof frames.');
+                        }
+                        $capturedFrames[] = [
+                            'stage' => $snapshot['stage'] ?? ('Video Frame '.($index + 1)),
+                            'time_sec' => (float) ($snapshot['time_sec'] ?? 0),
+                            'path' => $path,
+                        ];
+                    }
+                    $rawResult['captured_frames'] = $capturedFrames;
+                    $result->update(['raw_result' => $rawResult]);
+                }
+
                 // Phase 3: Full video Chain-of-Observation evaluation
                 $aiEvaluation = GeminiEvaluationService::evaluateVideo($module, $videoPath, $metrics);
             } else {
@@ -83,7 +113,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                 $aiEvaluation = GeminiEvaluationService::evaluate($module, $keyframes, $metrics);
             }
 
-            if (!empty($keyframeUrls)) {
+            if (! empty($keyframeUrls)) {
                 $aiEvaluation['keyframe_urls'] = $keyframeUrls;
             }
 
@@ -93,7 +123,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             // For Video VLM: select the captured snapshot closest to Gemini's best_proof_timestamp_sec
             $selectedEvidencePath = $result->evidence_path;
             $capturedFrames = $rawResult['captured_frames'] ?? [];
-            if ($isVideoVlm && !empty($capturedFrames)) {
+            if ($isVideoVlm && ! empty($capturedFrames)) {
                 $targetSec = isset($aiEvaluation['best_proof_timestamp_sec']) && is_numeric($aiEvaluation['best_proof_timestamp_sec'])
                     ? (float) $aiEvaluation['best_proof_timestamp_sec']
                     : null;
@@ -110,10 +140,10 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                     }
                 }
 
-                if (!empty($bestFrame['path'])) {
+                if (! empty($bestFrame['path'])) {
                     $selectedEvidencePath = $bestFrame['path'];
                 }
-                if (!empty($bestFrame['url'])) {
+                if (! empty($bestFrame['url'])) {
                     $aiEvaluation['keyframe_urls'] = [
                         [
                             'url' => $bestFrame['url'],
@@ -186,27 +216,72 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                     $finalScore >= (float) $module->pass_threshold
                     && ! $hasSopViolation
                     && ! $hasCompletionViolation
+                    && ($isVideoVlm || ! array_key_exists('passed', $metrics) || $metrics['passed'] === true)
                 )
                 : null;
 
-            $rawResult['vlm_status'] = $isPendingReview ? 'pending_review' : 'completed';
-            $rawResult['vlm_quality_score'] = $aiEvaluation['vlm_quality_score'] ?? null;
-            $rawResult['scoring_rubrics'] = $aiEvaluation['rubric_scores'] ?? [];
-            $rawResult['action_timeline'] = $aiEvaluation['action_timeline'] ?? [];
-            $rawResult['completion_verification'] = $aiEvaluation['completion_verification'] ?? null;
-            if ($isVideoVlm) {
-                $rawResult['completion_verification_status'] = ! $completionState['valid']
-                    || $completionState['not_observable']
-                    ? 'pending_review'
-                    : ($hasCompletionViolation ? 'failed' : 'passed');
+            $attemptHistory = $rawResult['attempt_history'] ?? [];
+            $attemptHistory[] = [
+                'video_path' => $videoPath,
+                'skillcam_score' => $finalScore,
+                'passed' => $passed,
+                'vlm_status' => $isPendingReview ? 'pending_review' : 'completed',
+                'completed_at' => now()->toISOString(),
+            ];
+
+            $retakePolicy = $result->application?->jobVacancy?->assessmentModules
+                ?->firstWhere('id', $module->id)?->pivot?->result_policy ?? 'last';
+            $previousBest = $rawResult['previous_best'] ?? null;
+            if (
+                in_array($retakePolicy, ['best', 'highest'], true)
+                && is_array($previousBest)
+                && is_numeric($previousBest['skillcam_score'] ?? null)
+                && is_bool($previousBest['passed'] ?? null)
+            ) {
+                $previousScore = (float) $previousBest['skillcam_score'];
+                $previousPassed = $previousBest['passed'] ?? null;
+                $keepPrevious = $finalScore === null
+                    || ($previousPassed === true && $passed !== true)
+                    || ($previousPassed === $passed && $previousScore >= $finalScore);
+
+                if ($keepPrevious) {
+                    $rawResult = is_array($previousBest['raw_result'] ?? null)
+                        ? $previousBest['raw_result']
+                        : [];
+                    $rawResult['attempt_history'] = $attemptHistory;
+                    $rawResult['last_attempt_result'] = end($attemptHistory);
+                    $selectedEvidencePath = $previousBest['evidence_path'] ?? $selectedEvidencePath;
+                    $finalScore = $previousScore;
+                    $passed = is_bool($previousPassed) ? $previousPassed : null;
+                    $selectedPreviousBest = true;
+                } else {
+                    $rawResult['attempt_history'] = $attemptHistory;
+                }
+            } else {
+                $rawResult['attempt_history'] = $attemptHistory;
             }
-            $rawResult['sop_verification'] = $aiEvaluation['sop_verification'] ?? null;
-            if ($isVideoVlm && $isSopAssessment) {
-                $rawResult['sop_verification_status'] = $isPendingReview
-                    ? 'pending_review'
-                    : (($hasSopViolation || $hasCompletionViolation) ? 'failed' : 'passed');
+            unset($rawResult['previous_best']);
+
+            if (! $selectedPreviousBest) {
+                $rawResult['vlm_status'] = $isPendingReview ? 'pending_review' : 'completed';
+                $rawResult['vlm_quality_score'] = $aiEvaluation['vlm_quality_score'] ?? null;
+                $rawResult['scoring_rubrics'] = $aiEvaluation['rubric_scores'] ?? [];
+                $rawResult['action_timeline'] = $aiEvaluation['action_timeline'] ?? [];
+                $rawResult['completion_verification'] = $aiEvaluation['completion_verification'] ?? null;
+                if ($isVideoVlm) {
+                    $rawResult['completion_verification_status'] = ! $completionState['valid']
+                        || $completionState['not_observable']
+                        ? 'pending_review'
+                        : ($hasCompletionViolation ? 'failed' : 'passed');
+                }
+                $rawResult['sop_verification'] = $aiEvaluation['sop_verification'] ?? null;
+                if ($isVideoVlm && $isSopAssessment) {
+                    $rawResult['sop_verification_status'] = $isPendingReview
+                        ? 'pending_review'
+                        : (($hasSopViolation || $hasCompletionViolation) ? 'failed' : 'passed');
+                }
+                $rawResult['ai_evaluation'] = $aiEvaluation;
             }
-            $rawResult['ai_evaluation'] = $aiEvaluation;
 
             // Remove large raw keyframe payload once completed to keep database lightweight
             unset($rawResult['keyframes_payload']);
@@ -226,7 +301,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                     ->pluck('skillcam_score', 'assessment_module_id')
                     ->all();
 
-                $modArrays = $modules->map(fn($m) => [
+                $modArrays = $modules->map(fn ($m) => [
                     'id' => $m->id,
                     'assessment_module_id' => $m->id,
                     'weight' => (int) ($m->pivot->weight ?? 1),
@@ -243,7 +318,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 
             return $result->fresh();
         } catch (\Throwable $e) {
-            Log::warning("Gemini VLM execution failed for result {$resultId}: " . $e->getMessage());
+            Log::warning("Gemini VLM execution failed for result {$resultId}: ".$e->getMessage());
             $rawResult = $result->raw_result ?? [];
             $rawResult['vlm_error'] = $e->getMessage();
             $isPendingReview = $module->usesVideoVlm() && ! empty($videoPath);
@@ -261,6 +336,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                 'passed' => $isPendingReview ? null : $result->passed,
                 'raw_result' => $rawResult,
             ]);
+
             return $result->fresh();
         }
     }

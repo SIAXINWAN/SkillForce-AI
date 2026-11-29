@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateApplicationStatusRequest;
 use App\Http\Resources\ApplicationResource;
 use App\Models\Application;
-use App\Models\ApplicationAssessmentResult;
 use App\Models\Worker;
 use App\Services\ApplicationEventBuilder;
 use App\Services\JobMatchCalculator;
@@ -26,7 +25,7 @@ class ApplicationController extends Controller
         $companyJobIds = $request->user()->jobVacancies()->pluck('id');
 
         $query = Application::whereIn('job_vacancy_id', $companyJobIds)
-            ->with(['student.studentProfile', 'jobVacancy', 'assessmentResults.assessmentModule']);
+            ->with(['student.studentProfile', 'jobVacancy.assessmentModules', 'assessmentResults.assessmentModule']);
 
         if ($jobId = $request->query('job_id')) {
             $query->where('job_vacancy_id', $jobId);
@@ -35,14 +34,10 @@ class ApplicationController extends Controller
             $query->where('status', $status);
         }
         if ($search = $request->query('search')) {
-            $query->whereHas('student', fn($q) => $q->where('name', 'like', "%{$search}%"));
+            $query->whereHas('student', fn ($q) => $q->where('name', 'like', "%{$search}%"));
         }
 
-        $applications = $query
-            ->orderByRaw('job_match_percent is null')
-            ->orderByDesc('job_match_percent')
-            ->orderByDesc('id')
-            ->paginate(15);
+        $applications = $this->orderCandidates($query)->paginate(15);
 
         return $this->paginated($applications, ApplicationResource::class);
     }
@@ -53,21 +48,16 @@ class ApplicationController extends Controller
         $job = $request->user()->jobVacancies()->findOrFail($jobId);
 
         $query = $job->applications()
-            ->with(['student.studentProfile', 'assessmentResults.assessmentModule']);
+            ->with(['student.studentProfile', 'jobVacancy.assessmentModules', 'assessmentResults.assessmentModule']);
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);
         }
         if ($search = $request->query('search')) {
-            $query->whereHas('student', fn($q) => $q->where('name', 'like', "%{$search}%"));
+            $query->whereHas('student', fn ($q) => $q->where('name', 'like', "%{$search}%"));
         }
 
-        // Highest Job Match % first, candidates without a score last
-        $applications = $query
-            ->orderByRaw('job_match_percent is null')
-            ->orderByDesc('job_match_percent')
-            ->orderByDesc('id')
-            ->paginate(15);
+        $applications = $this->orderCandidates($query)->paginate(15);
 
         return $this->paginated($applications, ApplicationResource::class);
     }
@@ -226,25 +216,68 @@ class ApplicationController extends Controller
             }
 
             $rawResult = $result->raw_result ?? [];
-            $rawResult['vlm_status'] = 'completed';
-            $rawResult['manual_review'] = [
+            $manualReview = [
                 'score' => $score,
                 'decision' => $passed ? 'passed' : 'failed',
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now()->toISOString(),
             ];
-            $rawResult['ai_evaluation'] = array_merge($rawResult['ai_evaluation'] ?? [], [
-                'overall_rating' => $passed ? 'Pass' : 'Needs Improvement',
-                'summary' => "Company reviewer completed the assessment with a score of {$score}%.",
-                'provider' => 'manual_review',
-                'engine' => 'video_vlm',
-            ]);
-            $result->update([
+            $attemptHistory = $rawResult['attempt_history'] ?? [];
+            $attemptHistory[] = [
+                'video_path' => $rawResult['video_path'] ?? null,
                 'skillcam_score' => $score,
                 'passed' => $passed,
-                'raw_result' => $rawResult,
-                'completed_at' => now(),
-            ]);
+                'vlm_status' => 'completed',
+                'manual_review' => $manualReview,
+                'completed_at' => now()->toISOString(),
+            ];
+            $retakePolicy = $module->pivot->result_policy ?? 'last';
+            $previousBest = $rawResult['previous_best'] ?? null;
+            $keepPrevious = in_array($retakePolicy, ['best', 'highest'], true)
+                && is_array($previousBest)
+                && is_numeric($previousBest['skillcam_score'] ?? null)
+                && is_bool($previousBest['passed'] ?? null)
+                && (
+                    (($previousBest['passed'] ?? null) === true && ! $passed)
+                    || (($previousBest['passed'] ?? null) === $passed
+                        && (float) $previousBest['skillcam_score'] >= $score)
+                );
+
+            if ($keepPrevious) {
+                $rawResult = is_array($previousBest['raw_result'] ?? null) ? $previousBest['raw_result'] : [];
+                $rawResult['attempt_history'] = $attemptHistory;
+                $rawResult['last_attempt_result'] = end($attemptHistory);
+                $result->update([
+                    'skillcam_score' => (float) $previousBest['skillcam_score'],
+                    'passed' => (bool) $previousBest['passed'],
+                    'evidence_path' => $previousBest['evidence_path'] ?? $result->evidence_path,
+                    'raw_result' => $rawResult,
+                    'completed_at' => now(),
+                ]);
+            } else {
+                unset($rawResult['previous_best']);
+                $rawResult['attempt_history'] = $attemptHistory;
+                $rawResult['vlm_status'] = 'completed';
+                $rawResult['manual_review'] = $manualReview;
+                if (($rawResult['completion_verification_status'] ?? null) === 'pending_review') {
+                    $rawResult['completion_verification_status'] = $passed ? 'passed' : 'failed';
+                }
+                if (($rawResult['sop_verification_status'] ?? null) === 'pending_review') {
+                    $rawResult['sop_verification_status'] = $passed ? 'passed' : 'failed';
+                }
+                $rawResult['ai_evaluation'] = array_merge($rawResult['ai_evaluation'] ?? [], [
+                    'overall_rating' => $passed ? 'Pass' : 'Needs Improvement',
+                    'summary' => "Company reviewer completed the assessment with a score of {$score}%.",
+                    'provider' => 'manual_review',
+                    'engine' => 'video_vlm',
+                ]);
+                $result->update([
+                    'skillcam_score' => $score,
+                    'passed' => $passed,
+                    'raw_result' => $rawResult,
+                    'completed_at' => now(),
+                ]);
+            }
 
             $modules = $application->jobVacancy->assessmentModules->map(fn ($assessmentModule) => [
                 'id' => $assessmentModule->id,
@@ -270,8 +303,38 @@ class ApplicationController extends Controller
     private function findOwned(Request $request, string $id): Application
     {
         return Application::query()
-            ->whereHas('jobVacancy', fn($q) => $q->where('company_id', $request->user()->id))
+            ->whereHas('jobVacancy', fn ($q) => $q->where('company_id', $request->user()->id))
             ->findOrFail($id);
+    }
+
+    private function orderCandidates($query)
+    {
+        $failedRequired = 'EXISTS (
+            SELECT 1
+            FROM job_assessment_modules jam
+            JOIN application_assessment_results aar
+              ON aar.application_id = applications.id
+             AND aar.assessment_module_id = jam.assessment_module_id
+            WHERE jam.job_vacancy_id = applications.job_vacancy_id
+              AND jam.is_required = 1
+              AND aar.passed = 0
+        )';
+        $pendingRequired = 'EXISTS (
+            SELECT 1
+            FROM job_assessment_modules jam
+            LEFT JOIN application_assessment_results aar
+              ON aar.application_id = applications.id
+             AND aar.assessment_module_id = jam.assessment_module_id
+            WHERE jam.job_vacancy_id = applications.job_vacancy_id
+              AND jam.is_required = 1
+              AND (aar.id IS NULL OR aar.passed IS NULL)
+        )';
+
+        return $query
+            ->orderByRaw("CASE WHEN {$failedRequired} THEN 2 WHEN {$pendingRequired} THEN 1 ELSE 0 END")
+            ->orderByRaw('job_match_percent is null')
+            ->orderByDesc('job_match_percent')
+            ->orderByDesc('id');
     }
 
     private function transform(Application $application): array
@@ -281,12 +344,15 @@ class ApplicationController extends Controller
             'jobVacancy.assessmentModules',
             'student.studentProfile',
             'assessmentResults.assessmentModule',
-            'events' => fn($q) => $q->latest('id'),
+            'events' => fn ($q) => $q->latest('id'),
         ]);
 
         // Self-healing check: if any result is stuck in 'processing' for > 10s, execute and finalize
         foreach ($application->assessmentResults as $r) {
-            if (($r->raw_result['vlm_status'] ?? null) === 'processing') {
+            if (
+                ($r->raw_result['vlm_status'] ?? null) === 'processing'
+                && ($r->raw_result['inference_status'] ?? null) !== 'queued'
+            ) {
                 $completedAt = $r->completed_at ? \Carbon\Carbon::parse($r->completed_at) : null;
                 if ($completedAt && $completedAt->diffInSeconds(now()) >= 10) {
                     \App\Jobs\ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(

@@ -512,6 +512,12 @@ export default function ApplicantDetailsPage() {
           );
           const totalSopModules = sopResults.length;
           const sopCompliantCount = sopResults.filter((r) => getSopStatus(r) === 'passed').length;
+          const qualificationStatus = data.qualification_status || 'pending';
+          const qualificationLabel = {
+            qualified: 'Required assessments passed',
+            pending: 'Required assessments pending',
+            not_qualified: 'Required assessment failed',
+          }[qualificationStatus] || 'Required assessments pending';
 
           return (
             <div
@@ -545,6 +551,15 @@ export default function ApplicantDetailsPage() {
                       </span>
                     )}
                   </span>
+                </div>
+                <div style={{
+                  marginTop: 6,
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: qualificationStatus === 'qualified' ? '#15803d' : qualificationStatus === 'not_qualified' ? '#b91c1c' : '#b45309',
+                }}>
+                  {qualificationLabel}
+                  {qualificationStatus === 'not_qualified' && ' — a higher quality score does not override this gate.'}
                 </div>
               </div>
 

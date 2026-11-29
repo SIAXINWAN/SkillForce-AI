@@ -5,14 +5,17 @@ namespace App\Http\Controllers\Api\Student;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AssessmentResultRequest;
 use App\Jobs\ProcessGeminiVlmEvaluationJob;
+use App\Jobs\ProcessSkillCamInferenceJob;
 use App\Models\Application;
 use App\Models\ApplicationAssessmentResult;
+use App\Models\AssessmentModule;
+use App\Services\AssessmentMediaUrl;
 use App\Services\JobMatchCalculator;
 use App\Services\NotificationService;
-use App\Services\SkillCamScorer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class AssessmentController extends Controller
@@ -30,7 +33,11 @@ class AssessmentController extends Controller
             $result = $results->get($m->id);
 
             // Self-healing check: if result is pending VLM processing for > 10s, finalize it immediately
-            if ($result && ($result->raw_result['vlm_status'] ?? null) === 'processing') {
+            if (
+                $result
+                && ($result->raw_result['vlm_status'] ?? null) === 'processing'
+                && ($result->raw_result['inference_status'] ?? null) !== 'queued'
+            ) {
                 $completedAt = $result->completed_at ? \Carbon\Carbon::parse($result->completed_at) : null;
                 if ($completedAt && $completedAt->diffInSeconds(now()) >= 10) {
                     $healed = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
@@ -53,7 +60,7 @@ class AssessmentController extends Controller
                 'instruction' => $m->instruction,
                 'duration_seconds' => $m->duration_seconds,
                 'pass_threshold' => (float) $m->pass_threshold,
-                'assessment_type' => $m->assessment_type ?? (!empty($m->sop_sequence) ? 'sop_sequence' : 'single_action'),
+                'assessment_type' => $m->assessment_type ?? (! empty($m->sop_sequence) ? 'sop_sequence' : 'single_action'),
                 'target_label' => $m->target_label ?: $m->aiModel?->target_label,
                 'scoring_rubrics' => $m->scoring_rubrics ?? [],
                 'sop_sequence' => $m->sop_sequence,
@@ -75,7 +82,7 @@ class AssessmentController extends Controller
         })->values();
 
         $hasRetakable = $application->jobVacancy->assessmentModules
-            ->contains(fn($m) => ($m->pivot->attempt_limit ?? 'one') === 'many');
+            ->contains(fn ($m) => ($m->pivot->attempt_limit ?? 'one') === 'many');
 
         return $this->success([
             'application_id' => $application->id,
@@ -115,254 +122,131 @@ class AssessmentController extends Controller
             return $this->error('This assessment module is not part of the job.', 422);
         }
 
-        $isVideoVlm = $module->usesVideoVlm();
-
-        // ===== VIDEO VLM ENGINE PATH =====
-        if ($isVideoVlm) {
-            return $this->storeVideoVlmResult($request, $application, $module, $data);
+        if ($module->usesVideoVlm()) {
+            return $this->storeVideoVlmResult($request, $application, $module);
         }
 
-        // ===== TEACHABLE MACHINE ENGINE PATH (original) =====
+        return $this->storeTeachableMachineVideoResult($request, $application, $module);
+    }
 
-        // SOP sequence verification (Phase 1 Noise-Filtered Subsequence State Machine)
-        $sopResult = null;
-        if (!empty($module->sop_sequence) && is_array($module->sop_sequence) && count($module->sop_sequence) > 1 && !empty($data['timeline'])) {
-            $expected = array_values($module->sop_sequence);
-            $timeline = $data['timeline'];
+    private function storeTeachableMachineVideoResult(
+        AssessmentResultRequest $request,
+        Application $application,
+        AssessmentModule $module
+    ): JsonResponse {
+        $existingResult = ApplicationAssessmentResult::query()
+            ->where('application_id', $application->id)
+            ->where('assessment_module_id', $module->id)
+            ->first();
+        $attemptLimit = $module->pivot->attempt_limit ?? 'one';
+        $resultPolicy = $module->pivot->result_policy ?? 'last';
 
-            // 1. Group consecutive timeline entries into continuous segments
-            $segments = [];
-            foreach ($timeline as $entry) {
-                $label = $entry['label'] ?? null;
-                $t = isset($entry['t']) ? (float) $entry['t'] : 0.0;
-                if (!$label) {
-                    continue;
-                }
-
-                $lastIdx = count($segments) - 1;
-                if ($lastIdx >= 0 && $segments[$lastIdx]['label'] === $label) {
-                    $segments[$lastIdx]['end_t'] = $t;
-                    $segments[$lastIdx]['frames']++;
-                } else {
-                    $segments[] = [
-                        'label' => $label,
-                        'start_t' => $t,
-                        'end_t' => $t,
-                        'frames' => 1,
-                    ];
-                }
-            }
-
-            // 2. Debounce & filter transient flickers / noise (duration < 0.25s and frames < 3)
-            $validSegments = [];
-            foreach ($segments as $seg) {
-                $duration = $seg['end_t'] - $seg['start_t'];
-                if ($seg['frames'] >= 3 || $duration >= 0.25) {
-                    $validSegments[] = $seg;
-                }
-            }
-            if (empty($validSegments)) {
-                $validSegments = $segments;
-            }
-
-            // Clean observed sequence of sustained actions
-            $observed = [];
-            foreach ($validSegments as $seg) {
-                if (empty($observed) || end($observed) !== $seg['label']) {
-                    $observed[] = $seg['label'];
-                }
-            }
-
-            // 3. Subsequence chronological verification
-            // Candidate passes if there exists an ordered chain of sustained demonstrations
-            // matching expected[0] -> expected[1] -> ... -> expected[n]
-            $searchIndex = 0;
-            $completedSteps = [];
-            foreach ($expected as $expStep) {
-                for ($i = $searchIndex; $i < count($validSegments); $i++) {
-                    if ($validSegments[$i]['label'] === $expStep) {
-                        $completedSteps[] = $expStep;
-                        $searchIndex = $i + 1; // Subsequent steps must occur strictly after
-                        break;
-                    }
-                }
-            }
-
-            $isCompliant = (count($completedSteps) === count($expected));
-            $violations = [];
-            if (!$isCompliant) {
-                $missing = array_diff($expected, $completedSteps);
-                if (!empty($missing)) {
-                    $violations[] = 'Incomplete SOP: missing step(s) ' . implode(', ', $missing);
-                } else {
-                    $violations[] = 'SOP steps were performed out of required sequence';
-                }
-            }
-
-            $sopResult = [
-                'expected' => $expected,
-                'observed' => $observed,
-                'completed' => $completedSteps,
-                'compliant' => $isCompliant,
-                'violations' => $violations,
-            ];
+        if ($attemptLimit === 'one' && $existingResult) {
+            return $this->error('This assessment allows only one attempt.', 422);
+        }
+        if ($existingResult && in_array($existingResult->raw_result['vlm_status'] ?? null, ['processing', 'pending_review'], true)) {
+            return $this->error('Wait for the current assessment to finish before starting a retake.', 422);
         }
 
-        // The backend calculates all metrics, passing SOP result for fair holistic scoring
-        $threshold = (float) config('skillforce.frame_pass_confidence');
-        $scored = SkillCamScorer::score($data['frame_confidences'], $threshold, $sopResult);
-        $passed = $scored['skillcam_score'] >= (float) $module->pass_threshold;
-
-        // Process screenshot evidence if provided
-        $evidencePath = null;
-        if (!empty($data['evidence_image'])) {
-            $imageData = $data['evidence_image'];
-            if (preg_match('/^data:image\/(\w+);base64,/', $imageData, $type)) {
-                $imageData = substr($imageData, strpos($imageData, ',') + 1);
-                $ext = strtolower($type[1]) === 'png' ? 'png' : 'jpg';
-                $binary = base64_decode($imageData);
-                if ($binary !== false) {
-                    $evidencePath = "evidence/app_{$application->id}_mod_{$module->id}_" . time() . ".{$ext}";
-                    \Illuminate\Support\Facades\Storage::disk('public')->put($evidencePath, $binary);
-                }
-            }
+        $extension = $this->videoExtension($request->file('video')->getMimeType());
+        $videoPath = $request->file('video')->storeAs(
+            'evidence/videos',
+            "app_{$application->id}_mod_{$module->id}_".Str::uuid().".{$extension}",
+            'private'
+        );
+        if (! $videoPath) {
+            return $this->error('The assessment video could not be stored.', 500);
         }
-
-        // Phase 2 VLM Keyframes processing & Gemini Multimodal evaluation
-        $keyframes = $data['keyframes'] ?? [];
-        $keyframeUrls = [];
-        $nowTime = time();
-        foreach ($keyframes as $i => $kf) {
-            $rawImg = $kf['image'] ?? null;
-            if ($rawImg && preg_match('/^data:image\/(\w+);base64,/', $rawImg, $type)) {
-                $rawImg = substr($rawImg, strpos($rawImg, ',') + 1);
-                $ext = strtolower($type[1]) === 'png' ? 'png' : 'jpg';
-                $binary = base64_decode($rawImg);
-                if ($binary !== false) {
-                    $kfPath = "evidence/app_{$application->id}_mod_{$module->id}_kf_{$i}_{$nowTime}.{$ext}";
-                    \Illuminate\Support\Facades\Storage::disk('public')->put($kfPath, $binary);
-                    $keyframeUrls[] = [
-                        'stage' => $kf['stage'] ?? ('Frame ' . ($i + 1)),
-                        'time' => $kf['time'] ?? null,
-                        'url' => url("storage/{$kfPath}"),
-                    ];
-                }
-            }
-        }
-
-        $machineScore = (float) $scored['skillcam_score'];
-        $passed = $machineScore >= (float) $module->pass_threshold;
-        $metrics = [
-            'score' => $machineScore,
-            'passed' => $passed,
-            'sop' => $sopResult,
-        ];
-
-        // Initial instant evaluation payload for zero-wait response
-        $initialAiEvaluation = [
-            'overall_rating' => $passed ? 'Pass' : 'Needs Improvement',
-            'summary' => $passed
-                ? 'Candidate physical demonstration met required skill criteria. Detailed AI quality analysis is processing in the background.'
-                : 'Candidate demonstration fell below the passing threshold.',
-            'keyframe_urls' => $keyframeUrls,
-        ];
 
         try {
-            $result = DB::transaction(function () use ($application, $module, $data, $scored, $machineScore, $passed, $threshold, $evidencePath, $sopResult, $initialAiEvaluation, $keyframes, $keyframeUrls, $metrics) {
-                $existingResult = ApplicationAssessmentResult::where('application_id', $application->id)
+            $result = DB::transaction(function () use (
+                $application,
+                $module,
+                $videoPath,
+                $attemptLimit,
+                $resultPolicy
+            ) {
+                $existing = ApplicationAssessmentResult::query()
+                    ->where('application_id', $application->id)
                     ->where('assessment_module_id', $module->id)
+                    ->lockForUpdate()
                     ->first();
 
-                $attemptLimit = $module->pivot->attempt_limit ?? $module->attempt_limit ?? 'one';
-                $resultPolicy = $module->pivot->result_policy ?? $module->result_policy ?? 'last';
-
-                if ($attemptLimit === 'one' && $existingResult) {
+                if ($attemptLimit === 'one' && $existing) {
                     throw new \RuntimeException('This assessment allows only one attempt.');
                 }
+                if ($existing && in_array($existing->raw_result['vlm_status'] ?? null, ['processing', 'pending_review'], true)) {
+                    throw new \RuntimeException('Wait for the current assessment to finish before starting a retake.');
+                }
 
-                $updateData = [
-                    'prediction_confidence' => $scored['prediction_confidence'],
-                    'skillcam_score' => $machineScore,
-                    'passed' => $passed,
-                    'raw_result' => [
-                        'frame_count' => $scored['frame_count'],
-                        'frame_threshold' => $threshold,
-                        'machine_score' => $machineScore,
-                        'vlm_status' => 'processing',
-                        'vlm_quality_score' => null,
-                        'scoring_rubrics' => [],
-                        'frame_confidences' => $data['frame_confidences'],
-                        'timeline' => $data['timeline'] ?? [],
-                        'sop' => $sopResult,
-                        'ai_evaluation' => $initialAiEvaluation,
-                        'keyframes_payload' => $keyframes,
-                        'keyframe_urls' => $keyframeUrls,
-                        'metrics' => $metrics,
+                $previousBest = $existing && in_array($resultPolicy, ['best', 'highest'], true)
+                    && $existing->skillcam_score !== null
+                    ? $this->snapshotResult($existing)
+                    : null;
+                $rawResult = [
+                    'engine' => 'teachable_machine_server',
+                    'inference_status' => 'queued',
+                    'vlm_status' => 'processing',
+                    'vlm_quality_score' => null,
+                    'scoring_rubrics' => [],
+                    'video_path' => $videoPath,
+                    'previous_best' => $previousBest,
+                    'attempt_history' => $existing?->raw_result['attempt_history'] ?? [],
+                    'ai_evaluation' => [
+                        'overall_rating' => 'Processing',
+                        'summary' => 'Video uploaded. Server-side SkillCam inference and AI quality analysis are processing.',
+                        'engine' => 'teachable_machine_server',
                     ],
+                ];
+                $updateData = [
+                    'prediction_confidence' => $previousBest['prediction_confidence'] ?? 0,
+                    'skillcam_score' => null,
+                    'passed' => null,
+                    'raw_result' => $rawResult,
                     'completed_at' => now(),
                 ];
-                if ($evidencePath) {
-                    $updateData['evidence_path'] = $evidencePath;
+
+                if ($existing) {
+                    $existing->update($updateData);
+
+                    return $existing->fresh();
                 }
 
-                if (! $existingResult) {
-                    $result = ApplicationAssessmentResult::create(array_merge([
-                        'application_id' => $application->id,
-                        'assessment_module_id' => $module->id,
-                        'evidence_path' => $evidencePath,
-                    ], $updateData));
-                } elseif ($resultPolicy === 'last') {
-                    $existingResult->update($updateData);
-                    $result = $existingResult->fresh();
-                } else {
-                    $result = $existingResult;
-                    if ((float) $scored['skillcam_score'] > (float) $existingResult->skillcam_score) {
-                        $existingResult->update($updateData);
-                        $result = $existingResult->fresh();
-                    }
-                }
-
-                $match = JobMatchCalculator::calculate(
-                    $this->moduleArrays($application),
-                    $this->scoreMap($application)
-                );
-                $application->update(['job_match_percent' => $match]);
-
-                return $result;
+                return ApplicationAssessmentResult::create(array_merge([
+                    'application_id' => $application->id,
+                    'assessment_module_id' => $module->id,
+                    'evidence_path' => null,
+                ], $updateData));
             });
+        } catch (\RuntimeException $exception) {
+            Storage::disk('private')->delete($videoPath);
 
-            // Dispatch asynchronous VLM evaluation after HTTP response is sent
-            ProcessGeminiVlmEvaluationJob::dispatchAfterResponse(
-                $result->id,
-                $module->id,
-                $keyframes,
-                $metrics,
-                $keyframeUrls
-            );
-        } catch (\RuntimeException $e) {
-            return $this->error($e->getMessage(), 422);
+            return $this->error($exception->getMessage(), 422);
+        } catch (\Throwable $exception) {
+            Storage::disk('private')->delete($videoPath);
+            throw $exception;
         }
 
-        $isComplete = JobMatchCalculator::isComplete(
-            $this->moduleArrays($application),
-            $this->scoreMap($application)
-        );
-
-        $hasRetakable = $application->jobVacancy->assessmentModules
-            ->contains(fn($m) => ($m->pivot->attempt_limit ?? 'one') === 'many');
-
-        // assessments_submitted_at is set only when the student explicitly clicks "Submit Final Assessment"
-        // (via submitAll endpoint). Do NOT auto-set it here — let them retake if allowed.
+        ProcessSkillCamInferenceJob::dispatchAfterResponse($result->id, $module->id, $videoPath);
+        $application->update([
+            'job_match_percent' => JobMatchCalculator::calculate(
+                $this->moduleArrays($application),
+                $this->scoreMap($application)
+            ),
+        ]);
 
         return $this->success([
             'result' => $this->formatResult($result),
             'job_match_percent' => $application->job_match_percent !== null
                 ? (float) $application->job_match_percent
                 : null,
-            'assessment_complete' => $isComplete,
+            'assessment_complete' => JobMatchCalculator::isComplete(
+                $this->moduleArrays($application),
+                $this->scoreMap($application)
+            ),
             'assessments_submitted_at' => $application->assessments_submitted_at?->toISOString(),
             'assessments_locked' => $application->areAssessmentsLocked(),
-        ], 'Assessment result saved', 201);
+        ], 'Video assessment uploaded and queued for server-side inference', 201);
     }
 
     // POST /student/applications/{id}/assessments/submit
@@ -388,7 +272,7 @@ class AssessmentController extends Controller
             $this->scoreMap($application)
         );
 
-        if (!$isComplete) {
+        if (! $isComplete) {
             return $this->error('Please complete all required assessment modules before submitting.', 422);
         }
 
@@ -407,119 +291,87 @@ class AssessmentController extends Controller
     private function storeVideoVlmResult(
         AssessmentResultRequest $request,
         Application $application,
-        $module,
-        array $data
+        AssessmentModule $module
     ): JsonResponse {
-        if (!$request->hasFile('video')) {
-            return $this->error('A recorded video demonstration is required for this assessment.', 422);
+        $existingResult = ApplicationAssessmentResult::query()
+            ->where('application_id', $application->id)
+            ->where('assessment_module_id', $module->id)
+            ->first();
+        $attemptLimit = $module->pivot->attempt_limit ?? 'one';
+        $resultPolicy = $module->pivot->result_policy ?? 'last';
+
+        if ($attemptLimit === 'one' && $existingResult) {
+            return $this->error('This assessment allows only one attempt.', 422);
+        }
+        if ($existingResult && in_array($existingResult->raw_result['vlm_status'] ?? null, ['processing', 'pending_review'], true)) {
+            return $this->error('Wait for the current assessment to finish before starting a retake.', 422);
         }
 
-        $videoFile = $request->file('video');
-        $nowTime = time();
-        $ext = strtolower($videoFile->getClientOriginalExtension() ?: 'webm');
-        $videoFilename = "app_{$application->id}_mod_{$module->id}_" . Str::uuid() . ".{$ext}";
-        $videoPath = $videoFile->storeAs('evidence/videos', $videoFilename, 'public');
-        $videoUrl = url("storage/{$videoPath}");
-
-        // Save timestamped snapshots captured during recording so Gemini VLM can select the exact proof frame
-        $capturedFrames = [];
-        if (!empty($data['video_snapshots'])) {
-            $decodedSnapshots = json_decode($data['video_snapshots'], true);
-            if (is_array($decodedSnapshots)) {
-                foreach (array_slice($decodedSnapshots, 0, 12) as $idx => $snap) {
-                    $imgStr = $snap['image'] ?? '';
-                    $timeSec = isset($snap['time_sec']) ? (float) $snap['time_sec'] : (float) $idx;
-                    if ($imgStr && preg_match('/^data:image\/(\w+);base64,/', $imgStr, $snapType)) {
-                        $snapData = substr($imgStr, strpos($imgStr, ',') + 1);
-                        $snapExt = strtolower($snapType[1]) === 'png' ? 'png' : 'jpg';
-                        $snapBinary = base64_decode($snapData);
-                        if ($snapBinary !== false) {
-                            $snapPath = "evidence/frames/app_{$application->id}_mod_{$module->id}_{$nowTime}_{$idx}.{$snapExt}";
-                            \Illuminate\Support\Facades\Storage::disk('public')->put($snapPath, $snapBinary);
-                            $capturedFrames[] = [
-                                'time_sec' => $timeSec,
-                                'path' => $snapPath,
-                                'url' => url("storage/{$snapPath}"),
-                            ];
-                        }
-                    }
-                }
-            }
+        $extension = $this->videoExtension($request->file('video')->getMimeType());
+        $videoPath = $request->file('video')->storeAs(
+            'evidence/videos',
+            "app_{$application->id}_mod_{$module->id}_".Str::uuid().".{$extension}",
+            'private'
+        );
+        if (! $videoPath) {
+            return $this->error('The assessment video could not be stored.', 500);
         }
-
-        // Optional thumbnail screenshot evidence (fallback to middle captured frame if not sent)
-        $evidencePath = null;
-        if (!empty($data['evidence_image']) && preg_match('/^data:image\/(\w+);base64,/', $data['evidence_image'], $type)) {
-            $imageData = substr($data['evidence_image'], strpos($data['evidence_image'], ',') + 1);
-            $imgExt = strtolower($type[1]) === 'png' ? 'png' : 'jpg';
-            $binary = base64_decode($imageData);
-            if ($binary !== false) {
-                $evidencePath = "evidence/app_{$application->id}_mod_{$module->id}_{$nowTime}.{$imgExt}";
-                \Illuminate\Support\Facades\Storage::disk('public')->put($evidencePath, $binary);
-            }
-        } elseif (!empty($capturedFrames)) {
-            $evidencePath = $capturedFrames[(int) floor(count($capturedFrames) / 2)]['path'];
-        }
-
-        $initialAiEvaluation = [
-            'overall_rating' => 'Analyzing',
-            'summary' => 'Video demonstration uploaded successfully. Gemini AI is analyzing your continuous actions and generating a timestamped report.',
-            'engine' => 'video_vlm',
-            'video_url' => $videoUrl,
-        ];
 
         try {
-            $result = DB::transaction(function () use ($application, $module, $evidencePath, $videoPath, $videoUrl, $capturedFrames, $initialAiEvaluation) {
-                $existingResult = ApplicationAssessmentResult::where('application_id', $application->id)
+            $result = DB::transaction(function () use ($application, $module, $videoPath, $attemptLimit, $resultPolicy) {
+                $existing = ApplicationAssessmentResult::query()
+                    ->where('application_id', $application->id)
                     ->where('assessment_module_id', $module->id)
+                    ->lockForUpdate()
                     ->first();
 
-                $attemptLimit = $module->pivot->attempt_limit ?? $module->attempt_limit ?? 'one';
-                $resultPolicy = $module->pivot->result_policy ?? $module->result_policy ?? 'last';
-
-                if ($attemptLimit === 'one' && $existingResult) {
+                if ($attemptLimit === 'one' && $existing) {
                     throw new \RuntimeException('This assessment allows only one attempt.');
                 }
+                if ($existing && in_array($existing->raw_result['vlm_status'] ?? null, ['processing', 'pending_review'], true)) {
+                    throw new \RuntimeException('Wait for the current assessment to finish before starting a retake.');
+                }
 
+                $previousBest = $existing && in_array($resultPolicy, ['best', 'highest'], true)
+                    && $existing->skillcam_score !== null
+                    ? $this->snapshotResult($existing)
+                    : null;
+                $rawResult = [
+                    'engine' => 'video_vlm',
+                    'vlm_status' => 'processing',
+                    'vlm_quality_score' => null,
+                    'scoring_rubrics' => [],
+                    'action_timeline' => [],
+                    'video_path' => $videoPath,
+                    'previous_best' => $previousBest,
+                    'attempt_history' => $existing?->raw_result['attempt_history'] ?? [],
+                    'ai_evaluation' => [
+                        'overall_rating' => 'Analyzing',
+                        'summary' => 'Video demonstration uploaded successfully. Gemini AI is analyzing the full recording.',
+                        'engine' => 'video_vlm',
+                    ],
+                ];
                 $updateData = [
-                    'prediction_confidence' => 0,
+                    'prediction_confidence' => $previousBest['prediction_confidence'] ?? 0,
                     'skillcam_score' => null,
                     'passed' => null,
-                    'raw_result' => [
-                        'engine' => 'video_vlm',
-                        'vlm_status' => 'processing',
-                        'vlm_quality_score' => null,
-                        'scoring_rubrics' => [],
-                        'action_timeline' => [],
-                        'video_path' => $videoPath,
-                        'video_url' => $videoUrl,
-                        'captured_frames' => $capturedFrames,
-                        'ai_evaluation' => $initialAiEvaluation,
-                    ],
+                    'raw_result' => $rawResult,
                     'completed_at' => now(),
                 ];
-                if ($evidencePath) {
-                    $updateData['evidence_path'] = $evidencePath;
+
+                if ($existing) {
+                    $existing->update($updateData);
+
+                    return $existing->fresh();
                 }
 
-                if (!$existingResult) {
-                    $result = ApplicationAssessmentResult::create(array_merge([
-                        'application_id' => $application->id,
-                        'assessment_module_id' => $module->id,
-                        'evidence_path' => $evidencePath,
-                    ], $updateData));
-                } elseif ($resultPolicy === 'last') {
-                    $existingResult->update($updateData);
-                    $result = $existingResult->fresh();
-                } else {
-                    $existingResult->update($updateData);
-                    $result = $existingResult->fresh();
-                }
-
-                return $result;
+                return ApplicationAssessmentResult::create(array_merge([
+                    'application_id' => $application->id,
+                    'assessment_module_id' => $module->id,
+                    'evidence_path' => null,
+                ], $updateData));
             });
 
-            // Dispatch asynchronous Gemini Video VLM evaluation after HTTP response is sent
             ProcessGeminiVlmEvaluationJob::dispatchAfterResponse(
                 $result->id,
                 $module->id,
@@ -528,8 +380,13 @@ class AssessmentController extends Controller
                 [],
                 $videoPath
             );
-        } catch (\RuntimeException $e) {
-            return $this->error($e->getMessage(), 422);
+        } catch (\RuntimeException $exception) {
+            Storage::disk('private')->delete($videoPath);
+
+            return $this->error($exception->getMessage(), 422);
+        } catch (\Throwable $exception) {
+            Storage::disk('private')->delete($videoPath);
+            throw $exception;
         }
 
         $application->update([
@@ -538,17 +395,10 @@ class AssessmentController extends Controller
                 $this->scoreMap($application)
             ),
         ]);
-
         $isComplete = JobMatchCalculator::isComplete(
             $this->moduleArrays($application),
             $this->scoreMap($application)
         );
-
-        $hasRetakable = $application->jobVacancy->assessmentModules
-            ->contains(fn($m) => ($m->pivot->attempt_limit ?? 'one') === 'many');
-
-        // assessments_submitted_at is set only when the student explicitly clicks "Submit Final Assessment"
-        // Do NOT auto-set it here.
 
         return $this->success([
             'result' => $this->formatResult($result),
@@ -561,8 +411,68 @@ class AssessmentController extends Controller
         ], 'Video assessment uploaded and queued for AI evaluation', 201);
     }
 
+    private function snapshotResult(ApplicationAssessmentResult $result): array
+    {
+        return [
+            'prediction_confidence' => (float) $result->prediction_confidence,
+            'skillcam_score' => (float) $result->skillcam_score,
+            'passed' => $result->passed !== null ? (bool) $result->passed : null,
+            'evidence_path' => $result->evidence_path,
+            'raw_result' => $result->raw_result ?? [],
+            'completed_at' => $result->completed_at?->toISOString(),
+        ];
+    }
+
+    private function videoExtension(string $mimeType): string
+    {
+        return match (strtolower($mimeType)) {
+            'video/mp4' => 'mp4',
+            'video/quicktime' => 'mov',
+            'video/x-matroska' => 'mkv',
+            default => 'webm',
+        };
+    }
+
     private function formatResult(ApplicationAssessmentResult $r): array
     {
+        $rawResult = $r->raw_result ?? [];
+        $capturedFrames = $rawResult['captured_frames'] ?? [];
+        $frameUrls = is_array($capturedFrames)
+            ? array_values(array_filter(array_map(function ($frame, $index) use ($r) {
+                if (! is_array($frame)) {
+                    return null;
+                }
+
+                $url = AssessmentMediaUrl::for($r, 'frame', $index);
+
+                return $url ? [
+                    'url' => $url,
+                    'stage' => $frame['stage'] ?? 'Proof',
+                    'time' => $frame['time_sec'] ?? null,
+                ] : null;
+            }, $capturedFrames, array_keys($capturedFrames))))
+            : [];
+        $aiEvaluation = $rawResult['ai_evaluation'] ?? null;
+        if (is_array($aiEvaluation)) {
+            $aiEvaluation['video_url'] = AssessmentMediaUrl::for($r, 'video');
+            $aiEvaluation['keyframe_urls'] = $frameUrls;
+        }
+        unset($rawResult['video_path'], $rawResult['video_url'], $rawResult['keyframe_urls']);
+        if (is_array($rawResult['attempt_history'] ?? null)) {
+            $rawResult['attempt_history'] = array_map(function ($attempt) {
+                if (is_array($attempt)) {
+                    unset($attempt['video_path'], $attempt['evidence_path']);
+                }
+
+                return $attempt;
+            }, $rawResult['attempt_history']);
+        }
+        if (is_array($rawResult['last_attempt_result'] ?? null)) {
+            unset($rawResult['last_attempt_result']['video_path'], $rawResult['last_attempt_result']['evidence_path']);
+        }
+        $rawResult['captured_frames'] = $frameUrls;
+        $rawResult['ai_evaluation'] = $aiEvaluation;
+
         return [
             'assessment_module_id' => $r->assessment_module_id,
             'prediction_confidence' => (float) $r->prediction_confidence,
@@ -571,15 +481,17 @@ class AssessmentController extends Controller
             'vlm_status' => $r->raw_result['vlm_status'] ?? 'completed',
             'vlm_quality_score' => isset($r->raw_result['vlm_quality_score']) ? (float) $r->raw_result['vlm_quality_score'] : null,
             'passed' => $r->passed !== null ? (bool) $r->passed : null,
-            'evidence_url' => $r->evidence_path ? url('storage/' . $r->evidence_path) : null,
+            'evidence_url' => AssessmentMediaUrl::for($r, 'evidence'),
+            'video_url' => AssessmentMediaUrl::for($r, 'video'),
+            'captured_frames' => $frameUrls,
             'completed_at' => $r->completed_at?->toISOString(),
-            'raw_result' => $r->raw_result ?? null,
+            'raw_result' => $rawResult,
         ];
     }
 
     private function moduleArrays(Application $application): array
     {
-        return $application->jobVacancy->assessmentModules->map(fn($m) => [
+        return $application->jobVacancy->assessmentModules->map(fn ($m) => [
             'assessment_module_id' => $m->id,
             'weight' => (int) $m->pivot->weight,
             'is_required' => (bool) $m->pivot->is_required,
@@ -591,7 +503,7 @@ class AssessmentController extends Controller
     {
         return $application->assessmentResults()
             ->pluck('skillcam_score', 'assessment_module_id')
-            ->map(fn($s) => $s !== null ? (float) $s : null)
+            ->map(fn ($s) => $s !== null ? (float) $s : null)
             ->all();
     }
 }

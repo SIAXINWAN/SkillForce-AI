@@ -213,7 +213,7 @@ class JobAssessmentPolicyTest extends TestCase
         file_put_contents($metadataJson, '{"labels":["Gloves On","Safety Glasses"]}');
         file_put_contents($weightsBin, 'fake-bin');
 
-        $response = $this->actingAs($admin, 'sanctum')->post('/api/admin/ai-models/' . $model->id, [
+        $response = $this->actingAs($admin, 'sanctum')->post('/api/admin/ai-models/'.$model->id, [
             'name' => 'Broken Safety Model',
             'description' => 'Draft model',
             'target_label' => 'Missing Label',
@@ -230,6 +230,8 @@ class JobAssessmentPolicyTest extends TestCase
     public function test_retakable_assessment_stays_unlocked_until_student_final_submit(): void
     {
         \Illuminate\Support\Facades\Mail::fake();
+        \Illuminate\Support\Facades\Queue::fake();
+        \Illuminate\Support\Facades\Storage::fake('private');
 
         $company = User::create([
             'name' => 'Retake Co',
@@ -287,21 +289,52 @@ class JobAssessmentPolicyTest extends TestCase
             'status' => 'pending',
         ]);
 
-        // First attempt: complete but NOT locked because retakes are allowed
-        $first = $this->actingAs($student, 'sanctum')->postJson("/api/student/applications/{$application->id}/assessment-results", [
+        // First attempt queues server-side processing without locking the application.
+        $first = $this->actingAs($student, 'sanctum')->post("/api/student/applications/{$application->id}/assessment-results", [
             'assessment_module_id' => $module->id,
-            'frame_confidences' => [0.5, 0.5, 0.5, 0.5, 0.5],
+            'video' => \Illuminate\Http\UploadedFile::fake()->create('attempt-1.mp4', 512, 'video/mp4'),
         ]);
         $first->assertStatus(201);
-        $first->assertJsonPath('data.assessment_complete', true);
+        $first->assertJsonPath('data.assessment_complete', false);
         $first->assertJsonPath('data.assessments_locked', false);
 
-        // Retake succeeds before final submit
-        $retake = $this->actingAs($student, 'sanctum')->postJson("/api/student/applications/{$application->id}/assessment-results", [
+        // A retake is rejected while the current attempt is being processed.
+        $processingRetake = $this->actingAs($student, 'sanctum')->post("/api/student/applications/{$application->id}/assessment-results", [
             'assessment_module_id' => $module->id,
-            'frame_confidences' => [0.95, 0.95, 0.95, 0.95, 0.95],
+            'video' => \Illuminate\Http\UploadedFile::fake()->create('processing-retake.mp4', 512, 'video/mp4'),
+        ]);
+        $processingRetake->assertStatus(422);
+
+        $result = \App\Models\ApplicationAssessmentResult::query()
+            ->where('application_id', $application->id)
+            ->where('assessment_module_id', $module->id)
+            ->firstOrFail();
+        $rawResult = $result->raw_result;
+        $rawResult['vlm_status'] = 'completed';
+        $rawResult['inference_status'] = 'completed';
+        $result->update([
+            'skillcam_score' => 50,
+            'passed' => false,
+            'raw_result' => $rawResult,
+        ]);
+
+        // Retake succeeds after processing and before final submit.
+        $retake = $this->actingAs($student, 'sanctum')->post("/api/student/applications/{$application->id}/assessment-results", [
+            'assessment_module_id' => $module->id,
+            'video' => \Illuminate\Http\UploadedFile::fake()->create('attempt-2.mp4', 512, 'video/mp4'),
         ]);
         $retake->assertStatus(201);
+
+        $result->refresh();
+        $this->assertNull($result->skillcam_score);
+        $rawResult = $result->raw_result;
+        $rawResult['vlm_status'] = 'completed';
+        $rawResult['inference_status'] = 'completed';
+        $result->update([
+            'skillcam_score' => 65,
+            'passed' => false,
+            'raw_result' => $rawResult,
+        ]);
 
         // Student explicitly submits final assessment -> locks scores
         $final = $this->actingAs($student, 'sanctum')->postJson("/api/student/applications/{$application->id}/assessments/submit");
@@ -309,9 +342,9 @@ class JobAssessmentPolicyTest extends TestCase
         $final->assertJsonPath('data.assessments_locked', true);
 
         // Further retake attempts are blocked
-        $blocked = $this->actingAs($student, 'sanctum')->postJson("/api/student/applications/{$application->id}/assessment-results", [
+        $blocked = $this->actingAs($student, 'sanctum')->post("/api/student/applications/{$application->id}/assessment-results", [
             'assessment_module_id' => $module->id,
-            'frame_confidences' => [0.99, 0.99, 0.99, 0.99, 0.99],
+            'video' => \Illuminate\Http\UploadedFile::fake()->create('attempt-after-submit.mp4', 512, 'video/mp4'),
         ]);
         $blocked->assertStatus(422);
     }

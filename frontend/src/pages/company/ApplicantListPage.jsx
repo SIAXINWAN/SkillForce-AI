@@ -62,6 +62,15 @@ export default function ApplicantListPage() {
         {loading ? <div className="empty-state">Loading applicants...</div> : <Table columns={[
           { key: 'student', header: 'Student', render: (row) => row.student?.name || '-' },
           { key: 'programme', header: 'Institution / Programme', render: (row) => `${row.student?.institution || '-'} / ${row.student?.programme || '-'}` },
+          {
+            key: 'qualification_status',
+            header: 'Required assessments',
+            render: (row) => ({
+              qualified: 'Passed',
+              pending: 'Pending',
+              not_qualified: 'Not qualified',
+            }[row.qualification_status] || 'Pending'),
+          },
           { key: 'job_match_percent', header: 'Job Match %', render: (row) => row.job_match_percent ?? '-' },
           { key: 'status', header: 'Status', render: (row) => <Badge status={row.status} /> },
         ]} rows={rows} emptyText="No applicants found" onRowClick={(row) => navigate(`/company/applications/${row.id}`)} />}

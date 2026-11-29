@@ -12,7 +12,7 @@ final class JobMatchCalculator
     {
         foreach ($modules as $m) {
             $modId = $m['assessment_module_id'] ?? $m['id'] ?? null;
-            if ($m['is_required'] && ! array_key_exists($modId, $scores)) {
+            if ($m['is_required'] && (! array_key_exists($modId, $scores) || $scores[$modId] === null)) {
                 return false;
             }
         }

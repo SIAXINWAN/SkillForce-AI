@@ -12,29 +12,28 @@ class GeminiEvaluationService
     /**
      * Perform Phase 2 Multimodal VLM evaluation on student keyframes.
      *
-     * @param AssessmentModule $module
-     * @param array $keyframes Array of ['stage' => string, 'time' => float, 'image' => string (base64)]
-     * @param array $metrics   Array with 'score', 'passed', 'sop'
-     * @return array
+     * @param  array  $keyframes  Array of ['stage' => string, 'time' => float, 'image' => string (base64)]
+     * @param  array  $metrics  Array with 'score', 'passed', 'sop'
      */
     public static function evaluate(AssessmentModule $module, array $keyframes, array $metrics): array
     {
         $apiKey = config('skillforce.gemini.api_key');
         $modelName = config('skillforce.gemini.model', 'gemini-3.5-flash');
 
-        if (!empty($apiKey) && !empty($keyframes)) {
+        if (! empty($apiKey) && ! empty($keyframes)) {
             // Support fallback model chain in case configured model is invalid or unavailable
             $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-3.5-flash-lite', 'gemini-3.0-flash'])));
             foreach ($candidateModels as $candidateModel) {
                 try {
                     $vlmResult = self::callGeminiApi($apiKey, $candidateModel, $module, $keyframes, $metrics);
-                    if ($vlmResult && !empty($vlmResult['summary'])) {
+                    if ($vlmResult && ! empty($vlmResult['summary'])) {
                         $vlmResult['provider'] = 'gemini';
                         $vlmResult['model'] = $candidateModel;
+
                         return $vlmResult;
                     }
                 } catch (\Throwable $e) {
-                    Log::warning("Gemini multimodal evaluation failed on {$candidateModel}: " . $e->getMessage());
+                    Log::warning("Gemini multimodal evaluation failed on {$candidateModel}: ".$e->getMessage());
                 }
             }
         }
@@ -42,6 +41,7 @@ class GeminiEvaluationService
         // Graceful intelligent fallback
         $fallback = self::generateIntelligentFallback($module, $keyframes, $metrics);
         $fallback['provider'] = 'rule_engine';
+
         return $fallback;
     }
 
@@ -52,10 +52,8 @@ class GeminiEvaluationService
      * 2. SOP Rule Verification (compare observations against standards)
      * 3. Structured Rubric Scoring with evidence chain
      *
-     * @param AssessmentModule $module
-     * @param string $videoPath Local storage path to the uploaded video file
-     * @param array $metrics    Array with 'score', 'passed', 'sop' (may be empty for video_vlm)
-     * @return array
+     * @param  string  $videoPath  Local storage path to the uploaded video file
+     * @param  array  $metrics  Array with 'score', 'passed', 'sop' (may be empty for video_vlm)
      */
     public static function evaluateVideo(AssessmentModule $module, string $videoPath, array $metrics = []): array
     {
@@ -71,28 +69,41 @@ class GeminiEvaluationService
         $mimeType = self::videoMimeType($videoPath);
 
         try {
-            $fileUri = self::uploadVideoToGeminiFileApi($apiKey, $videoPath);
-            if (!$fileUri) {
+            $uploadedFile = self::uploadVideoToGeminiFileApi($apiKey, $videoPath);
+            if (! $uploadedFile) {
                 Log::warning('Gemini File API upload failed, returning fallback.');
+
                 return self::generateVideoFallback($module, $metrics);
             }
 
             // Step 2: Call Gemini with the uploaded video URI
-            foreach ($candidateModels as $candidateModel) {
-                try {
-                    $result = self::callGeminiVideoApi($apiKey, $candidateModel, $module, $fileUri, $metrics, $mimeType);
-                    if ($result && !empty($result['summary'])) {
-                        $result['provider'] = 'gemini';
-                        $result['model'] = $candidateModel;
-                        $result['engine'] = 'video_vlm';
-                        return $result;
+            try {
+                foreach ($candidateModels as $candidateModel) {
+                    try {
+                        $result = self::callGeminiVideoApi(
+                            $apiKey,
+                            $candidateModel,
+                            $module,
+                            $uploadedFile['uri'],
+                            $metrics,
+                            $mimeType
+                        );
+                        if ($result && ! empty($result['summary'])) {
+                            $result['provider'] = 'gemini';
+                            $result['model'] = $candidateModel;
+                            $result['engine'] = 'video_vlm';
+
+                            return $result;
+                        }
+                    } catch (\Throwable $e) {
+                        Log::warning("Gemini video evaluation failed on {$candidateModel}: ".$e->getMessage());
                     }
-                } catch (\Throwable $e) {
-                    Log::warning("Gemini video evaluation failed on {$candidateModel}: " . $e->getMessage());
                 }
+            } finally {
+                self::deleteGeminiFile($apiKey, $uploadedFile['name']);
             }
         } catch (\Throwable $e) {
-            Log::warning('Gemini video evaluation pipeline failed: ' . $e->getMessage());
+            Log::warning('Gemini video evaluation pipeline failed: '.$e->getMessage());
         }
 
         return self::generateVideoFallback($module, $metrics);
@@ -102,14 +113,15 @@ class GeminiEvaluationService
      * Upload video file to Google Gemini File API for multimodal processing.
      * Returns the file URI (e.g. "files/abc123") that can be referenced in generateContent.
      */
-    private static function uploadVideoToGeminiFileApi(string $apiKey, string $videoPath): ?string
+    private static function uploadVideoToGeminiFileApi(string $apiKey, string $videoPath): ?array
     {
-        $disk = Storage::disk('public')->exists($videoPath)
-            ? Storage::disk('public')
-            : Storage::disk('local');
+        $disk = Storage::disk('private')->exists($videoPath)
+            ? Storage::disk('private')
+            : (Storage::disk('public')->exists($videoPath) ? Storage::disk('public') : Storage::disk('local'));
 
-        if (!$disk->exists($videoPath)) {
+        if (! $disk->exists($videoPath)) {
             Log::warning("Video file not found at: {$videoPath}");
+
             return null;
         }
 
@@ -133,14 +145,16 @@ class GeminiEvaluationService
                 ],
             ]);
 
-        if (!$initiateResponse->successful()) {
-            Log::warning('Gemini File API initiation failed: ' . $initiateResponse->body());
+        if (! $initiateResponse->successful()) {
+            Log::warning('Gemini File API initiation failed: '.$initiateResponse->body());
+
             return null;
         }
 
         $uploadUrl = $initiateResponse->header('X-Goog-Upload-URL');
-        if (!$uploadUrl) {
+        if (! $uploadUrl) {
             Log::warning('Gemini File API did not return upload URL.');
+
             return null;
         }
 
@@ -155,35 +169,64 @@ class GeminiEvaluationService
             ->withBody($videoContent, $mimeType)
             ->put($uploadUrl);
 
-        if (!$uploadResponse->successful()) {
-            Log::warning('Gemini File API upload failed: ' . $uploadResponse->body());
+        if (! $uploadResponse->successful()) {
+            Log::warning('Gemini File API upload failed: '.$uploadResponse->body());
+
             return null;
         }
 
         $fileUri = $uploadResponse->json('file.uri');
         $fileState = $uploadResponse->json('file.state');
+        $fileName = $uploadResponse->json('file.name');
+        if (! is_string($fileUri) || ! is_string($fileName)) {
+            if (is_string($fileName)) {
+                self::deleteGeminiFile($apiKey, $fileName);
+            }
+            Log::warning('Gemini File API upload response did not contain file identifiers.');
+
+            return null;
+        }
 
         // Wait for processing if needed (poll up to 30s)
-        if ($fileState === 'PROCESSING' && $fileUri) {
-            $fileName = $uploadResponse->json('file.name');
+        if ($fileState === 'PROCESSING') {
             $statusUrl = "https://generativelanguage.googleapis.com/v1beta/{$fileName}?key={$apiKey}";
+            $active = false;
             for ($i = 0; $i < 15; $i++) {
                 sleep(2);
                 $statusResponse = Http::timeout(10)->get($statusUrl);
                 if ($statusResponse->successful()) {
                     $state = $statusResponse->json('state');
                     if ($state === 'ACTIVE') {
+                        $active = true;
                         break;
                     }
                     if ($state === 'FAILED') {
-                        Log::warning('Gemini File API processing failed for: ' . $fileName);
+                        Log::warning('Gemini File API processing failed for: '.$fileName);
+                        self::deleteGeminiFile($apiKey, $fileName);
+
                         return null;
                     }
                 }
             }
+            if (! $active) {
+                Log::warning('Gemini File API processing did not become active: '.$fileName);
+                self::deleteGeminiFile($apiKey, $fileName);
+
+                return null;
+            }
         }
 
-        return $fileUri;
+        return ['uri' => $fileUri, 'name' => $fileName];
+    }
+
+    private static function deleteGeminiFile(string $apiKey, string $fileName): void
+    {
+        $response = Http::timeout(15)->delete(
+            "https://generativelanguage.googleapis.com/v1beta/{$fileName}?key={$apiKey}"
+        );
+        if (! $response->successful() && $response->status() !== 404) {
+            Log::warning("Gemini File API cleanup failed for {$fileName}: ".$response->body());
+        }
     }
 
     private static function videoMimeType(string $videoPath): string
@@ -209,32 +252,32 @@ class GeminiEvaluationService
     ): ?array {
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent?key={$apiKey}";
 
-        $isSop = $module->assessment_type === 'sop_sequence' || !empty($module->sop_sequence);
+        $isSop = $module->assessment_type === 'sop_sequence' || ! empty($module->sop_sequence);
 
         $prompt = "You are an expert TVET practical skill evaluator reviewing a candidate's webcam video demonstration for an employer.\n"
-            . "Write narrative fields in English. Repeat provided SOP steps and rubric titles verbatim in their corresponding fields, preserving their original wording.\n\n"
-            . "=== EVALUATION MODE: CONTINUOUS VIDEO ANALYSIS ===\n"
-            . "You are receiving a CONTINUOUS VIDEO recording (not still images). Analyze the entire video timeline chronologically.\n\n"
-            . "Task Name: {$module->name}\n"
-            . "Task Instruction: {$module->instruction}\n"
-            . "Assessment Mode: " . ($isSop ? "Sequential SOP Workflow" : "Single Action Demonstration") . "\n"
-            . "Company pass threshold: {$module->pass_threshold}%.\n"
-            . "Score quality independently of this threshold. Do not inflate or adjust scores to reach it; the application applies the threshold after scoring and completion checks.\n";
+            ."Write narrative fields in English. Repeat provided SOP steps and rubric titles verbatim in their corresponding fields, preserving their original wording.\n\n"
+            ."=== EVALUATION MODE: CONTINUOUS VIDEO ANALYSIS ===\n"
+            ."You are receiving a CONTINUOUS VIDEO recording (not still images). Analyze the entire video timeline chronologically.\n\n"
+            ."Task Name: {$module->name}\n"
+            ."Task Instruction: {$module->instruction}\n"
+            .'Assessment Mode: '.($isSop ? 'Sequential SOP Workflow' : 'Single Action Demonstration')."\n"
+            ."Company pass threshold: {$module->pass_threshold}%.\n"
+            ."Score quality independently of this threshold. Do not inflate or adjust scores to reach it; the application applies the threshold after scoring and completion checks.\n";
 
-        if ($isSop && !empty($module->sop_sequence)) {
+        if ($isSop && ! empty($module->sop_sequence)) {
             $steps = $module->sop_sequence;
             $prompt .= "Expected SOP Steps (must be performed in this exact order):\n";
             foreach ($steps as $i => $step) {
-                $prompt .= "  Step " . ($i + 1) . ": {$step}\n";
+                $prompt .= '  Step '.($i + 1).": {$step}\n";
             }
         }
 
-        if (!empty($module->evaluation_scope)) {
+        if (! empty($module->evaluation_scope)) {
             $prompt .= "Employer Inspection Scope: {$module->evaluation_scope}\n";
         }
 
         $rubrics = $module->scoring_rubrics;
-        $hasRubrics = !empty($rubrics) && is_array($rubrics);
+        $hasRubrics = ! empty($rubrics) && is_array($rubrics);
 
         if ($hasRubrics) {
             $prompt .= "\nCompany Scoring Rubrics:\n";
@@ -248,66 +291,66 @@ class GeminiEvaluationService
         }
 
         $prompt .= "\n=== YOUR CHAIN-OF-OBSERVATION TASK ===\n"
-            . "STEP 1 — TEMPORAL ACTION CAPTIONING:\n"
-            . "Watch the entire video chronologically. For each distinct action observed, output a timestamped observation sentence.\n"
-            . "For sequential counting demonstrations, output a separate action_timeline entry for every requested number. Never combine two different counts into one observation.\n"
-            . "Format: \"[MM:SS] Candidate does X with Y in Z manner.\"\n\n"
-            . "STEP 2 — REQUIRED ACTION COMPLETION:\n"
-            . "Create a checklist covering every mandatory action explicitly required by the task instruction. For SOP tasks, include every listed step exactly once and use its 1-based step_number. For other tasks, list each distinct required action with consecutive 1-based step_numbers.\n"
-            . "Mark each requirement completed only when the video contains visible evidence; mark it incomplete when it is visibly skipped or done incorrectly; mark it not_observable when the video does not let you verify it. Never assume an action was completed. Give concise evidence for each requirement and a timestamp when there is a relevant moment; use null timestamp when no visible moment supports it. Set all_required_actions_completed to true only when every requirement is completed. List every incomplete requirement in missing_requirements.\n\n"
-            . "STEP 3 — SOP RULE VERIFICATION:\n"
-            . "Compare your observations against the expected SOP steps / task requirements. Identify:\n"
-            . "Repeat each listed SOP step exactly in the completion_verification requirement field; do not translate, merge, or rename steps.\n"
-            . "- Steps completed correctly (in order)\n"
-            . "- Steps missing or skipped\n"
-            . "- Steps performed out of sequence\n"
-            . "Treat every listed SOP step as mandatory. If any step is skipped, missing, or out of order, set sequence_correct to false and list the step in steps_missing and violations. Never report sequence_correct as true when your summary or action timeline identifies a skipped or out-of-order step.\n"
-            . "- Safety violations or technique deficiencies\n\n"
-            . "STEP 4 — STRUCTURED SCORING & PROOF TIMESTAMP:\n"
-            . "Score each rubric criterion from 0 to 100 based on what you observed in the video.\n"
-            . "Do not award credit for mandatory actions marked incomplete. If any required action is not_observable, preserve that uncertainty instead of guessing.\n"
-            . "Set best_proof_timestamp_sec to the exact midpoint second where the candidate is STEADILY holding or performing the requested target action or key SOP step (avoid transition frames at the start or end).\n"
-            . "Do NOT assume PPE is required unless stated in the Employer Scope.\n\n"
-            . "Return ONLY valid JSON with this exact schema:\n"
-            . "{\n"
-            . "  \"overall_rating\": \"Excellent\" | \"Good\" | \"Pass\" | \"Needs Improvement\",\n"
-            . "  \"summary\": \"Complete 2-4 sentence chronological narrative describing everything the candidate did from the beginning of the video to the end (initial actions/posture, key demonstrated skill or tool usage, and conclusion).\",\n"
-            . "  \"best_proof_timestamp_sec\": 4.0,\n"
-            . "  \"action_timeline\": [\n"
-            . "    {\n"
-            . "      \"timestamp\": \"00:04\",\n"
-            . "      \"action_sentence\": \"Candidate picks up tool X and positions it at 45-degree angle.\",\n"
-            . "      \"status\": \"compliant\" | \"minor_defect\" | \"violation\" | \"missing_step\"\n"
-            . "    }\n"
-            . "  ],\n"
-            . "  \"completion_verification\": {\n"
-            . "    \"all_required_actions_completed\": true,\n"
-            . "    \"requirements\": [\n"
-            . "      {\n"
-            . "        \"step_number\": 1,\n"
-            . "        \"requirement\": \"Exact required action or SOP step\",\n"
-            . "        \"status\": \"completed\" | \"incomplete\" | \"not_observable\",\n"
-            . "        \"evidence_timestamp_sec\": 4.0,\n"
-            . "        \"evidence\": \"Visible evidence from the video supporting this status.\"\n"
-            . "      }\n"
-            . "    ],\n"
-            . "    \"missing_requirements\": []\n"
-            . "  },\n"
-            . ($isSop ? "  \"sop_verification\": {\n"
-                . "    \"steps_completed\": [\"Step description\"],\n"
-                . "    \"steps_missing\": [\"Step description\"],\n"
-                . "    \"sequence_correct\": true,\n"
-                . "    \"violations\": [\"Description of violation\"]\n"
-                . "  },\n" : "")
-            . ($hasRubrics ? "  \"rubric_scores\": [\n"
-                . "    {\n"
-                . "      \"criterion_number\": 1,\n"
-                . "      \"title\": \"Exact Rubric Title\",\n"
-                . "      \"score\": 85,\n"
-                . "      \"comment\": \"Evidence-based feedback referencing specific video moments.\"\n"
-                . "    }\n"
-                . "  ]\n" : "  \"vlm_quality_score\": 85.0\n")
-            . "}";
+            ."STEP 1 — TEMPORAL ACTION CAPTIONING:\n"
+            ."Watch the entire video chronologically. For each distinct action observed, output a timestamped observation sentence.\n"
+            ."For sequential counting demonstrations, output a separate action_timeline entry for every requested number. Never combine two different counts into one observation.\n"
+            ."Format: \"[MM:SS] Candidate does X with Y in Z manner.\"\n\n"
+            ."STEP 2 — REQUIRED ACTION COMPLETION:\n"
+            ."Create a checklist covering every mandatory action explicitly required by the task instruction. For SOP tasks, include every listed step exactly once and use its 1-based step_number. For other tasks, list each distinct required action with consecutive 1-based step_numbers.\n"
+            ."Mark each requirement completed only when the video contains visible evidence; mark it incomplete when it is visibly skipped or done incorrectly; mark it not_observable when the video does not let you verify it. Never assume an action was completed. Give concise evidence for each requirement and a timestamp when there is a relevant moment; use null timestamp when no visible moment supports it. Set all_required_actions_completed to true only when every requirement is completed. List every incomplete requirement in missing_requirements.\n\n"
+            ."STEP 3 — SOP RULE VERIFICATION:\n"
+            ."Compare your observations against the expected SOP steps / task requirements. Identify:\n"
+            ."Repeat each listed SOP step exactly in the completion_verification requirement field; do not translate, merge, or rename steps.\n"
+            ."- Steps completed correctly (in order)\n"
+            ."- Steps missing or skipped\n"
+            ."- Steps performed out of sequence\n"
+            ."Treat every listed SOP step as mandatory. If any step is skipped, missing, or out of order, set sequence_correct to false and list the step in steps_missing and violations. Never report sequence_correct as true when your summary or action timeline identifies a skipped or out-of-order step.\n"
+            ."- Safety violations or technique deficiencies\n\n"
+            ."STEP 4 — STRUCTURED SCORING & PROOF TIMESTAMP:\n"
+            ."Score each rubric criterion from 0 to 100 based on what you observed in the video.\n"
+            ."Do not award credit for mandatory actions marked incomplete. If any required action is not_observable, preserve that uncertainty instead of guessing.\n"
+            ."Set best_proof_timestamp_sec to the exact midpoint second where the candidate is STEADILY holding or performing the requested target action or key SOP step (avoid transition frames at the start or end).\n"
+            ."Do NOT assume PPE is required unless stated in the Employer Scope.\n\n"
+            ."Return ONLY valid JSON with this exact schema:\n"
+            ."{\n"
+            ."  \"overall_rating\": \"Excellent\" | \"Good\" | \"Pass\" | \"Needs Improvement\",\n"
+            ."  \"summary\": \"Complete 2-4 sentence chronological narrative describing everything the candidate did from the beginning of the video to the end (initial actions/posture, key demonstrated skill or tool usage, and conclusion).\",\n"
+            ."  \"best_proof_timestamp_sec\": 4.0,\n"
+            ."  \"action_timeline\": [\n"
+            ."    {\n"
+            ."      \"timestamp\": \"00:04\",\n"
+            ."      \"action_sentence\": \"Candidate picks up tool X and positions it at 45-degree angle.\",\n"
+            ."      \"status\": \"compliant\" | \"minor_defect\" | \"violation\" | \"missing_step\"\n"
+            ."    }\n"
+            ."  ],\n"
+            ."  \"completion_verification\": {\n"
+            ."    \"all_required_actions_completed\": true,\n"
+            ."    \"requirements\": [\n"
+            ."      {\n"
+            ."        \"step_number\": 1,\n"
+            ."        \"requirement\": \"Exact required action or SOP step\",\n"
+            ."        \"status\": \"completed\" | \"incomplete\" | \"not_observable\",\n"
+            ."        \"evidence_timestamp_sec\": 4.0,\n"
+            ."        \"evidence\": \"Visible evidence from the video supporting this status.\"\n"
+            ."      }\n"
+            ."    ],\n"
+            ."    \"missing_requirements\": []\n"
+            ."  },\n"
+            .($isSop ? "  \"sop_verification\": {\n"
+                ."    \"steps_completed\": [\"Step description\"],\n"
+                ."    \"steps_missing\": [\"Step description\"],\n"
+                ."    \"sequence_correct\": true,\n"
+                ."    \"violations\": [\"Description of violation\"]\n"
+                ."  },\n" : '')
+            .($hasRubrics ? "  \"rubric_scores\": [\n"
+                ."    {\n"
+                ."      \"criterion_number\": 1,\n"
+                ."      \"title\": \"Exact Rubric Title\",\n"
+                ."      \"score\": 85,\n"
+                ."      \"comment\": \"Evidence-based feedback referencing specific video moments.\"\n"
+                ."    }\n"
+                ."  ]\n" : "  \"vlm_quality_score\": 85.0\n")
+            .'}';
 
         $parts = [
             [
@@ -329,17 +372,22 @@ class GeminiEvaluationService
             ],
         ]);
 
-        if (!$response->successful()) {
-            Log::warning('Gemini Video API returned error: ' . $response->body());
+        if (! $response->successful()) {
+            Log::warning('Gemini Video API returned error: '.$response->body());
+
             return null;
         }
 
         $body = $response->json();
         $text = $body['candidates'][0]['content']['parts'][0]['text'] ?? null;
-        if (!$text) return null;
+        if (! $text) {
+            return null;
+        }
 
         $parsed = json_decode($text, true);
-        if (!is_array($parsed)) return null;
+        if (! is_array($parsed)) {
+            return null;
+        }
 
         $rubrics = $module->scoring_rubrics;
         if (is_array($rubrics) && count($rubrics) > 0) {
@@ -355,7 +403,7 @@ class GeminiEvaluationService
                     || $number < 1
                     || $number > count($rubrics)
                     || array_key_exists($number, $scoresByNumber)
-                    || !is_numeric($score)
+                    || ! is_numeric($score)
                     || (float) $score < 0
                     || (float) $score > 100
                 ) {
@@ -439,35 +487,35 @@ class GeminiEvaluationService
     ): ?array {
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent?key={$apiKey}";
 
-        $isSop = $module->assessment_type === 'sop_sequence' || !empty($module->sop_sequence);
+        $isSop = $module->assessment_type === 'sop_sequence' || ! empty($module->sop_sequence);
         $targetAction = $module->aiModel?->target_label ?? 'Standard Practical Task';
 
         $prompt = "You are an expert practical skill evaluator reviewing a candidate's webcam demonstration for an employer.\n"
-            . "CRITICAL INSTRUCTION: You MUST write your response strictly in English only. Never output Chinese or any other language.\n"
-            . "Task Name: {$module->name}\n"
-            . "Task Instruction: {$module->instruction}\n"
-            . "Assessment Mode: " . ($isSop ? "Sequential SOP Workflow" : "Single Action Holding") . "\n";
+            ."CRITICAL INSTRUCTION: You MUST write your response strictly in English only. Never output Chinese or any other language.\n"
+            ."Task Name: {$module->name}\n"
+            ."Task Instruction: {$module->instruction}\n"
+            .'Assessment Mode: '.($isSop ? 'Sequential SOP Workflow' : 'Single Action Holding')."\n";
 
         if ($isSop) {
             $steps = $module->sop_sequence ?? [];
-            $prompt .= "Expected SOP Steps: " . implode(' -> ', $steps) . "\n";
+            $prompt .= 'Expected SOP Steps: '.implode(' -> ', $steps)."\n";
         } else {
             $prompt .= "Target Action: {$targetAction}\n";
         }
 
         $prompt .= "Machine Measured Score: {$metrics['score']}%\n"
-            . "Passing Threshold ({$module->pass_threshold}%): " . ($metrics['passed'] ? 'Passed' : 'Failed') . "\n";
+            ."Passing Threshold ({$module->pass_threshold}%): ".($metrics['passed'] ? 'Passed' : 'Failed')."\n";
 
-        if (!empty($module->evaluation_scope)) {
+        if (! empty($module->evaluation_scope)) {
             $prompt .= "Employer Inspection Scope: {$module->evaluation_scope}\n";
         }
 
-        if (!empty($metrics['sop']['violations'])) {
-            $prompt .= "SOP Sequence Violations Recorded: " . implode('; ', $metrics['sop']['violations']) . "\n";
+        if (! empty($metrics['sop']['violations'])) {
+            $prompt .= 'SOP Sequence Violations Recorded: '.implode('; ', $metrics['sop']['violations'])."\n";
         }
 
         $rubrics = $module->scoring_rubrics;
-        $hasRubrics = !empty($rubrics) && is_array($rubrics);
+        $hasRubrics = ! empty($rubrics) && is_array($rubrics);
 
         if ($hasRubrics) {
             $prompt .= "\nCompany Scoring Rubrics:\n";
@@ -484,20 +532,22 @@ class GeminiEvaluationService
         }
 
         $prompt .= "Do NOT assume PPE is required unless stated in the Employer Scope.\n"
-            . "Provide a direct, plain-English summary (1-2 sentences) for a busy hiring manager explaining what the candidate demonstrated and why they passed or need improvement.\n"
-            . "Return ONLY valid JSON with this exact schema:\n"
-            . "{\n"
-            . "  \"overall_rating\": \"Excellent\" | \"Good\" | \"Pass\" | \"Needs Improvement\",\n"
-            . "  \"summary\": \"Direct 1-2 sentence executive summary strictly in English.\",\n"
-            . ($hasRubrics ? "  \"rubric_scores\": [\n    {\n      \"title\": \"Exact Rubric Title\",\n      \"weight\": 40,\n      \"score\": 85,\n      \"comment\": \"Feedback for this standard.\"\n    }\n  ],\n" : "")
-            . "  \"vlm_quality_score\": 85.0\n"
-            . "}";
+            ."Provide a direct, plain-English summary (1-2 sentences) for a busy hiring manager explaining what the candidate demonstrated and why they passed or need improvement.\n"
+            ."Return ONLY valid JSON with this exact schema:\n"
+            ."{\n"
+            ."  \"overall_rating\": \"Excellent\" | \"Good\" | \"Pass\" | \"Needs Improvement\",\n"
+            ."  \"summary\": \"Direct 1-2 sentence executive summary strictly in English.\",\n"
+            .($hasRubrics ? "  \"rubric_scores\": [\n    {\n      \"title\": \"Exact Rubric Title\",\n      \"weight\": 40,\n      \"score\": 85,\n      \"comment\": \"Feedback for this standard.\"\n    }\n  ],\n" : '')
+            ."  \"vlm_quality_score\": 85.0\n"
+            .'}';
 
         $parts = [['text' => $prompt]];
 
         foreach ($keyframes as $kf) {
             $rawImg = $kf['image'] ?? '';
-            if (empty($rawImg)) continue;
+            if (empty($rawImg)) {
+                continue;
+            }
 
             $mimeType = 'image/jpeg';
             if (preg_match('/^data:image\/(\w+);base64,/', $rawImg, $m)) {
@@ -523,20 +573,25 @@ class GeminiEvaluationService
             ],
         ]);
 
-        if (!$response->successful()) {
-            Log::warning('Gemini API returned error: ' . $response->body());
+        if (! $response->successful()) {
+            Log::warning('Gemini API returned error: '.$response->body());
+
             return null;
         }
 
         $body = $response->json();
         $text = $body['candidates'][0]['content']['parts'][0]['text'] ?? null;
-        if (!$text) return null;
+        if (! $text) {
+            return null;
+        }
 
         $parsed = json_decode($text, true);
-        if (!is_array($parsed)) return null;
+        if (! is_array($parsed)) {
+            return null;
+        }
 
         // Compute weighted quality score from rubric scores if present
-        if (!empty($parsed['rubric_scores']) && is_array($parsed['rubric_scores'])) {
+        if (! empty($parsed['rubric_scores']) && is_array($parsed['rubric_scores'])) {
             $weightedSum = 0;
             $totalWeight = 0;
             foreach ($parsed['rubric_scores'] as $r) {
@@ -561,12 +616,12 @@ class GeminiEvaluationService
         $score = (float) ($metrics['score'] ?? 0);
         $passed = (bool) ($metrics['passed'] ?? false);
         $sop = $metrics['sop'] ?? null;
-        $hasViolation = !empty($sop['violations']);
+        $hasViolation = ! empty($sop['violations']);
 
-        if ($score >= 88 && !$hasViolation) {
+        if ($score >= 88 && ! $hasViolation) {
             $rating = 'Excellent';
             $summary = 'Candidate demonstrated clear, confident execution and followed all standard procedures.';
-        } elseif ($score >= 70 && !$hasViolation) {
+        } elseif ($score >= 70 && ! $hasViolation) {
             $rating = 'Good';
             $summary = 'Candidate met the required skill threshold and followed the operational sequence.';
         } elseif ($passed) {
@@ -583,7 +638,7 @@ class GeminiEvaluationService
 
         $rubricScores = [];
         $rubrics = $module->scoring_rubrics;
-        if (!empty($rubrics) && is_array($rubrics)) {
+        if (! empty($rubrics) && is_array($rubrics)) {
             foreach ($rubrics as $i => $r) {
                 $w = (float) ($r['weight'] ?? 0);
                 $variance = ($i % 2 === 0) ? 2.5 : -2.5;
@@ -593,7 +648,7 @@ class GeminiEvaluationService
                     : 'Candidate demonstrated inconsistent stability or fell short of required execution standard.';
 
                 $rubricScores[] = [
-                    'title' => $r['title'] ?? "Standard " . ($i + 1),
+                    'title' => $r['title'] ?? 'Standard '.($i + 1),
                     'weight' => $w,
                     'score' => $rScore,
                     'comment' => $comment,
@@ -616,9 +671,6 @@ class GeminiEvaluationService
      * AI Review & Align Rubrics for employer assessment module creation.
      * Evaluates whether each rubric item can be verified visually through webcam snapshots,
      * checks weight balancing, and provides "Do you mean this?" TVET visual suggestions.
-     *
-     * @param array $payload
-     * @return array
      */
     public static function reviewRubrics(array $payload): array
     {
@@ -628,36 +680,37 @@ class GeminiEvaluationService
         $instruction = $payload['instruction'] ?? '';
         $target = $payload['target_label'] ?? '';
 
-        $totalWeight = array_reduce($rubrics, fn($sum, $r) => $sum + (float)($r['weight'] ?? 0), 0);
+        $totalWeight = array_reduce($rubrics, fn ($sum, $r) => $sum + (float) ($r['weight'] ?? 0), 0);
 
         // Deterministic cache key based on semantic rubric content (ignoring weight-only tweaks)
-        $semanticRubrics = array_map(fn($r) => [
-            'title' => trim((string)($r['title'] ?? '')),
-            'criteria' => trim((string)($r['criteria'] ?? '')),
+        $semanticRubrics = array_map(fn ($r) => [
+            'title' => trim((string) ($r['title'] ?? '')),
+            'criteria' => trim((string) ($r['criteria'] ?? '')),
         ], $rubrics);
-        $cacheKey = 'rubric_review_v2_' . sha1(json_encode([
-            trim((string)$moduleName),
+        $cacheKey = 'rubric_review_v2_'.sha1(json_encode([
+            trim((string) $moduleName),
             $type,
-            trim((string)$target),
-            trim((string)$instruction),
+            trim((string) $target),
+            trim((string) $instruction),
             $semanticRubrics,
         ]));
 
         if ($cached = \Illuminate\Support\Facades\Cache::get($cacheKey)) {
             $cached['weight_sum'] = $totalWeight;
+
             return $cached;
         }
 
         $apiKey = config('skillforce.gemini.api_key');
         $modelName = config('skillforce.gemini.model', 'gemini-1.5-flash');
 
-        if (!empty($apiKey) && !empty($rubrics)) {
+        if (! empty($apiKey) && ! empty($rubrics)) {
             $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-3.5-flash-lite', 'gemini-3.0-flash'])));
             foreach ($candidateModels as $model) {
                 try {
                     $result = self::callGeminiRubricReview($apiKey, $model, $moduleName, $type, $target, $instruction, $rubrics);
                     if ($result && isset($result['items'])) {
-                        $allItemsPass = !empty($result['items']) && collect($result['items'])->every(
+                        $allItemsPass = ! empty($result['items']) && collect($result['items'])->every(
                             fn ($item) => ($item['status'] ?? '') === 'pass'
                         );
                         $result['is_ready'] = $allItemsPass;
@@ -665,10 +718,11 @@ class GeminiEvaluationService
                         $result['provider'] = 'gemini';
                         $result['weight_sum'] = $totalWeight;
                         \Illuminate\Support\Facades\Cache::put($cacheKey, $result, now()->addHours(6));
+
                         return $result;
                     }
                 } catch (\Throwable $e) {
-                    Log::warning("Gemini rubric review failed on {$model}: " . $e->getMessage());
+                    Log::warning("Gemini rubric review failed on {$model}: ".$e->getMessage());
                 }
             }
         }
@@ -693,40 +747,40 @@ class GeminiEvaluationService
             : 'Single Action Holding (holding a steady posture, gesture, or tool grip)';
 
         $prompt = "You are a TVET Vocational Training Specialist and Google Gemini Computer Vision Auditor.\n"
-            . "A vocational employer is authoring scoring rubrics for a webcam assessment on SkillForce AI.\n"
-            . "During assessment, Gemini VLM will inspect 3 webcam keyframe snapshots (beginning, operation, end) to score candidate performance.\n\n"
-            . "Assessment Details:\n"
-            . "- Module Name: {$moduleName}\n"
-            . "- Mode: {$modeDescription}\n"
-            . "- Target Skill / Step: {$target}\n"
-            . "- Candidate Instruction: {$instruction}\n\n"
-            . "Employer Scoring Rubrics to Audit:\n"
-            . json_encode($rubrics, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n\n"
-            . "Your Audit Instructions:\n"
-            . "1. Determine if each rubric item is VISUALLY OBSERVABLE via webcam snapshots (hands, fingers, tool grip, posture, PPE, physical step sequence).\n"
-            . "2. Flag any item that cannot be verified visually (e.g., spoken language, mental thoughts, attitude, unobservable internal factors).\n"
-            . "3. For each item, provide a clear 'Do you mean this?' TVET-aligned suggestion with refined title & criteria.\n"
-            . "4. If an item is already great, mark status as 'pass' and provide refined wording in suggestion.\n"
-            . "5. If an item contains nonsensical text, keyboard mash (e.g. asdf, qwer, hjkl), repetitive characters, or placeholder words, mark status as 'needs_improvement', set is_ready to false, and in feedback explicitly state: 'Input appears to be placeholder text or unrecognized vocational terminology. Please specify an observable practical skill.'\n"
-            . "6. If an item is too vague, generic (e.g. 'something else', 'somehtioong else', 'do well'), or lacks physical action cues (posture, hand grip, tool position, movement, safety), mark status as 'needs_improvement', set is_ready to false, and in feedback explain that visual physical cues are required.\n\n"
-            . "Return ONLY valid JSON matching this schema:\n"
-            . "{\n"
-            . "  \"is_ready\": true,\n"
-            . "  \"overall_feedback\": \"1-2 sentence executive assessment of visual feasibility.\",\n"
-            . "  \"items\": [\n"
-            . "    {\n"
-            . "      \"index\": 0,\n"
-            . "      \"title\": \"Original Title\",\n"
-            . "      \"weight\": 40,\n"
-            . "      \"status\": \"pass\" | \"needs_improvement\" | \"unverifiable\",\n"
-            . "      \"feedback\": \"Why this is visually verifiable or why it needs improvement.\",\n"
-            . "      \"suggestion\": {\n"
-            . "        \"title\": \"Refined Title\",\n"
-            . "        \"criteria\": \"Clear, observable visual criteria (1-2 sentences).\"\n"
-            . "      }\n"
-            . "    }\n"
-            . "  ]\n"
-            . "}";
+            ."A vocational employer is authoring scoring rubrics for a webcam assessment on SkillForce AI.\n"
+            ."During assessment, Gemini VLM will inspect 3 webcam keyframe snapshots (beginning, operation, end) to score candidate performance.\n\n"
+            ."Assessment Details:\n"
+            ."- Module Name: {$moduleName}\n"
+            ."- Mode: {$modeDescription}\n"
+            ."- Target Skill / Step: {$target}\n"
+            ."- Candidate Instruction: {$instruction}\n\n"
+            ."Employer Scoring Rubrics to Audit:\n"
+            .json_encode($rubrics, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n\n"
+            ."Your Audit Instructions:\n"
+            ."1. Determine if each rubric item is VISUALLY OBSERVABLE via webcam snapshots (hands, fingers, tool grip, posture, PPE, physical step sequence).\n"
+            ."2. Flag any item that cannot be verified visually (e.g., spoken language, mental thoughts, attitude, unobservable internal factors).\n"
+            ."3. For each item, provide a clear 'Do you mean this?' TVET-aligned suggestion with refined title & criteria.\n"
+            ."4. If an item is already great, mark status as 'pass' and provide refined wording in suggestion.\n"
+            ."5. If an item contains nonsensical text, keyboard mash (e.g. asdf, qwer, hjkl), repetitive characters, or placeholder words, mark status as 'needs_improvement', set is_ready to false, and in feedback explicitly state: 'Input appears to be placeholder text or unrecognized vocational terminology. Please specify an observable practical skill.'\n"
+            ."6. If an item is too vague, generic (e.g. 'something else', 'somehtioong else', 'do well'), or lacks physical action cues (posture, hand grip, tool position, movement, safety), mark status as 'needs_improvement', set is_ready to false, and in feedback explain that visual physical cues are required.\n\n"
+            ."Return ONLY valid JSON matching this schema:\n"
+            ."{\n"
+            ."  \"is_ready\": true,\n"
+            ."  \"overall_feedback\": \"1-2 sentence executive assessment of visual feasibility.\",\n"
+            ."  \"items\": [\n"
+            ."    {\n"
+            ."      \"index\": 0,\n"
+            ."      \"title\": \"Original Title\",\n"
+            ."      \"weight\": 40,\n"
+            ."      \"status\": \"pass\" | \"needs_improvement\" | \"unverifiable\",\n"
+            ."      \"feedback\": \"Why this is visually verifiable or why it needs improvement.\",\n"
+            ."      \"suggestion\": {\n"
+            ."        \"title\": \"Refined Title\",\n"
+            ."        \"criteria\": \"Clear, observable visual criteria (1-2 sentences).\"\n"
+            ."      }\n"
+            ."    }\n"
+            ."  ]\n"
+            .'}';
 
         $response = Http::timeout(10)->post($endpoint, [
             'contents' => [
@@ -738,7 +792,7 @@ class GeminiEvaluationService
             ],
         ]);
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             return null;
         }
 
@@ -748,6 +802,7 @@ class GeminiEvaluationService
         }
 
         $parsed = json_decode($text, true);
+
         return is_array($parsed) ? $parsed : null;
     }
 
@@ -788,7 +843,7 @@ class GeminiEvaluationService
             'rotate', 'rotating', 'lift', 'lifting', 'carry', 'carrying',
             'safety', 'discipline', 'compliant', 'compliance', 'standard', 'sequence',
             'step', 'procedure', 'transition', 'ergonomic', 'surface', 'workpiece',
-            'material', 'component', 'switch', 'cable', 'wire', 'pin', 'screw'
+            'material', 'component', 'switch', 'cable', 'wire', 'pin', 'screw',
         ];
 
         $nonVisualWords = ['think', 'mind', 'thought', 'heart', 'attitude', 'english', 'speak', 'spoken', 'talk', 'iq', 'listen', 'hear', 'knowledge', 'memorize', 'feeling', 'passion'];
@@ -796,13 +851,13 @@ class GeminiEvaluationService
         $allPass = true;
 
         foreach ($rubrics as $i => $r) {
-            $title = trim($r['title'] ?? "Standard " . ($i + 1));
+            $title = trim($r['title'] ?? 'Standard '.($i + 1));
             $crit = strtolower(trim($r['criteria'] ?? ''));
-            $w = (float)($r['weight'] ?? 0);
+            $w = (float) ($r['weight'] ?? 0);
             $lowerTitle = strtolower($title);
 
             // A rubric is ONLY an official benchmark if explicitly marked standard AND matches standard criteria text
-            $isExplicitlyStandard = !empty($r['is_standard']);
+            $isExplicitlyStandard = ! empty($r['is_standard']);
             $isRecognizedStandardTitle = in_array($lowerTitle, $standardTitles, true);
             $matchesStandardCriteria = false;
             foreach ($standardCriteriaSnippets as $snippet) {
@@ -825,6 +880,7 @@ class GeminiEvaluationService
                     'feedback' => 'Official TVET benchmark criterion (pre-verified for webcam VLM evaluation).',
                     'suggestion' => null,
                 ];
+
                 continue;
             }
 
@@ -848,8 +904,8 @@ class GeminiEvaluationService
                 || preg_match('/(.{2,4})\1{2,}/i', $crit)
                 || (strlen($cleanTitle) >= 6 && $uniqueTitleChars <= 4)
                 || (strlen($cleanCrit) >= 6 && $uniqueCritChars <= 4)
-                || (!empty($cleanTitle) && !preg_match('/[aeiouy]/i', $cleanTitle))
-                || (!empty($cleanCrit) && !preg_match('/[aeiouy]/i', $cleanCrit))
+                || (! empty($cleanTitle) && ! preg_match('/[aeiouy]/i', $cleanTitle))
+                || (! empty($cleanCrit) && ! preg_match('/[aeiouy]/i', $cleanCrit))
                 || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $cleanTitle)
                 || preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/i', $cleanCrit);
 
@@ -876,17 +932,17 @@ class GeminiEvaluationService
                 $feedback = "Term '{$matchedNonVisual}' cannot be verified visually from webcam video snapshots.";
                 $suggestion = [
                     'title' => "Observable Execution: {$title}",
-                    'criteria' => "Candidate demonstrates compliant physical posture and clear tool handling directly in camera view without shaking.",
+                    'criteria' => 'Candidate demonstrates compliant physical posture and clear tool handling directly in camera view without shaking.',
                 ];
-            } elseif (strlen($crit) < 15 || strtolower($crit) === $lowerTitle || !$hasVisualAction) {
+            } elseif (strlen($crit) < 15 || strtolower($crit) === $lowerTitle || ! $hasVisualAction) {
                 $allPass = false;
                 $status = 'needs_improvement';
                 $feedback = 'Criteria lacks specific observable physical action, hand positioning, or tool alignment cues for webcam AI verification.';
 
                 // Context-aware TVET suggestions
                 if (preg_match('/(safety|hazard|discipline|clean|ergonomic)/i', $lowerTitle)) {
-                    $sugTitle = "Safety & Work Area Discipline";
-                    $sugCrit = "Work area is clean, free of obstructions, and candidate follows proper ergonomic posture and safe equipment handling in clear view of the camera.";
+                    $sugTitle = 'Safety & Work Area Discipline';
+                    $sugCrit = 'Work area is clean, free of obstructions, and candidate follows proper ergonomic posture and safe equipment handling in clear view of the camera.';
                 } elseif (preg_match('/(thumb|hand|finger|palm|fist|gesture)/i', $lowerTitle)) {
                     $sugTitle = "Hand & Gesture Precision: {$title}";
                     $sugCrit = "Candidate cleanly performs and holds the {$title} hand gesture in clear central view of the camera with steady fingers and visible wrist stability.";
@@ -897,14 +953,14 @@ class GeminiEvaluationService
                     $sugTitle = "Tool Handling & Grip Discipline: {$title}";
                     $sugCrit = "Candidate maintains a secure, ergonomic grip on the {$title}, keeping wrists aligned and working smoothly without sudden jerks.";
                 } elseif (preg_match('/(posture|holding|stability|stance)/i', $lowerTitle)) {
-                    $sugTitle = "Posture & Holding Stability";
-                    $sugCrit = "Candidate maintains steady body posture and keeps hands/tool steadily aligned within the camera focal area without excessive shaking.";
+                    $sugTitle = 'Posture & Holding Stability';
+                    $sugCrit = 'Candidate maintains steady body posture and keeps hands/tool steadily aligned within the camera focal area without excessive shaking.';
                 } elseif (preg_match('/(clarity|demonstration|alignment|view)/i', $lowerTitle)) {
-                    $sugTitle = "Demonstration Clarity & Alignment";
-                    $sugCrit = "Demonstration is executed directly facing the camera with target hand, tool or equipment oriented correctly and presented cleanly in direct view of camera.";
+                    $sugTitle = 'Demonstration Clarity & Alignment';
+                    $sugCrit = 'Demonstration is executed directly facing the camera with target hand, tool or equipment oriented correctly and presented cleanly in direct view of camera.';
                 } elseif (preg_match('/(procedure|sequence|compliance|step)/i', $lowerTitle)) {
-                    $sugTitle = "Procedure & Sequence Compliance";
-                    $sugCrit = "Demonstration follows prescribed multi-step sequence in correct order with deliberate transitions between key operational states.";
+                    $sugTitle = 'Procedure & Sequence Compliance';
+                    $sugCrit = 'Demonstration follows prescribed multi-step sequence in correct order with deliberate transitions between key operational states.';
                 } else {
                     $sugTitle = "Standard Execution Quality: {$title}";
                     $sugCrit = "Candidate accurately performs the {$title} procedure in clear view of the camera, maintaining smooth physical motion and stable posture.";
@@ -932,7 +988,7 @@ class GeminiEvaluationService
             ];
         }
 
-        $hasGibberish = collect($items)->contains(fn($it) => str_contains($it['feedback'], 'placeholder text'));
+        $hasGibberish = collect($items)->contains(fn ($it) => str_contains($it['feedback'], 'placeholder text'));
         $overallFeedback = $allPass
             ? 'All rubric criteria are visually observable and ready for webcam AI evaluation.'
             : ($hasGibberish
