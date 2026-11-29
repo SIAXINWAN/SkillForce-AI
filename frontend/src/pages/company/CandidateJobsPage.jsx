@@ -1,7 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import client from '../../api/client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { preloadCompanyRoute } from '../../routes/companyRoutes';
+import {
+  companyApplicationQuery,
+  companyCandidatesQuery,
+  companyJobsQuery,
+} from '../../queries/navigationQueries';
 import { parseApiError } from '../../utils/apiError';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { collectSuggestions } from '../../utils/suggestions';
@@ -29,6 +34,7 @@ function summarizeStages(items) {
 
 export default function CandidateJobsPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [selectedJob, setSelectedJob] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
@@ -38,11 +44,7 @@ export default function CandidateJobsPage() {
 
   // Cached company jobs for dropdown
   const { data: jobs = [] } = useQuery({
-    queryKey: ['company-jobs-dropdown'],
-    queryFn: async () => {
-      const res = await client.get('/company/jobs');
-      return res.data.data.items || [];
-    },
+    ...companyJobsQuery,
   });
 
   // Cached candidates query with SWR
@@ -52,18 +54,7 @@ export default function CandidateJobsPage() {
     isFetching,
     error: queryError,
     refetch,
-  } = useQuery({
-    queryKey: ['company-candidates', selectedJob, status, debouncedSearch],
-    queryFn: async () => {
-      const params = {};
-      if (selectedJob) params.job_id = selectedJob;
-      if (status) params.status = status;
-      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
-      const res = await client.get('/company/applications', { params });
-      return res.data.data.items || [];
-    },
-    placeholderData: (prev) => prev,
-  });
+  } = useQuery(companyCandidatesQuery(selectedJob, status, debouncedSearch));
 
   const suggestions = useMemo(
     () => collectSuggestions(candidates, [
@@ -95,6 +86,18 @@ export default function CandidateJobsPage() {
   const toggleGroup = (jobId) => {
     setCollapsedGroups((prev) => ({ ...prev, [jobId]: !prev[jobId] }));
   };
+
+  const prefetchApplicant = (row) => {
+    Promise.all([
+      preloadCompanyRoute('/company/applications/:id'),
+      queryClient.prefetchQuery(companyApplicationQuery(row.id)),
+    ]).catch((prefetchError) => {
+      console.error(`Applicant prefetch failed for ${row.id}`, prefetchError);
+    });
+  };
+  const openApplicant = (row) => navigate(`/company/applications/${row.id}`, {
+    state: { application: row },
+  });
 
   const jobOptions = [
     { value: '', label: 'All Job Vacancies' },
@@ -216,7 +219,7 @@ export default function CandidateJobsPage() {
             className="btn btn-sm btn-soft"
             onClick={(e) => {
               e.stopPropagation();
-              navigate(`/company/applications/${r.id}`);
+              openApplicant(r);
             }}
             style={{ padding: '4px 12px', whiteSpace: 'nowrap' }}
           >
@@ -350,7 +353,8 @@ export default function CandidateJobsPage() {
                       minWidth={680}
                       columns={groupedColumns}
                       rows={group.items}
-                      onRowClick={(r) => navigate(`/company/applications/${r.id}`)}
+                      onRowMouseEnter={prefetchApplicant}
+                      onRowClick={openApplicant}
                       emptyText="No candidates in this position."
                     />
                   </div>
@@ -364,7 +368,8 @@ export default function CandidateJobsPage() {
           <Table
             columns={flatColumns}
             rows={candidates}
-            onRowClick={(r) => navigate(`/company/applications/${r.id}`)}
+            onRowMouseEnter={prefetchApplicant}
+            onRowClick={openApplicant}
             emptyText="No candidates matched the current filter criteria."
           />
         </Card>

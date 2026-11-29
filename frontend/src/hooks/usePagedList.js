@@ -3,19 +3,23 @@ import { useQuery } from '@tanstack/react-query';
 import client from '../api/client';
 import { parseApiError } from '../utils/apiError';
 
-export default function usePagedList(url, initialFilters = {}, options = {}) {
-  const [filters, setFilters] = useState(initialFilters);
-  const [page, setPage] = useState(1);
-
-  const queryKey = [url, filters, page];
-
-  const { data, isLoading, isFetching, error, refetch } = useQuery({
-    queryKey,
+export function pagedListQueryOptions(url, filters = {}, page = 1) {
+  return {
+    queryKey: [url, filters, page],
     queryFn: async () => {
       const res = await client.get(url, { params: { ...filters, page } });
       return res.data.data;
     },
-    staleTime: 1000 * 30,
+    staleTime: 1000 * 60 * 3,
+  };
+}
+
+export default function usePagedList(url, initialFilters = {}, options = {}) {
+  const [filters, setFilters] = useState(initialFilters);
+  const [page, setPage] = useState(1);
+
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    ...pagedListQueryOptions(url, filters, page),
     placeholderData: (prev) => prev,
     ...options,
   });

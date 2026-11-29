@@ -1,24 +1,41 @@
-/* eslint-disable react-refresh/only-export-components */
-import { lazy } from 'react';
+import lazyRoute from '../utils/lazyRoute';
 import { Route } from 'react-router-dom';
-const AssessmentPage = lazy(() => import('../pages/student/AssessmentPage'));
-const DashboardPage = lazy(() => import('../pages/common/DashboardPage'));
-const JobBoardPage = lazy(() => import('../pages/student/JobBoardPage'));
-const JobDetailsPage = lazy(() => import('../pages/student/JobDetailsPage'));
-const ApplicationListPage = lazy(() => import('../pages/student/ApplicationListPage'));
-const ApplicationDetailsPage = lazy(() => import('../pages/student/ApplicationDetailsPage'));
-const ProfilePage = lazy(() => import('../pages/student/ProfilePage'));
-const NotificationsPage = lazy(() => import('../pages/student/NotificationsPage'));
-const TaskBoardPage = lazy(() => import('../pages/student/TaskBoardPage'));
-const TaskDetailPage = lazy(() => import('../pages/student/TaskDetailPage'));
-const TaskSubmitPage = lazy(() => import('../pages/student/TaskSubmitPage.jsx'));
-const PortfolioPage = lazy(() => import('../pages/student/PortfolioPage.jsx'));
-const PortfolioDetailPage = lazy(() => import('../pages/student/PortfolioDetailPage.jsx'));
-const BadgeDetailPage = lazy(() => import('../pages/student/BadgeDetailPage.jsx'));
-const ApplicationResumePage = lazy(() => import('../pages/student/ApplicationResumePage'));
-const SubmitReceiptPage = lazy(() => import('../pages/student/SubmitReceiptPage.jsx'));
-const ReceiptListPage = lazy(() => import('../pages/student/ReceiptListPage.jsx'));
-const ReceiptDetailPage = lazy(() => import('../pages/student/ReceiptDetailPage.jsx'));
+const AssessmentPage = lazyRoute(() => import('../pages/student/AssessmentPage'));
+const DashboardPage = lazyRoute(() => import('../pages/common/DashboardPage'));
+const JobBoardPage = lazyRoute(() => import('../pages/student/JobBoardPage'));
+const JobDetailsPage = lazyRoute(() => import('../pages/student/JobDetailsPage'));
+const ApplicationListPage = lazyRoute(() => import('../pages/student/ApplicationListPage'));
+const ApplicationDetailsPage = lazyRoute(() => import('../pages/student/ApplicationDetailsPage'));
+const ProfilePage = lazyRoute(() => import('../pages/student/ProfilePage'));
+const NotificationsPage = lazyRoute(() => import('../pages/student/NotificationsPage'));
+const TaskBoardPage = lazyRoute(() => import('../pages/student/TaskBoardPage'));
+const TaskDetailPage = lazyRoute(() => import('../pages/student/TaskDetailPage'));
+const TaskSubmitPage = lazyRoute(() => import('../pages/student/TaskSubmitPage.jsx'));
+const PortfolioPage = lazyRoute(() => import('../pages/student/PortfolioPage.jsx'));
+const PortfolioDetailPage = lazyRoute(() => import('../pages/student/PortfolioDetailPage.jsx'));
+const BadgeDetailPage = lazyRoute(() => import('../pages/student/BadgeDetailPage.jsx'));
+const ApplicationResumePage = lazyRoute(() => import('../pages/student/ApplicationResumePage'));
+const SubmitReceiptPage = lazyRoute(() => import('../pages/student/SubmitReceiptPage.jsx'));
+const ReceiptListPage = lazyRoute(() => import('../pages/student/ReceiptListPage.jsx'));
+const ReceiptDetailPage = lazyRoute(() => import('../pages/student/ReceiptDetailPage.jsx'));
+
+export function preloadStudentRoute(path) {
+    if (path === '/student/applications/:id') return ApplicationDetailsPage.preload();
+    if (path === '/student/jobs/:id') return JobDetailsPage.preload();
+    if (path === '/student/tasks/:id') return TaskDetailPage.preload();
+    const routes = {
+        '/student': DashboardPage,
+        '/student/jobs': JobBoardPage,
+        '/student/applications': ApplicationListPage,
+        '/student/portfolio': PortfolioPage,
+        '/student/tasks': TaskBoardPage,
+        '/student/receipts': ReceiptListPage,
+        '/student/profile': ProfilePage,
+        '/student/notifications': NotificationsPage,
+    };
+    const route = routes[path];
+    return route ? route.preload() : Promise.resolve();
+}
 
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,

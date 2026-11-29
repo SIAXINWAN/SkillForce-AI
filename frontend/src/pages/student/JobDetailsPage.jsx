@@ -6,6 +6,7 @@ import { parseApiError } from '../../utils/apiError';
 import { formatSalaryRange } from '../../utils/salary';
 import { ResumePicker } from '../../components/resume';
 import { Alert, Button, Card, Input, Modal, PageHeader } from '../../components/ui';
+import { studentJobQuery } from '../../queries/navigationQueries';
 
 const SCORE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#7c3aed', '#dc2626', '#0891b2'];
 
@@ -97,8 +98,7 @@ export default function JobDetailsPage() {
   const queryClient = useQueryClient();
 
   const { data: job, isLoading: loading, error: queryError } = useQuery({
-    queryKey: ['student-job', id],
-    queryFn: async () => (await client.get(`/student/jobs/${id}`)).data.data,
+    ...studentJobQuery(id),
   });
 
   const applyMutation = useMutation({

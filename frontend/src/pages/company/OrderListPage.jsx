@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
-import client from '../../api/client';
+import {companyOrdersQuery} from '../../queries/navigationQueries';
 import {parseApiError} from '../../utils/apiError';
 import {Alert, Badge, Button, Card, Input, PageHeader, Select} from '../../components/ui';
 
@@ -17,12 +17,9 @@ export default function OrderListPage() {
     const navigate = useNavigate();
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
-    const {data, isLoading: loading, error: queryError} = useQuery({
-        queryKey: ['company-orders', searchText, statusFilter],
-        queryFn: async () => (await client.get('/company/orders', {
-            params: {page: 1, search: searchText, status: statusFilter},
-        })).data.data,
-    });
+    const {data, isLoading: loading, error: queryError} = useQuery(
+        companyOrdersQuery(searchText, statusFilter)
+    );
     const orders = data?.items || [];
     const error = queryError ? parseApiError(queryError).message : '';
 

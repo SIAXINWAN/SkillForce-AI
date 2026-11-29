@@ -1,6 +1,14 @@
 import EmptyState from './EmptyState';
 
-export default function Table({ columns, rows, emptyText, onRowClick, fixedLayout = false, minWidth }) {
+export default function Table({
+  columns,
+  rows,
+  emptyText,
+  onRowClick,
+  onRowMouseEnter,
+  fixedLayout = false,
+  minWidth,
+}) {
   if (!rows || rows.length === 0) return <EmptyState message={emptyText} />;
 
   const handleRowKeyDown = (event, row) => {
@@ -33,6 +41,7 @@ export default function Table({ columns, rows, emptyText, onRowClick, fixedLayou
             <tr
               key={row.id}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
+              onMouseEnter={onRowMouseEnter ? () => onRowMouseEnter(row) : undefined}
               onKeyDown={onRowClick ? (event) => handleRowKeyDown(event, row) : undefined}
               tabIndex={onRowClick ? 0 : undefined}
               style={onRowClick ? { cursor: 'pointer' } : undefined}

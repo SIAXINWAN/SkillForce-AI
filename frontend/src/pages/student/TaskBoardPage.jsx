@@ -1,7 +1,8 @@
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
-import {useQuery} from '@tanstack/react-query';
-import client from '../../api/client';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
+import {preloadStudentRoute} from '../../routes/studentRoutes';
+import {studentTaskDetailQuery, studentTasksQuery} from '../../queries/navigationQueries';
 import {parseApiError} from '../../utils/apiError';
 import {
     Alert, Badge, Card, Input, PageHeader, Pagination, Select, Table,
@@ -19,21 +20,27 @@ const TASK_STATUS_FILTER = [
 
 export default function TaskBoardPage() {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
     const [page, setPage] = useState(1);
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
-    const {data, isLoading: loading, error: queryError} = useQuery({
-        queryKey: ['student-tasks', {page, search: searchText, status: statusFilter}],
-        queryFn: async () => (await client.get('/student/tasks', {
-            params: {page, search: searchText, status: statusFilter},
-        })).data.data,
-    });
+    const {data, isLoading: loading, error: queryError} = useQuery(
+        studentTasksQuery(page, searchText, statusFilter)
+    );
     const rows = data?.items || [];
     const pagination = data?.pagination || null;
     const error = queryError ? parseApiError(queryError).message : '';
 
     const changePage = (p) => {
         setPage(p);
+    };
+    const prefetchTask = (row) => {
+        Promise.all([
+            preloadStudentRoute('/student/tasks/:id'),
+            queryClient.prefetchQuery(studentTaskDetailQuery(row.id)),
+        ]).catch((prefetchError) => {
+            console.error(`Task prefetch failed for ${row.id}`, prefetchError);
+        });
     };
 
     const columns = [
@@ -66,6 +73,7 @@ export default function TaskBoardPage() {
                 ) : (
                     <Table columns={columns} rows={rows}
                            emptyText="No tasks assigned"
+                           onRowMouseEnter={prefetchTask}
                            onRowClick={(r) => navigate(`/student/tasks/${r.id}`)}/>
                 )}
                 <Pagination pagination={pagination} onPageChange={changePage}/>

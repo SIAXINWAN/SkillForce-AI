@@ -27,7 +27,7 @@ client.interceptors.response.use(
       !url.includes('/auth/') &&
       !url.includes('/review-rubrics')
     ) {
-      onMutationCallback();
+      onMutationCallback(url);
     }
     return response;
   },

@@ -1,23 +1,29 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import client from '../../api/client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { parseApiError } from '../../utils/apiError';
 import { ResumeUpload } from '../../components/resume';
 import { Alert, Badge, Button, Card, CreativeLoader, PageHeader, Table } from '../../components/ui';
+import { studentApplicationQuery } from '../../queries/navigationQueries';
 
 export default function ApplicationDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [application, setApplication] = useState(null);
-  const [error, setError] = useState('');
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const cachedApplication = queryClient.getQueriesData({ queryKey: ['/student/applications'] })
+    .map(([, list]) => list?.items?.find((item) => String(item.id) === String(id)))
+    .find(Boolean);
+  const {
+    data: application,
+    isLoading: loading,
+    error: queryError,
+  } = useQuery({
+    ...studentApplicationQuery(id),
+    placeholderData: location.state?.application || cachedApplication,
+  });
+  const error = queryError ? parseApiError(queryError).message : '';
 
-  useEffect(() => {
-    client.get(`/student/applications/${id}`)
-      .then((res) => setApplication(res.data.data))
-      .catch((err) => setError(parseApiError(err).message));
-  }, [id]);
-
-  if (!application) {
+  if (loading) {
     return (
       <>
         <PageHeader
@@ -25,6 +31,17 @@ export default function ApplicationDetailsPage() {
           breadcrumbs={[{ label: 'My Applications', to: '/student/applications' }, { label: 'Application Details' }]}
         />
         {error ? <Alert>{error}</Alert> : <CreativeLoader message="Loading application details..." />}
+      </>
+    );
+  }
+  if (!application) {
+    return (
+      <>
+        <PageHeader
+          title="Application Details"
+          breadcrumbs={[{ label: 'My Applications', to: '/student/applications' }, { label: 'Application Details' }]}
+        />
+        <Alert>{error || 'Application not found.'}</Alert>
       </>
     );
   }
@@ -221,7 +238,7 @@ export default function ApplicationDetailsPage() {
           applicationId={application.id}
           resume={application.resume}
           canChange={['pending', 'hold_kiv'].includes(application.status)}
-          onChanged={(updated) => setApplication(updated)}
+          onChanged={(updated) => queryClient.setQueryData(studentApplicationQuery(id).queryKey, updated)}
         />
       </Card>
 

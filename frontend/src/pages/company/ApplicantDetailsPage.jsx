@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { companyApplicationQuery } from '../../queries/navigationQueries';
 import { ResumeFileActions } from '../../components/resume';
 import { Alert, Button, Card, Modal, PageHeader, Textarea } from '../../components/ui';
 
@@ -149,7 +151,9 @@ function formatInterviewTime(isoString) {
 export default function ApplicantDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const [data, setData] = useState(() => location.state?.application || null);
   const [status, setStatus] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -220,9 +224,10 @@ export default function ApplicantDetailsPage() {
   const [interviewDetails, setInterviewDetails] = useState('');
 
   useEffect(() => {
-    client.get(`/company/applications/${id}`)
-      .then((res) => {
-        const app = res.data.data;
+    let active = true;
+    queryClient.fetchQuery(companyApplicationQuery(id))
+      .then((app) => {
+        if (!active) return;
         setData(app);
         setStatus(app.status);
         setNotes(app.company_notes || '');
@@ -237,8 +242,13 @@ export default function ApplicantDetailsPage() {
           setInterviewDetails(app.interview.details);
         }
       })
-      .catch((err) => setError(parseApiError(err).message));
-  }, [id]);
+      .catch((err) => {
+        if (active) setError(parseApiError(err).message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, queryClient]);
 
   useEffect(() => {
     setManualReviewScore('');
@@ -318,6 +328,7 @@ export default function ApplicantDetailsPage() {
         const res = await client.get(`/company/applications/${id}`);
         const freshApp = res.data.data;
         setData(freshApp);
+        queryClient.setQueryData(companyApplicationQuery(id).queryKey, freshApp);
         // Also update open proof evidence modal live
         if (proofEvidence) {
           const freshResult = freshApp.assessment_results?.find(
@@ -333,16 +344,23 @@ export default function ApplicantDetailsPage() {
     }, 2500);
 
     return () => clearInterval(interval);
-  }, [id, data, proofEvidence]);
+  }, [id, data, proofEvidence, queryClient]);
 
   const saveNotesOnly = async () => {
     setSaving(true);
+    const previousData = data;
+    const updatedData = { ...data, company_notes: notes };
+    setData(updatedData);
+    queryClient.setQueryData(companyApplicationQuery(id).queryKey, updatedData);
     try {
       const res = await client.patch(`/company/applications/${id}/status`, { status, company_notes: notes });
       setData(res.data.data);
+      queryClient.setQueryData(companyApplicationQuery(id).queryKey, res.data.data);
       setNotice('Private hiring notes saved.');
       setError('');
     } catch (err) {
+      setData(previousData);
+      queryClient.setQueryData(companyApplicationQuery(id).queryKey, previousData);
       setError(parseApiError(err).message);
     } finally {
       setSaving(false);
@@ -415,15 +433,80 @@ export default function ApplicantDetailsPage() {
       payload.interview_details = interviewDetails || null;
     }
 
+    const previousData = data;
+    const previousStatus = status;
+    const applicationKey = companyApplicationQuery(id).queryKey;
+    const applicantListQuery = (query) => {
+      const key = query.queryKey[0];
+      return typeof key === 'string'
+        && (key === '/company/applications'
+          || /^\/company\/jobs\/[^/]+\/applications$/.test(key)
+          || key === 'company-candidates');
+    };
+    const cachedLists = queryClient.getQueryCache()
+      .findAll({ predicate: applicantListQuery })
+      .map((query) => ({ key: query.queryKey, data: query.state.data }));
+    const optimisticData = {
+      ...data,
+      status: targetStage,
+      company_notes: notes,
+      ...(targetStage === 'interviewing'
+        ? { interview: { ...data.interview, at: payload.interview_at, details: payload.interview_details } }
+        : {}),
+    };
+    const updateApplicantCaches = (application) => {
+      queryClient.setQueryData(applicationKey, application);
+      const updateItems = (key, items) => {
+        const matchesFilters = (item) => {
+          if (key[0] === 'company-candidates') {
+            const [, selectedJob, selectedStatus] = key;
+            const jobId = item.job_id ?? item.job?.id;
+            return (!selectedJob || String(jobId) === String(selectedJob))
+              && (!selectedStatus || item.status === selectedStatus);
+          }
+          const filters = key[1] || {};
+          return !filters.status || item.status === filters.status;
+        };
+        return items.flatMap((item) => {
+          if (String(item.id) !== String(id)) return [item];
+          const updated = { ...item, ...application };
+          return matchesFilters(updated) ? [updated] : [];
+        });
+      };
+
+      queryClient.getQueryCache().findAll({ predicate: applicantListQuery }).forEach((query) => {
+        const cached = query.state.data;
+        if (Array.isArray(cached)) {
+          queryClient.setQueryData(query.queryKey, updateItems(query.queryKey, cached));
+        } else if (Array.isArray(cached?.items)) {
+          queryClient.setQueryData(query.queryKey, {
+            ...cached,
+            items: updateItems(query.queryKey, cached.items),
+          });
+        }
+      });
+    };
+
+    setData(optimisticData);
+    setStatus(targetStage);
+    updateApplicantCaches(optimisticData);
+
     try {
       const res = await client.patch(`/company/applications/${id}/status`, payload);
       setData(res.data.data);
       setStatus(res.data.data.status);
+      updateApplicantCaches(res.data.data);
       setNotice(`Application moved to "${res.data.data.status}".`);
       setShowStatusModal(false);
       setTargetStage(null);
       setModalError('');
     } catch (err) {
+      setData(previousData);
+      setStatus(previousStatus);
+      queryClient.setQueryData(applicationKey, previousData);
+      cachedLists.forEach(({ key, data: cached }) => {
+        if (cached !== undefined) queryClient.setQueryData(key, cached);
+      });
       const parsed = parseApiError(err);
       // Display error inside the modal!
       setModalError(parsed.message || 'Failed to update application status.');

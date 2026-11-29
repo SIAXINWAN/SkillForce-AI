@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import usePagedList from '../../hooks/usePagedList';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
@@ -7,9 +8,12 @@ import { MALAYSIA_STATES } from '../../utils/malaysiaLocations';
 import { formatSalaryRange } from '../../utils/salary';
 import { collectSuggestions } from '../../utils/suggestions';
 import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
+import { preloadStudentRoute } from '../../routes/studentRoutes';
+import { studentJobQuery } from '../../queries/navigationQueries';
 
 export default function JobBoardPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [minSalary, setMinSalary] = useState('');
   const [maxSalary, setMaxSalary] = useState('');
@@ -74,6 +78,15 @@ export default function JobBoardPage() {
     setMinSalary('');
     setMaxSalary('');
     updateFilters({ search: '', employment_type: '', location: '', min_salary: '', max_salary: '', hide_applied: '' });
+  };
+
+  const prefetchJob = (row) => {
+    Promise.all([
+      preloadStudentRoute('/student/jobs/:id'),
+      queryClient.prefetchQuery(studentJobQuery(row.id)),
+    ]).catch((prefetchError) => {
+      console.error(`Job prefetch failed for ${row.id}`, prefetchError);
+    });
   };
 
   const activeExtraFilterCount = [
@@ -205,6 +218,8 @@ export default function JobBoardPage() {
                 key={row.id}
                 type="button"
                 className="job-card"
+                onMouseEnter={() => prefetchJob(row)}
+                onFocus={() => prefetchJob(row)}
                 onClick={() => navigate(`/student/jobs/${row.id}`)}
               >
                 <div className="job-card-header">

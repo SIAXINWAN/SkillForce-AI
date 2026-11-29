@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
-import client from '../../api/client';
+import {companyWorkersQuery} from '../../queries/navigationQueries';
 import {parseApiError} from '../../utils/apiError';
 import {Alert, Badge, Card, Input, PageHeader, Select} from '../../components/ui';
 
@@ -23,12 +23,9 @@ export default function WorkerListPage() {
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [availabilityFilter, setAvailabilityFilter] = useState('');
-    const {data, isLoading: loading, error: queryError} = useQuery({
-        queryKey: ['company-workers', searchText, statusFilter, availabilityFilter],
-        queryFn: async () => (await client.get('/company/workers', {
-            params: {page: 1, search: searchText, status: statusFilter, availability: availabilityFilter},
-        })).data.data,
-    });
+    const {data, isLoading: loading, error: queryError} = useQuery(
+        companyWorkersQuery(searchText, statusFilter, availabilityFilter)
+    );
     const workers = data?.items || [];
     const error = queryError ? parseApiError(queryError).message : '';
 

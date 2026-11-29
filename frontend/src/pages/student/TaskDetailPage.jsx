@@ -9,6 +9,7 @@ import {
 import ProgressLogList from './ProgressLogList';
 import { formatDateTime } from '../../utils/format';
 import ProgressLogPopup from "./ProgressLogPopup.jsx";
+import { studentTaskDetailQuery } from '../../queries/navigationQueries';
 
 export default function TaskDetailPage() {
     const { id } = useParams();
@@ -18,8 +19,7 @@ export default function TaskDetailPage() {
     const [downloadError, setDownloadError] = useState('');
 
     const { data, isLoading: loading, error: queryError, refetch } = useQuery({
-        queryKey: ['student-task', id],
-        queryFn: async () => (await client.get(`/student/tasks/${id}`)).data.data,
+        ...studentTaskDetailQuery(id),
     });
     const error = (queryError ? parseApiError(queryError).message : '') || downloadError;
 

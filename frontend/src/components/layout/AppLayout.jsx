@@ -1,8 +1,13 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
 import { MENUS } from '../../utils/roles';
+import { preloadAdminRoute } from '../../routes/adminRoutes';
+import { preloadCompanyRoute } from '../../routes/companyRoutes';
+import { preloadStudentRoute } from '../../routes/studentRoutes';
+import { prefetchNavigationQueries } from '../../utils/prefetchNavigation';
 import Modal from '../ui/Modal';
 import NotificationBell from './NotificationBell';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -181,6 +186,7 @@ function LogoutIcon({ className = 'sidebar-nav-svg' }) {
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const queryClient = useQueryClient();
   const location = useLocation();
   const isStudent = user.role === 'student';
   const drawerKey = `talentry-drawer-collapsed-${user.role}`;
@@ -195,6 +201,21 @@ export default function AppLayout() {
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const prefetchMenuRoute = (path) => {
+    const preloadRoute = {
+      superadmin: preloadAdminRoute,
+      company: preloadCompanyRoute,
+      student: preloadStudentRoute,
+    }[user.role];
+
+    Promise.all([
+      preloadRoute ? preloadRoute(path) : Promise.resolve(),
+      prefetchNavigationQueries(queryClient, path),
+    ]).catch((error) => {
+      console.error(`Navigation prefetch failed for ${path}`, error);
+    });
+  };
 
   const handleLogoutConfirm = async () => {
     setLoggingOut(true);
@@ -322,6 +343,7 @@ export default function AppLayout() {
                   end={m.end}
                   title={collapsed ? m.label : undefined}
                   aria-label={m.label}
+                  onMouseEnter={() => prefetchMenuRoute(m.to)}
                   className={({ isActive }) => {
                     let active = isActive;
                     if (m.label === 'Candidates' || m.label === 'My Applications') {
@@ -373,7 +395,13 @@ export default function AppLayout() {
 
       <main className="content">
         <ErrorBoundary>
-          <Suspense fallback={<div className="empty-state" style={{ padding: '40px 0', textAlign: 'center' }}>Loading page...</div>}>
+          <Suspense fallback={(
+            <div role="status" aria-label="Loading page" style={{ padding: 24 }}>
+              <div style={{ height: 28, width: '42%', marginBottom: 20, borderRadius: 6, background: '#e2e8f0' }} />
+              <div style={{ height: 120, marginBottom: 16, borderRadius: 10, background: '#f1f5f9' }} />
+              <div style={{ height: 220, borderRadius: 10, background: '#f1f5f9' }} />
+            </div>
+          )}>
             <Outlet />
           </Suspense>
         </ErrorBoundary>
