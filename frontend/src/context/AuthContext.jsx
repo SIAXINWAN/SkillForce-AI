@@ -3,17 +3,6 @@ import client, { clearGetCache } from '../api/client';
 
 const AuthContext = createContext(null);
 
-async function preloadDashboard(userId) {
-  try {
-    const response = await client.get('/dashboard');
-    sessionStorage.setItem(`dashboard-data-${userId}`, JSON.stringify(response.data.data));
-    return response.data.data;
-  } catch (error) {
-    console.error('Dashboard data could not be preloaded.', error);
-    return null;
-  }
-}
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(!!localStorage.getItem('token'));
@@ -25,10 +14,7 @@ export function AuthProvider({ children }) {
     
     client
       .get('/auth/me')
-      .then(async (res) => {
-        setUser(res.data.data);
-        await preloadDashboard(res.data.data.id);
-      })
+      .then((res) => setUser(res.data.data))
       .catch(() => localStorage.removeItem('token'))
       .finally(() => setLoading(false));
   }, []);
@@ -37,7 +23,6 @@ export function AuthProvider({ children }) {
     localStorage.setItem('token', data.token);
     setUser(data.user);
     if (onProgress) onProgress(70);
-    await preloadDashboard(data.user.id);
     if (onProgress) onProgress(100);
     return data.user;
   };

@@ -1,24 +1,24 @@
 /* eslint-disable react-refresh/only-export-components */
 import { lazy } from 'react';
 import { Route } from 'react-router-dom';
-import DashboardPage from '../pages/common/DashboardPage';
 const AssessmentPage = lazy(() => import('../pages/student/AssessmentPage'));
-import JobBoardPage from '../pages/student/JobBoardPage';
-import JobDetailsPage from '../pages/student/JobDetailsPage';
-import ApplicationListPage from '../pages/student/ApplicationListPage';
-import ApplicationDetailsPage from '../pages/student/ApplicationDetailsPage';
-import ProfilePage from '../pages/student/ProfilePage';
-import NotificationsPage from '../pages/student/NotificationsPage';
-import TaskBoardPage from '../pages/student/TaskBoardPage';
-import TaskDetailPage from '../pages/student/TaskDetailPage';
-import TaskSubmitPage from '../pages/student/TaskSubmitPage.jsx'
-import PortfolioPage from "../pages/student/PortfolioPage.jsx";
-import PortfolioDetailPage from "../pages/student/PortfolioDetailPage.jsx";
-import BadgeDetailPage from "../pages/student/BadgeDetailPage.jsx";
-import ApplicationResumePage from '../pages/student/ApplicationResumePage';
-import SubmitReceiptPage from "../pages/student/SubmitReceiptPage.jsx";
-import ReceiptListPage from "../pages/student/ReceiptListPage.jsx";
-import ReceiptDetailPage from "../pages/student/ReceiptDetailPage.jsx";
+const DashboardPage = lazy(() => import('../pages/common/DashboardPage'));
+const JobBoardPage = lazy(() => import('../pages/student/JobBoardPage'));
+const JobDetailsPage = lazy(() => import('../pages/student/JobDetailsPage'));
+const ApplicationListPage = lazy(() => import('../pages/student/ApplicationListPage'));
+const ApplicationDetailsPage = lazy(() => import('../pages/student/ApplicationDetailsPage'));
+const ProfilePage = lazy(() => import('../pages/student/ProfilePage'));
+const NotificationsPage = lazy(() => import('../pages/student/NotificationsPage'));
+const TaskBoardPage = lazy(() => import('../pages/student/TaskBoardPage'));
+const TaskDetailPage = lazy(() => import('../pages/student/TaskDetailPage'));
+const TaskSubmitPage = lazy(() => import('../pages/student/TaskSubmitPage.jsx'));
+const PortfolioPage = lazy(() => import('../pages/student/PortfolioPage.jsx'));
+const PortfolioDetailPage = lazy(() => import('../pages/student/PortfolioDetailPage.jsx'));
+const BadgeDetailPage = lazy(() => import('../pages/student/BadgeDetailPage.jsx'));
+const ApplicationResumePage = lazy(() => import('../pages/student/ApplicationResumePage'));
+const SubmitReceiptPage = lazy(() => import('../pages/student/SubmitReceiptPage.jsx'));
+const ReceiptListPage = lazy(() => import('../pages/student/ReceiptListPage.jsx'));
+const ReceiptDetailPage = lazy(() => import('../pages/student/ReceiptDetailPage.jsx'));
 
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,

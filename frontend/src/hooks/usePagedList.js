@@ -16,7 +16,6 @@ export default function usePagedList(url, initialFilters = {}, options = {}) {
       return res.data.data;
     },
     staleTime: 1000 * 30,
-    refetchOnMount: true,
     placeholderData: (prev) => prev,
     ...options,
   });

@@ -1,13 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
 import { lazy } from 'react';
 import { Route } from 'react-router-dom';
-import DashboardPage from '../pages/common/DashboardPage';
-import AiModelListPage from '../pages/admin/AiModelListPage';
-import AiModelFormPage from '../pages/admin/AiModelFormPage';
-import AssessmentModuleListPage from '../pages/admin/AssessmentModuleListPage';
-import AssessmentModuleFormPage from '../pages/admin/AssessmentModuleFormPage';
-import UserListPage from '../pages/admin/UserListPage';
 const TrainerPage = lazy(() => import('../pages/trainer/TrainerPage'));
+const DashboardPage = lazy(() => import('../pages/common/DashboardPage'));
+const AiModelListPage = lazy(() => import('../pages/admin/AiModelListPage'));
+const AiModelFormPage = lazy(() => import('../pages/admin/AiModelFormPage'));
+const AssessmentModuleListPage = lazy(() => import('../pages/admin/AssessmentModuleListPage'));
+const AssessmentModuleFormPage = lazy(() => import('../pages/admin/AssessmentModuleFormPage'));
+const UserListPage = lazy(() => import('../pages/admin/UserListPage'));
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
