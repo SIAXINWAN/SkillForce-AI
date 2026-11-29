@@ -42,6 +42,65 @@ class M3SkillCamVideoVlmTest extends TestCase
         ]);
     }
 
+    private function fakeGeminiVideoEvaluation(array $evaluation, string $fileName): void
+    {
+        config(['skillforce.gemini.api_key' => 'test-api-key']);
+        config(['skillforce.gemini.model' => 'gemini-3.5-flash']);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/upload/v1beta/files*' => Http::response(
+                ['file' => ['uri' => "https://generativelanguage.googleapis.com/v1beta/files/{$fileName}", 'name' => "files/{$fileName}", 'state' => 'ACTIVE']],
+                200,
+                ['X-Goog-Upload-URL' => "https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id={$fileName}"]
+            ),
+            'generativelanguage.googleapis.com/v1beta/models/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode($evaluation),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+    }
+
+    private function createVideoVlmAttempt(
+        AssessmentModule $module,
+        User $company,
+        User $student,
+        string $videoPath
+    ): ApplicationAssessmentResult {
+        $job = JobVacancy::create([
+            'company_id' => $company->id,
+            'title' => 'Video Assessment Test',
+            'description' => 'Assess practical task completion.',
+            'requirements' => 'Complete the requested action.',
+            'location' => 'Penang',
+            'employment_type' => 'full_time',
+            'status' => 'open',
+            'closing_date' => now()->addDays(14)->toDateString(),
+        ]);
+        $job->assessmentModules()->attach($module->id, ['weight' => 100, 'is_required' => true]);
+        $application = Application::create([
+            'job_vacancy_id' => $job->id,
+            'student_id' => $student->id,
+            'status' => 'pending',
+        ]);
+        Storage::disk('public')->put($videoPath, 'fake-video-content');
+
+        return ApplicationAssessmentResult::create([
+            'application_id' => $application->id,
+            'assessment_module_id' => $module->id,
+            'prediction_confidence' => 0,
+            'skillcam_score' => null,
+            'passed' => null,
+            'raw_result' => [
+                'engine' => 'video_vlm',
+                'vlm_status' => 'processing',
+                'video_path' => $videoPath,
+            ],
+        ]);
+    }
+
     public function test_company_can_create_zero_training_video_vlm_module_without_ai_model(): void
     {
         $company = $this->createCompany();
@@ -120,11 +179,37 @@ class M3SkillCamVideoVlmTest extends TestCase
                                             ['timestamp' => '00:02', 'action_sentence' => 'Candidate puts on ESD wrist strap securely.', 'status' => 'compliant'],
                                             ['timestamp' => '00:08', 'action_sentence' => 'Candidate holds soldering iron at 45 degrees steadily.', 'status' => 'compliant'],
                                         ],
-                                        'rubric_scores' => [
-                                            ['title' => 'Safety Compliance', 'weight' => 40, 'score' => 95, 'comment' => 'ESD strap worn properly.'],
-                                            ['title' => 'Technique', 'weight' => 60, 'score' => 90, 'comment' => 'Steady 45-degree hand control.'],
+                                        'completion_verification' => [
+                                            'all_required_actions_completed' => true,
+                                            'requirements' => [
+                                                [
+                                                    'step_number' => 1,
+                                                    'requirement' => 'Wear ESD strap',
+                                                    'status' => 'completed',
+                                                    'evidence_timestamp_sec' => 2.0,
+                                                    'evidence' => 'The ESD wrist strap is visible on the candidate.',
+                                                ],
+                                                [
+                                                    'step_number' => 2,
+                                                    'requirement' => 'Solder pin',
+                                                    'status' => 'completed',
+                                                    'evidence_timestamp_sec' => 8.0,
+                                                    'evidence' => 'The candidate applies solder to the pin.',
+                                                ],
+                                            ],
+                                            'missing_requirements' => [],
                                         ],
-                                        'vlm_quality_score' => 92.0,
+                                        'sop_verification' => [
+                                            'steps_completed' => ['Wear ESD strap', 'Solder pin'],
+                                            'steps_missing' => [],
+                                            'sequence_correct' => true,
+                                            'violations' => [],
+                                        ],
+                                        'rubric_scores' => [
+                                            ['criterion_number' => 1, 'title' => 'Safety Compliance', 'weight' => 100, 'score' => 95, 'comment' => 'ESD strap worn properly.'],
+                                            ['criterion_number' => 2, 'title' => 'Technique', 'weight' => 0, 'score' => 90, 'comment' => 'Steady 45-degree hand control.'],
+                                        ],
+                                        'vlm_quality_score' => 5.0,
                                     ]),
                                 ],
                             ],
@@ -228,9 +313,9 @@ class M3SkillCamVideoVlmTest extends TestCase
         $latestResult = $result->fresh();
         $latestVideoPath = $latestResult->raw_result['video_path'];
         $this->assertStringEndsWith('.webm', $latestVideoPath);
-        $this->assertSame('pending_review', $latestResult->raw_result['sop_verification_status']);
-        $this->assertNull($latestResult->skillcam_score);
-        $this->assertNull($latestResult->passed);
+        $this->assertSame('passed', $latestResult->raw_result['sop_verification_status']);
+        $this->assertSame(92.0, (float) $latestResult->skillcam_score);
+        $this->assertTrue($latestResult->passed);
         $this->assertNotSame($uploadedVideoPath, $latestVideoPath);
         Storage::disk('public')->assertExists($cameraVideoPath);
         Storage::disk('public')->assertExists($uploadedVideoPath);
@@ -247,7 +332,9 @@ class M3SkillCamVideoVlmTest extends TestCase
         $this->assertNull($staleEvaluation);
         $this->assertSame($latestVideoPath, $result->fresh()->raw_result['video_path']);
 
-        GeminiEvaluationService::evaluateVideo($module, $uploadedVideoPath);
+        $evaluation = GeminiEvaluationService::evaluateVideo($module, $uploadedVideoPath);
+        $this->assertSame(92.0, $evaluation['vlm_quality_score']);
+        $this->assertSame(40.0, $evaluation['rubric_scores'][0]['weight']);
         Http::assertSent(function ($request) {
             $headers = array_change_key_case($request->headers(), CASE_LOWER);
             return ($headers['x-goog-upload-header-content-type'][0] ?? null) === 'video/mp4';
@@ -257,6 +344,10 @@ class M3SkillCamVideoVlmTest extends TestCase
         Http::assertSent(fn ($request) => str_contains(
             (string) data_get($request->data(), 'contents.0.parts.1.text'),
             'output a separate action_timeline entry for every requested number'
+        ));
+        Http::assertSent(fn ($request) => str_contains(
+            (string) data_get($request->data(), 'contents.0.parts.1.text'),
+            'Company pass threshold: 70%'
         ));
     }
 
@@ -281,6 +372,27 @@ class M3SkillCamVideoVlmTest extends TestCase
                             'action_timeline' => [
                                 ['timestamp' => '00:02', 'action_sentence' => 'Candidate shows fingers 2 and 4.', 'status' => 'compliant'],
                                 ['timestamp' => '00:05', 'action_sentence' => 'Candidate skips required numbers.', 'status' => 'missing_step'],
+                            ],
+                            'completion_verification' => [
+                                'all_required_actions_completed' => false,
+                                'requirements' => array_map(
+                                    fn ($number) => [
+                                        'step_number' => $number,
+                                        'requirement' => "Show finger {$number}",
+                                        'status' => in_array($number, [1, 3, 6, 9], true) ? 'incomplete' : 'completed',
+                                        'evidence_timestamp_sec' => in_array($number, [1, 3, 6, 9], true) ? null : $number,
+                                        'evidence' => in_array($number, [1, 3, 6, 9], true)
+                                            ? "Finger {$number} is not shown in the required sequence."
+                                            : "Candidate shows finger {$number}.",
+                                    ],
+                                    range(1, 10)
+                                ),
+                                'missing_requirements' => [
+                                    'Show finger 1',
+                                    'Show finger 3',
+                                    'Show finger 6',
+                                    'Show finger 9',
+                                ],
                             ],
                             'sop_verification' => [
                                 'steps_completed' => ['Show fingers 2, 4, 5, 7, 8, 10'],
@@ -354,7 +466,116 @@ class M3SkillCamVideoVlmTest extends TestCase
         $this->assertSame(72.0, (float) $evaluated->skillcam_score);
         $this->assertFalse($evaluated->passed);
         $this->assertSame('completed', $evaluated->raw_result['vlm_status']);
+        $this->assertSame('failed', $evaluated->raw_result['completion_verification_status']);
         $this->assertFalse($evaluated->raw_result['sop_verification']['sequence_correct']);
+    }
+
+    public function test_video_vlm_single_action_incompletion_cannot_pass_with_a_high_score(): void
+    {
+        Storage::fake('public');
+        $this->fakeGeminiVideoEvaluation([
+            'overall_rating' => 'Excellent',
+            'summary' => 'The candidate performed part of the task but stopped before completing it.',
+            'action_timeline' => [],
+            'completion_verification' => [
+                'all_required_actions_completed' => false,
+                'requirements' => [[
+                    'step_number' => 1,
+                    'requirement' => 'Show every number from 1 to 10',
+                    'status' => 'incomplete',
+                    'evidence_timestamp_sec' => null,
+                    'evidence' => 'The video ends after the candidate shows only the first seven numbers.',
+                ]],
+                'missing_requirements' => ['Show every number from 1 to 10'],
+            ],
+            'vlm_quality_score' => 96.0,
+        ], 'incomplete-demo');
+
+        $company = $this->createCompany();
+        $student = $this->createStudent();
+        $module = AssessmentModule::create([
+            'owner_company_id' => $company->id,
+            'ai_model_id' => null,
+            'name' => 'Single Action Completion Test',
+            'instruction' => 'Show every number from 1 to 10.',
+            'evaluation_engine' => 'video_vlm',
+            'assessment_type' => 'single_action',
+            'scoring_rubrics' => [],
+            'duration_seconds' => 20,
+            'pass_threshold' => 70,
+            'status' => 'active',
+        ]);
+        $videoPath = 'evidence/videos/incomplete-demo.webm';
+        $result = $this->createVideoVlmAttempt($module, $company, $student, $videoPath);
+
+        $evaluated = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+            $result->id,
+            $module->id,
+            [],
+            [],
+            [],
+            $videoPath
+        );
+
+        $this->assertNotNull($evaluated);
+        $this->assertSame(96.0, (float) $evaluated->skillcam_score);
+        $this->assertFalse($evaluated->passed);
+        $this->assertSame('completed', $evaluated->raw_result['vlm_status']);
+        $this->assertSame('failed', $evaluated->raw_result['completion_verification_status']);
+    }
+
+    public function test_video_vlm_unobservable_required_action_requires_manual_review(): void
+    {
+        Storage::fake('public');
+        $this->fakeGeminiVideoEvaluation([
+            'overall_rating' => 'Pass',
+            'summary' => 'The candidate appears to perform the task, but the required action is outside the camera frame.',
+            'action_timeline' => [],
+            'completion_verification' => [
+                'all_required_actions_completed' => false,
+                'requirements' => [[
+                    'step_number' => 1,
+                    'requirement' => 'Show every number from 1 to 10',
+                    'status' => 'not_observable',
+                    'evidence_timestamp_sec' => null,
+                    'evidence' => 'The candidate’s hands are outside the camera frame.',
+                ]],
+                'missing_requirements' => [],
+            ],
+            'vlm_quality_score' => 96.0,
+        ], 'unobservable-demo');
+
+        $company = $this->createCompany();
+        $student = $this->createStudent();
+        $module = AssessmentModule::create([
+            'owner_company_id' => $company->id,
+            'ai_model_id' => null,
+            'name' => 'Unobservable Action Test',
+            'instruction' => 'Show every number from 1 to 10.',
+            'evaluation_engine' => 'video_vlm',
+            'assessment_type' => 'single_action',
+            'scoring_rubrics' => [],
+            'duration_seconds' => 20,
+            'pass_threshold' => 70,
+            'status' => 'active',
+        ]);
+        $videoPath = 'evidence/videos/unobservable-demo.webm';
+        $result = $this->createVideoVlmAttempt($module, $company, $student, $videoPath);
+
+        $evaluated = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+            $result->id,
+            $module->id,
+            [],
+            [],
+            [],
+            $videoPath
+        );
+
+        $this->assertNotNull($evaluated);
+        $this->assertNull($evaluated->skillcam_score);
+        $this->assertNull($evaluated->passed);
+        $this->assertSame('pending_review', $evaluated->raw_result['vlm_status']);
+        $this->assertSame('pending_review', $evaluated->raw_result['completion_verification_status']);
     }
 
     public function test_video_vlm_fallback_requires_manual_scoring_and_uses_the_pass_threshold(): void

@@ -127,8 +127,16 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 
             $hasVlmScore = ($aiEvaluation['provider'] ?? '') === 'gemini'
                 && isset($aiEvaluation['vlm_quality_score'])
-                && is_numeric($aiEvaluation['vlm_quality_score']);
+                && is_numeric($aiEvaluation['vlm_quality_score'])
+                && (float) $aiEvaluation['vlm_quality_score'] >= 0
+                && (float) $aiEvaluation['vlm_quality_score'] <= 100;
             $isSopAssessment = $module->assessment_type === 'sop_sequence' || ! empty($module->sop_sequence);
+            $completionState = $isVideoVlm
+                ? self::completionVerificationState($module, $isSopAssessment, $aiEvaluation['completion_verification'] ?? null)
+                : ['valid' => true, 'incomplete' => false, 'not_observable' => false];
+            $hasCompletionViolation = $isVideoVlm
+                && $completionState['valid']
+                && $completionState['incomplete'];
             $sopVerification = $aiEvaluation['sop_verification'] ?? null;
             $hasSopVerification = is_array($sopVerification)
                 && array_key_exists('sequence_correct', $sopVerification)
@@ -147,8 +155,16 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             $sopNeedsManualReview = $isVideoVlm
                 && $isSopAssessment
                 && ! $hasSopVerification
-                && ! $hasSopViolation;
-            $isPendingReview = $isVideoVlm && (! $hasVlmScore || $sopNeedsManualReview);
+                && ! $hasSopViolation
+                && ! $hasCompletionViolation;
+            $completionNeedsManualReview = $isVideoVlm
+                && ! $hasSopViolation
+                && (
+                    ! $completionState['valid']
+                    || ($completionState['not_observable'] && ! $hasCompletionViolation)
+                );
+            $isPendingReview = $isVideoVlm
+                && (! $hasVlmScore || $sopNeedsManualReview || $completionNeedsManualReview);
 
             if ($isVideoVlm) {
                 if ($hasVlmScore && ! $isPendingReview) {
@@ -166,18 +182,29 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             }
 
             $passed = $finalScore !== null
-                ? ($finalScore >= (float) $module->pass_threshold && ! $hasSopViolation)
+                ? (
+                    $finalScore >= (float) $module->pass_threshold
+                    && ! $hasSopViolation
+                    && ! $hasCompletionViolation
+                )
                 : null;
 
             $rawResult['vlm_status'] = $isPendingReview ? 'pending_review' : 'completed';
             $rawResult['vlm_quality_score'] = $aiEvaluation['vlm_quality_score'] ?? null;
             $rawResult['scoring_rubrics'] = $aiEvaluation['rubric_scores'] ?? [];
             $rawResult['action_timeline'] = $aiEvaluation['action_timeline'] ?? [];
+            $rawResult['completion_verification'] = $aiEvaluation['completion_verification'] ?? null;
+            if ($isVideoVlm) {
+                $rawResult['completion_verification_status'] = ! $completionState['valid']
+                    || $completionState['not_observable']
+                    ? 'pending_review'
+                    : ($hasCompletionViolation ? 'failed' : 'passed');
+            }
             $rawResult['sop_verification'] = $aiEvaluation['sop_verification'] ?? null;
             if ($isVideoVlm && $isSopAssessment) {
                 $rawResult['sop_verification_status'] = $isPendingReview
                     ? 'pending_review'
-                    : ($hasSopViolation ? 'failed' : 'passed');
+                    : (($hasSopViolation || $hasCompletionViolation) ? 'failed' : 'passed');
             }
             $rawResult['ai_evaluation'] = $aiEvaluation;
 
@@ -236,5 +263,105 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             ]);
             return $result->fresh();
         }
+    }
+
+    private static function completionVerificationState(
+        AssessmentModule $module,
+        bool $isSopAssessment,
+        mixed $verification
+    ): array {
+        if (
+            ! is_array($verification)
+            || ! is_bool($verification['all_required_actions_completed'] ?? null)
+            || ! is_array($verification['requirements'] ?? null)
+            || count($verification['requirements']) === 0
+            || ! is_array($verification['missing_requirements'] ?? null)
+        ) {
+            return ['valid' => false, 'incomplete' => false, 'not_observable' => false];
+        }
+
+        $requirements = $verification['requirements'];
+        $expectedSteps = $isSopAssessment && is_array($module->sop_sequence)
+            ? array_values($module->sop_sequence)
+            : [];
+        $seenStepNumbers = [];
+        $incompleteRequirements = [];
+        $hasNotObservable = false;
+
+        foreach ($requirements as $requirement) {
+            if (! is_array($requirement)) {
+                return ['valid' => false, 'incomplete' => false, 'not_observable' => false];
+            }
+
+            $stepNumber = filter_var($requirement['step_number'] ?? null, FILTER_VALIDATE_INT);
+            $description = trim((string) ($requirement['requirement'] ?? ''));
+            $status = $requirement['status'] ?? null;
+            $evidence = trim((string) ($requirement['evidence'] ?? ''));
+            $timestamp = $requirement['evidence_timestamp_sec'] ?? null;
+
+            if (
+                $stepNumber === false
+                || $stepNumber < 1
+                || isset($seenStepNumbers[$stepNumber])
+                || $description === ''
+                || $evidence === ''
+                || ! in_array($status, ['completed', 'incomplete', 'not_observable'], true)
+                || ($status === 'completed' && (! is_numeric($timestamp) || (float) $timestamp < 0))
+                || ($status !== 'completed'
+                    && $timestamp !== null
+                    && (! is_numeric($timestamp) || (float) $timestamp < 0))
+            ) {
+                return ['valid' => false, 'incomplete' => false, 'not_observable' => false];
+            }
+
+            if (isset($expectedSteps[$stepNumber - 1]) && $description !== trim((string) $expectedSteps[$stepNumber - 1])) {
+                return ['valid' => false, 'incomplete' => false, 'not_observable' => false];
+            }
+
+            $seenStepNumbers[$stepNumber] = true;
+            if ($status === 'incomplete') {
+                $incompleteRequirements[] = $description;
+            } elseif ($status === 'not_observable') {
+                $hasNotObservable = true;
+            }
+        }
+
+        ksort($seenStepNumbers);
+        $stepNumbers = array_keys($seenStepNumbers);
+        if (
+            ($expectedSteps !== [] && $stepNumbers !== range(1, count($expectedSteps)))
+            || ($expectedSteps === [] && $stepNumbers !== range(1, count($requirements)))
+        ) {
+            return ['valid' => false, 'incomplete' => false, 'not_observable' => false];
+        }
+
+        $missingRequirements = array_map(
+            static fn ($item) => is_string($item) ? trim($item) : '',
+            $verification['missing_requirements']
+        );
+        if (in_array('', $missingRequirements, true)) {
+            return ['valid' => false, 'incomplete' => false, 'not_observable' => false];
+        }
+
+        $expectedMissing = $incompleteRequirements;
+        $reportedMissing = $missingRequirements;
+        sort($expectedMissing);
+        sort($reportedMissing);
+        $allCompleted = $incompleteRequirements === []
+            && ! $hasNotObservable
+            && $missingRequirements === [];
+
+        if (
+            $reportedMissing !== $expectedMissing
+            || $verification['all_required_actions_completed'] !== $allCompleted
+        ) {
+            return ['valid' => false, 'incomplete' => false, 'not_observable' => false];
+        }
+
+        return [
+            'valid' => true,
+            'incomplete' => $incompleteRequirements !== [] || $missingRequirements !== [],
+            'not_observable' => $hasNotObservable,
+        ];
     }
 }

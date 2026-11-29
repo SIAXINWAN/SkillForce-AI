@@ -212,12 +212,14 @@ class GeminiEvaluationService
         $isSop = $module->assessment_type === 'sop_sequence' || !empty($module->sop_sequence);
 
         $prompt = "You are an expert TVET practical skill evaluator reviewing a candidate's webcam video demonstration for an employer.\n"
-            . "CRITICAL INSTRUCTION: You MUST write your response strictly in English only. Never output Chinese or any other language.\n\n"
+            . "Write narrative fields in English. Repeat provided SOP steps and rubric titles verbatim in their corresponding fields, preserving their original wording.\n\n"
             . "=== EVALUATION MODE: CONTINUOUS VIDEO ANALYSIS ===\n"
             . "You are receiving a CONTINUOUS VIDEO recording (not still images). Analyze the entire video timeline chronologically.\n\n"
             . "Task Name: {$module->name}\n"
             . "Task Instruction: {$module->instruction}\n"
-            . "Assessment Mode: " . ($isSop ? "Sequential SOP Workflow" : "Single Action Demonstration") . "\n";
+            . "Assessment Mode: " . ($isSop ? "Sequential SOP Workflow" : "Single Action Demonstration") . "\n"
+            . "Company pass threshold: {$module->pass_threshold}%.\n"
+            . "Score quality independently of this threshold. Do not inflate or adjust scores to reach it; the application applies the threshold after scoring and completion checks.\n";
 
         if ($isSop && !empty($module->sop_sequence)) {
             $steps = $module->sop_sequence;
@@ -250,15 +252,20 @@ class GeminiEvaluationService
             . "Watch the entire video chronologically. For each distinct action observed, output a timestamped observation sentence.\n"
             . "For sequential counting demonstrations, output a separate action_timeline entry for every requested number. Never combine two different counts into one observation.\n"
             . "Format: \"[MM:SS] Candidate does X with Y in Z manner.\"\n\n"
-            . "STEP 2 — SOP RULE VERIFICATION:\n"
+            . "STEP 2 — REQUIRED ACTION COMPLETION:\n"
+            . "Create a checklist covering every mandatory action explicitly required by the task instruction. For SOP tasks, include every listed step exactly once and use its 1-based step_number. For other tasks, list each distinct required action with consecutive 1-based step_numbers.\n"
+            . "Mark each requirement completed only when the video contains visible evidence; mark it incomplete when it is visibly skipped or done incorrectly; mark it not_observable when the video does not let you verify it. Never assume an action was completed. Give concise evidence for each requirement and a timestamp when there is a relevant moment; use null timestamp when no visible moment supports it. Set all_required_actions_completed to true only when every requirement is completed. List every incomplete requirement in missing_requirements.\n\n"
+            . "STEP 3 — SOP RULE VERIFICATION:\n"
             . "Compare your observations against the expected SOP steps / task requirements. Identify:\n"
+            . "Repeat each listed SOP step exactly in the completion_verification requirement field; do not translate, merge, or rename steps.\n"
             . "- Steps completed correctly (in order)\n"
             . "- Steps missing or skipped\n"
             . "- Steps performed out of sequence\n"
             . "Treat every listed SOP step as mandatory. If any step is skipped, missing, or out of order, set sequence_correct to false and list the step in steps_missing and violations. Never report sequence_correct as true when your summary or action timeline identifies a skipped or out-of-order step.\n"
             . "- Safety violations or technique deficiencies\n\n"
-            . "STEP 3 — STRUCTURED SCORING & PROOF TIMESTAMP:\n"
+            . "STEP 4 — STRUCTURED SCORING & PROOF TIMESTAMP:\n"
             . "Score each rubric criterion from 0 to 100 based on what you observed in the video.\n"
+            . "Do not award credit for mandatory actions marked incomplete. If any required action is not_observable, preserve that uncertainty instead of guessing.\n"
             . "Set best_proof_timestamp_sec to the exact midpoint second where the candidate is STEADILY holding or performing the requested target action or key SOP step (avoid transition frames at the start or end).\n"
             . "Do NOT assume PPE is required unless stated in the Employer Scope.\n\n"
             . "Return ONLY valid JSON with this exact schema:\n"
@@ -273,6 +280,19 @@ class GeminiEvaluationService
             . "      \"status\": \"compliant\" | \"minor_defect\" | \"violation\" | \"missing_step\"\n"
             . "    }\n"
             . "  ],\n"
+            . "  \"completion_verification\": {\n"
+            . "    \"all_required_actions_completed\": true,\n"
+            . "    \"requirements\": [\n"
+            . "      {\n"
+            . "        \"step_number\": 1,\n"
+            . "        \"requirement\": \"Exact required action or SOP step\",\n"
+            . "        \"status\": \"completed\" | \"incomplete\" | \"not_observable\",\n"
+            . "        \"evidence_timestamp_sec\": 4.0,\n"
+            . "        \"evidence\": \"Visible evidence from the video supporting this status.\"\n"
+            . "      }\n"
+            . "    ],\n"
+            . "    \"missing_requirements\": []\n"
+            . "  },\n"
             . ($isSop ? "  \"sop_verification\": {\n"
                 . "    \"steps_completed\": [\"Step description\"],\n"
                 . "    \"steps_missing\": [\"Step description\"],\n"
@@ -281,13 +301,12 @@ class GeminiEvaluationService
                 . "  },\n" : "")
             . ($hasRubrics ? "  \"rubric_scores\": [\n"
                 . "    {\n"
+                . "      \"criterion_number\": 1,\n"
                 . "      \"title\": \"Exact Rubric Title\",\n"
-                . "      \"weight\": 40,\n"
                 . "      \"score\": 85,\n"
                 . "      \"comment\": \"Evidence-based feedback referencing specific video moments.\"\n"
                 . "    }\n"
-                . "  ],\n" : "")
-            . "  \"vlm_quality_score\": 85.0\n"
+                . "  ]\n" : "  \"vlm_quality_score\": 85.0\n")
             . "}";
 
         $parts = [
@@ -322,19 +341,71 @@ class GeminiEvaluationService
         $parsed = json_decode($text, true);
         if (!is_array($parsed)) return null;
 
-        // Compute weighted quality score from rubric scores if present
-        if (!empty($parsed['rubric_scores']) && is_array($parsed['rubric_scores'])) {
+        $rubrics = $module->scoring_rubrics;
+        if (is_array($rubrics) && count($rubrics) > 0) {
+            $scoresByNumber = [];
+            $rubricScoresValid = is_array($parsed['rubric_scores'] ?? null);
+            foreach ($rubricScoresValid ? $parsed['rubric_scores'] : [] as $rubricScore) {
+                $number = is_array($rubricScore)
+                    ? filter_var($rubricScore['criterion_number'] ?? null, FILTER_VALIDATE_INT)
+                    : false;
+                $score = is_array($rubricScore) ? ($rubricScore['score'] ?? null) : null;
+                if (
+                    $number === false
+                    || $number < 1
+                    || $number > count($rubrics)
+                    || array_key_exists($number, $scoresByNumber)
+                    || !is_numeric($score)
+                    || (float) $score < 0
+                    || (float) $score > 100
+                ) {
+                    $rubricScoresValid = false;
+                    break;
+                }
+                $scoresByNumber[$number] = $rubricScore;
+            }
+
             $weightedSum = 0;
             $totalWeight = 0;
-            foreach ($parsed['rubric_scores'] as $r) {
-                $w = (float) ($r['weight'] ?? 0);
-                $s = (float) ($r['score'] ?? 0);
-                $weightedSum += ($s * $w);
-                $totalWeight += $w;
+            $normalizedRubricScores = [];
+            if ($rubricScoresValid && count($scoresByNumber) === count($rubrics)) {
+                foreach (array_values($rubrics) as $index => $rubric) {
+                    $number = $index + 1;
+                    $weight = (float) ($rubric['weight'] ?? 0);
+                    $modelScore = $scoresByNumber[$number];
+                    if ($weight <= 0) {
+                        $rubricScoresValid = false;
+                        break;
+                    }
+
+                    $score = round((float) $modelScore['score'], 1);
+                    $weightedSum += $score * $weight;
+                    $totalWeight += $weight;
+                    $normalizedRubricScores[] = [
+                        'criterion_number' => $number,
+                        'title' => $rubric['title'] ?? "Criterion {$number}",
+                        'weight' => $weight,
+                        'score' => $score,
+                        'comment' => is_string($modelScore['comment'] ?? null) ? $modelScore['comment'] : '',
+                    ];
+                }
+            } else {
+                $rubricScoresValid = false;
             }
-            if ($totalWeight > 0) {
+
+            if ($rubricScoresValid && $totalWeight > 0) {
+                $parsed['rubric_scores'] = $normalizedRubricScores;
                 $parsed['vlm_quality_score'] = round($weightedSum / $totalWeight, 1);
+            } else {
+                $parsed['rubric_scores'] = [];
+                $parsed['vlm_quality_score'] = null;
+                Log::warning('Gemini video evaluation returned incomplete or invalid rubric scores.');
             }
+        } else {
+            $score = $parsed['vlm_quality_score'] ?? null;
+            $parsed['vlm_quality_score'] = is_numeric($score) && (float) $score >= 0 && (float) $score <= 100
+                ? round((float) $score, 1)
+                : null;
         }
 
         return $parsed;

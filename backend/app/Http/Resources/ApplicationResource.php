@@ -78,6 +78,9 @@ class ApplicationResource extends JsonResource
                         'vlm_status' => $r->raw_result['vlm_status'] ?? 'completed',
                         'vlm_quality_score' => isset($r->raw_result['vlm_quality_score']) ? (float) $r->raw_result['vlm_quality_score'] : null,
                         'sop_verification_status' => $r->raw_result['sop_verification_status'] ?? null,
+                        'completion_verification_status' => $r->raw_result['completion_verification_status'] ?? null,
+                        'completion_verification' => $r->raw_result['completion_verification']
+                            ?? ($r->raw_result['ai_evaluation']['completion_verification'] ?? null),
                         'scoring_rubrics' => $r->raw_result['scoring_rubrics'] ?? ($r->raw_result['ai_evaluation']['rubric_scores'] ?? []),
                         'passed' => $r->passed !== null ? (bool) $r->passed : null,
                         'manual_review' => $this->when($isCompany, $r->raw_result['manual_review'] ?? null),

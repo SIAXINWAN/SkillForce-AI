@@ -198,6 +198,8 @@ export default function ApplicantDetailsPage() {
     || proofEvidence?.raw_result?.video_url
     || proofEvidence?.ai_evaluation?.video_url;
   const proofSopVerification = proofEvidence?.ai_evaluation?.sop_verification;
+  const proofCompletionVerification = proofEvidence?.completion_verification
+    || proofEvidence?.ai_evaluation?.completion_verification;
   const proofSopStatus = proofEvidence ? getSopStatus(proofEvidence) : null;
   const proofSopIssueMessages = [
     ...(Array.isArray(proofSopVerification?.steps_missing)
@@ -1263,7 +1265,8 @@ export default function ApplicantDetailsPage() {
                 </span>
                 {proofEvidence.skillcam_score !== null && (
                   <span style={{ marginLeft: 12, fontSize: '13px', color: '#475569' }}>
-                    Final Score: <strong>{proofEvidence.skillcam_score}%</strong>
+                    {proofEvidence.completion_verification_status === 'failed' ? 'Quality Score' : 'Final Score'}:
+                    {' '}<strong>{proofEvidence.skillcam_score}%</strong>
                   {proofEvidence.manual_review ? (
                     <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 6 }}>
                       (Manual HR Review)
@@ -1345,7 +1348,7 @@ export default function ApplicantDetailsPage() {
               }}>
                 <strong style={{ display: 'block', marginBottom: 6 }}>Pending Manual Review</strong>
                 <div style={{ fontSize: '13px', lineHeight: 1.5, marginBottom: 10 }}>
-                  Gemini could not provide a complete score or verify the required SOP steps. Review the video and enter a score.
+                  Gemini could not verify all required task actions or provide a complete score. Review the video and enter a score.
                   Scores at or above {manualReviewThreshold}% pass.
                 </div>
                 <label htmlFor="manual-review-score" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: 4 }}>
@@ -1412,6 +1415,49 @@ export default function ApplicantDetailsPage() {
               </div>
             )}
 
+            {Array.isArray(proofCompletionVerification?.requirements)
+              && proofCompletionVerification.requirements.length > 0 && (
+                <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                  <strong style={{ display: 'block', fontSize: '13px', color: '#0f172a', marginBottom: 8 }}>
+                    Required Action Verification
+                  </strong>
+                  {proofCompletionVerification.requirements.map((requirement, index) => {
+                    const isIncomplete = requirement.status === 'incomplete';
+                    const isUnobservable = requirement.status === 'not_observable';
+                    const isCompleted = requirement.status === 'completed';
+                    const statusColor = isIncomplete ? '#b91c1c' : isUnobservable ? '#b45309' : isCompleted ? '#166534' : '#475569';
+                    const statusBackground = isIncomplete ? '#fef2f2' : isUnobservable ? '#fffbeb' : isCompleted ? '#f0fdf4' : '#f1f5f9';
+                    const hasTimestamp = requirement.evidence_timestamp_sec !== null
+                      && requirement.evidence_timestamp_sec !== undefined
+                      && Number.isFinite(Number(requirement.evidence_timestamp_sec));
+
+                    return (
+                      <div key={`${requirement.step_number ?? index}-${index}`} style={{ padding: '8px 0', borderTop: '1px solid #e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
+                          <strong style={{ fontSize: '12.5px', color: '#334155' }}>
+                            {requirement.step_number ? `Step ${requirement.step_number}: ` : ''}{requirement.requirement}
+                          </strong>
+                          <span style={{ flexShrink: 0, padding: '2px 6px', borderRadius: 4, background: statusBackground, color: statusColor, fontSize: '10px', fontWeight: 700 }}>
+                            {String(requirement.status || 'unknown').replace('_', ' ').toUpperCase()}
+                          </span>
+                        </div>
+                        {requirement.evidence && (
+                          <div style={{ marginTop: 4, fontSize: '11.5px', color: '#64748b' }}>
+                            {requirement.evidence}
+                            {hasTimestamp && ` (${formatVideoTimestamp(Number(requirement.evidence_timestamp_sec))})`}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {proofEvidence.completion_verification_status === 'failed' && (
+                    <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #fecaca', color: '#b91c1c', fontSize: '12px', fontWeight: 600 }}>
+                      A required action was not completed; a high quality score cannot override this failure.
+                    </div>
+                  )}
+                </div>
+              )}
+
             {/* Enterprise Scoring Rubrics Breakdown */}
             {Array.isArray(proofEvidence.scoring_rubrics) && proofEvidence.scoring_rubrics.length > 0 && (
               <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
@@ -1421,7 +1467,7 @@ export default function ApplicantDetailsPage() {
                   </strong>
                   {proofEvidence.vlm_quality_score !== null && (
                     <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#2563eb' }}>
-                      Overall VLM Rating: {proofEvidence.vlm_quality_score}%
+                      {proofEvidence.vlm_status === 'pending_review' ? 'AI preliminary estimate' : 'Quality score'}: {proofEvidence.vlm_quality_score}%
                     </span>
                   )}
                 </div>
