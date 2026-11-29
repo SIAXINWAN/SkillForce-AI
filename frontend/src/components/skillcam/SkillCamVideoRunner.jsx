@@ -48,6 +48,8 @@ export default function SkillCamVideoRunner({
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const cameraStartingRef = useRef(false);
+  const cameraRequestIdRef = useRef(0);
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
   const mountedRef = useRef(false);
@@ -61,6 +63,7 @@ export default function SkillCamVideoRunner({
   const isSopMode = assessment.assessment_type === 'sop_sequence' || sopSteps.length > 0;
 
   const [isCameraOn, setIsCameraOn] = useState(false);
+  const [isCameraStarting, setIsCameraStarting] = useState(false);
   // phase: loading | ready | countdown | recording | submitting
   const [phase, setPhase] = useState('loading');
   const [fatalError, setFatalError] = useState(
@@ -112,6 +115,15 @@ export default function SkillCamVideoRunner({
   };
 
   const startCamera = async (deviceIdOverride = null) => {
+    if (cameraStartingRef.current) return false;
+    const requestId = cameraRequestIdRef.current + 1;
+    cameraRequestIdRef.current = requestId;
+    cameraStartingRef.current = true;
+    setIsCameraStarting(true);
+    const isCurrentRequest = () => (
+      mountedRef.current && cameraRequestIdRef.current === requestId
+    );
+
     try {
       setFatalError('');
       if (streamRef.current) {
@@ -124,6 +136,7 @@ export default function SkillCamVideoRunner({
       } catch (err) {
         console.warn('Could not enumerate cameras before startup', err);
       }
+      if (!isCurrentRequest()) return false;
 
       const selectedAvailable = videoInputs.some((device) => device.deviceId === selectedDeviceId);
       const targetDevice = deviceIdOverride
@@ -147,39 +160,58 @@ export default function SkillCamVideoRunner({
             },
             audio: false,
           });
+          if (!isCurrentRequest()) {
+            stream.getTracks().forEach((track) => track.stop());
+            return false;
+          }
+          streamRef.current = stream;
           if (!videoRef.current) throw new Error('Camera preview is not ready.');
 
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
+          if (!isCurrentRequest()) return false;
           await waitForCameraFrame(videoRef.current, stream);
-          streamRef.current = stream;
+          if (!isCurrentRequest()) return false;
 
           const activeDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId || candidateId || '';
           setSelectedDeviceId(activeDeviceId);
           setIsCameraOn(true);
           await refreshDevices(activeDeviceId);
+          if (!isCurrentRequest()) return false;
           return true;
         } catch (err) {
           lastError = err;
           if (stream) {
             stream.getTracks().forEach((track) => track.stop());
+            if (streamRef.current === stream) streamRef.current = null;
             if (videoRef.current?.srcObject === stream) videoRef.current.srcObject = null;
           }
+          if (!isCurrentRequest()) return false;
           if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') break;
         }
       }
 
+      if (!isCurrentRequest()) return false;
       setFatalError(friendlyError(lastError || new Error('No camera could provide a live video feed.')));
       setIsCameraOn(false);
       return false;
     } catch (err) {
+      if (!isCurrentRequest()) return false;
       setFatalError(friendlyError(err));
       setIsCameraOn(false);
       return false;
+    } finally {
+      if (cameraRequestIdRef.current === requestId) {
+        cameraStartingRef.current = false;
+        if (mountedRef.current) setIsCameraStarting(false);
+      }
     }
   };
 
   const stopCamera = () => {
+    cameraRequestIdRef.current += 1;
+    cameraStartingRef.current = false;
+    if (mountedRef.current) setIsCameraStarting(false);
     if (recorderRef.current && recorderRef.current.state === 'recording') {
       try {
         recorderRef.current.stop();
@@ -435,7 +467,7 @@ export default function SkillCamVideoRunner({
                   setInputMode('camera');
                   if (!isCameraOn) startCamera();
                 }}
-                disabled={phase === 'recording' || phase === 'submitting'}
+                disabled={isCameraStarting || phase === 'recording' || phase === 'submitting'}
                 style={{
                   border: 'none',
                   borderRadius: 6,
@@ -456,7 +488,7 @@ export default function SkillCamVideoRunner({
                   setInputMode('upload');
                   stopCamera();
                 }}
-                disabled={phase === 'recording' || phase === 'submitting'}
+                disabled={isCameraStarting || phase === 'recording' || phase === 'submitting'}
                 style={{
                   border: 'none',
                   borderRadius: 6,
@@ -480,7 +512,7 @@ export default function SkillCamVideoRunner({
                   setSelectedDeviceId(e.target.value);
                   if (isCameraOn) startCamera(e.target.value);
                 }}
-                disabled={phase === 'recording' || phase === 'submitting'}
+                disabled={isCameraStarting || phase === 'recording' || phase === 'submitting'}
                 title="Switch between built-in webcam, external USB, or phone camera"
                 style={{
                   padding: '5px 10px',
@@ -518,7 +550,7 @@ export default function SkillCamVideoRunner({
                   }}
                 />
                 <span style={{ fontSize: '13px', fontWeight: 500, color: '#475569' }}>
-                  {isCameraOn ? 'HD Video Camera Ready' : 'Camera Inactive'}
+                  {isCameraOn ? 'HD Video Camera Ready' : isCameraStarting ? 'Starting camera...' : 'Camera Inactive'}
                 </span>
               </div>
 
@@ -528,9 +560,9 @@ export default function SkillCamVideoRunner({
                     size="sm"
                     variant="primary"
                     onClick={() => startCamera()}
-                    disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
+                    disabled={isCameraStarting || phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
                   >
-                    ▶ Start camera
+                    {isCameraStarting ? 'Starting camera...' : '▶ Start camera'}
                   </Button>
                 ) : (
                   <Button
