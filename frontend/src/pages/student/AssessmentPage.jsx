@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
-import SkillCamRunner from '../../components/skillcam/SkillCamRunner';
-import SkillCamVideoRunner from '../../components/skillcam/SkillCamVideoRunner';
 import { Alert, Badge, Button, Card, Modal, PageHeader, Table } from '../../components/ui';
+
+const SkillCamRunner = lazy(() => import('../../components/skillcam/SkillCamRunner'));
+const SkillCamVideoRunner = lazy(() => import('../../components/skillcam/SkillCamVideoRunner'));
 
 export default function AssessmentPage() {
   const { id } = useParams();
@@ -114,24 +115,26 @@ export default function AssessmentPage() {
           title={`SkillCam Assessment: ${active.name}`}
           action={<Button onClick={() => setActive(null)}>Cancel & Back</Button>}
         />
-        {active.evaluation_engine === 'video_vlm' ? (
-          <SkillCamVideoRunner
-            key={active.id}
-            applicationId={data.application_id}
-            assessment={active}
-            onCompleted={handleCompleted}
-            onCancel={() => setActive(null)}
-          />
-        ) : (
-          <SkillCamRunner
-            key={active.id}
-            applicationId={data.application_id}
-            assessment={active}
-            framePassConfidence={data.frame_pass_confidence}
-            onCompleted={handleCompleted}
-            onCancel={() => setActive(null)}
-          />
-        )}
+        <Suspense fallback={<Card><p>Loading assessment module...</p></Card>}>
+          {active.evaluation_engine === 'video_vlm' ? (
+            <SkillCamVideoRunner
+              key={active.id}
+              applicationId={data.application_id}
+              assessment={active}
+              onCompleted={handleCompleted}
+              onCancel={() => setActive(null)}
+            />
+          ) : (
+            <SkillCamRunner
+              key={active.id}
+              applicationId={data.application_id}
+              assessment={active}
+              framePassConfidence={data.frame_pass_confidence}
+              onCompleted={handleCompleted}
+              onCancel={() => setActive(null)}
+            />
+          )}
+        </Suspense>
       </>
     );
   }

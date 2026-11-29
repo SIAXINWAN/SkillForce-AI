@@ -61,6 +61,7 @@ function waitForVideoEvent(video, eventName) {
 
 async function captureActionProofFrames(videoUrl, observations) {
   const video = document.createElement('video');
+  video.crossOrigin = 'anonymous';
   video.preload = 'auto';
   video.muted = true;
   video.playsInline = true;

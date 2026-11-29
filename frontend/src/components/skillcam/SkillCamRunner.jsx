@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { listVideoInputs, waitForCameraFrame } from '../../utils/cameraDevices';
 import { loadSkillCamModel, predictFrame, SAMPLE_INTERVAL_MS } from '../../utils/skillcam';
 import { Alert, Button, Card } from '../ui';
 
@@ -103,17 +104,20 @@ export default function SkillCamRunner({
     }
   };
 
-  const refreshDevices = async () => {
+  const refreshDevices = async (activeDeviceId = '') => {
     try {
-      if (!navigator.mediaDevices?.enumerateDevices) return;
-      const list = await navigator.mediaDevices.enumerateDevices();
-      const videoInputs = list.filter((d) => d.kind === 'videoinput');
+      const videoInputs = await listVideoInputs();
       setCameras(videoInputs);
-      if (videoInputs.length > 0 && !selectedDeviceId) {
-        setSelectedDeviceId(videoInputs[0].deviceId);
-      }
-    } catch {
-      // ignore enumeration errors
+      setSelectedDeviceId((current) => {
+        if (activeDeviceId && videoInputs.some((device) => device.deviceId === activeDeviceId)) return activeDeviceId;
+        return videoInputs.some((device) => device.deviceId === current)
+          ? current
+          : videoInputs[0]?.deviceId || '';
+      });
+      return videoInputs;
+    } catch (err) {
+      console.warn('Could not enumerate cameras', err);
+      return [];
     }
   };
 
@@ -124,29 +128,60 @@ export default function SkillCamRunner({
         streamRef.current.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
       }
-      const targetDevice = deviceIdOverride ?? selectedDeviceId;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          ...(targetDevice ? { deviceId: { exact: targetDevice } } : {}),
-          width: 640,
-          height: 480,
-        },
-        audio: false,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+      let videoInputs = [];
+      try {
+        videoInputs = await listVideoInputs();
+      } catch (err) {
+        console.warn('Could not enumerate cameras before startup', err);
+      }
+
+      const selectedAvailable = videoInputs.some((device) => device.deviceId === selectedDeviceId);
+      const targetDevice = deviceIdOverride
+        || (selectedAvailable ? selectedDeviceId : videoInputs[0]?.deviceId)
+        || null;
+      const candidateIds = [...new Set([
+        ...(targetDevice ? [targetDevice] : []),
+        ...videoInputs.map((device) => device.deviceId).filter(Boolean),
+      ])];
+      if (candidateIds.length === 0) candidateIds.push(null);
+
+      let lastError = null;
+      for (const candidateId of candidateIds) {
+        let stream = null;
         try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              ...(candidateId ? { deviceId: { exact: candidateId } } : {}),
+              width: 640,
+              height: 480,
+            },
+            audio: false,
+          });
+          if (!videoRef.current) throw new Error('Camera preview is not ready.');
+
+          videoRef.current.srcObject = stream;
           await videoRef.current.play();
-        } catch (playErr) {
-          if (playErr.name !== 'AbortError') {
-            throw playErr;
+          await waitForCameraFrame(videoRef.current, stream);
+          streamRef.current = stream;
+
+          const activeDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId || candidateId || '';
+          setSelectedDeviceId(activeDeviceId);
+          setIsCameraOn(true);
+          await refreshDevices(activeDeviceId);
+          return true;
+        } catch (err) {
+          lastError = err;
+          if (stream) {
+            stream.getTracks().forEach((track) => track.stop());
+            if (videoRef.current?.srcObject === stream) videoRef.current.srcObject = null;
           }
+          if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') break;
         }
       }
-      setIsCameraOn(true);
-      await refreshDevices();
-      return true;
+
+      setFatalError(friendlyError(lastError || new Error('No camera could provide a live video feed.')));
+      setIsCameraOn(false);
+      return false;
     } catch (err) {
       setFatalError(friendlyError(err));
       setIsCameraOn(false);
