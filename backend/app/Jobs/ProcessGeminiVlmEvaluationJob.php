@@ -67,6 +67,10 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             return null;
         }
 
+        if ($videoPath !== null && ($result->raw_result['video_path'] ?? null) !== $videoPath) {
+            return null;
+        }
+
         try {
             // Route to the appropriate evaluation engine
             $isVideoVlm = $module->usesVideoVlm() && !empty($videoPath);
@@ -121,32 +125,60 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                 }
             }
 
-            $isLiveGemini = in_array($aiEvaluation['provider'] ?? '', ['gemini', 'video_pending'], true);
+            $hasVlmScore = ($aiEvaluation['provider'] ?? '') === 'gemini'
+                && isset($aiEvaluation['vlm_quality_score'])
+                && is_numeric($aiEvaluation['vlm_quality_score']);
+            $isSopAssessment = $module->assessment_type === 'sop_sequence' || ! empty($module->sop_sequence);
+            $sopVerification = $aiEvaluation['sop_verification'] ?? null;
+            $hasSopVerification = is_array($sopVerification)
+                && array_key_exists('sequence_correct', $sopVerification)
+                && is_bool($sopVerification['sequence_correct']);
+            $actionTimeline = $aiEvaluation['action_timeline'] ?? [];
+            $timelineHasSopIssue = is_array($actionTimeline) && collect($actionTimeline)->contains(
+                fn ($item) => is_array($item)
+                    && in_array($item['status'] ?? null, ['missing_step', 'violation'], true)
+            );
+            $hasSopViolation = $isVideoVlm && $isSopAssessment && (
+                ($hasSopVerification && $sopVerification['sequence_correct'] === false)
+                || ! empty($sopVerification['steps_missing'] ?? null)
+                || ! empty($sopVerification['violations'] ?? null)
+                || $timelineHasSopIssue
+            );
+            $sopNeedsManualReview = $isVideoVlm
+                && $isSopAssessment
+                && ! $hasSopVerification
+                && ! $hasSopViolation;
+            $isPendingReview = $isVideoVlm && (! $hasVlmScore || $sopNeedsManualReview);
 
             if ($isVideoVlm) {
-                // For video VLM: Gemini score IS the authoritative score (no machine hybrid)
-                if (($aiEvaluation['provider'] ?? '') === 'gemini' && isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])) {
+                if ($hasVlmScore && ! $isPendingReview) {
                     $finalScore = round((float) $aiEvaluation['vlm_quality_score'], 1);
                 } else {
-                    // Video pending manual review - keep initial score or null
-                    $finalScore = $machineScore > 0 ? $machineScore : 50.0;
+                    $finalScore = null;
                 }
             } else {
                 // Original hybrid scoring: 40% machine + 60% AI
                 $finalScore = $machineScore;
-                if ($isLiveGemini && isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])) {
+                if (($aiEvaluation['provider'] ?? '') === 'gemini' && isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])) {
                     $vlmScore = (float) $aiEvaluation['vlm_quality_score'];
                     $finalScore = round(($machineScore * 0.4) + ($vlmScore * 0.6), 1);
                 }
             }
 
-            $passed = $finalScore >= (float) $module->pass_threshold;
+            $passed = $finalScore !== null
+                ? ($finalScore >= (float) $module->pass_threshold && ! $hasSopViolation)
+                : null;
 
-            $rawResult['vlm_status'] = 'completed';
+            $rawResult['vlm_status'] = $isPendingReview ? 'pending_review' : 'completed';
             $rawResult['vlm_quality_score'] = $aiEvaluation['vlm_quality_score'] ?? null;
             $rawResult['scoring_rubrics'] = $aiEvaluation['rubric_scores'] ?? [];
             $rawResult['action_timeline'] = $aiEvaluation['action_timeline'] ?? [];
             $rawResult['sop_verification'] = $aiEvaluation['sop_verification'] ?? null;
+            if ($isVideoVlm && $isSopAssessment) {
+                $rawResult['sop_verification_status'] = $isPendingReview
+                    ? 'pending_review'
+                    : ($hasSopViolation ? 'failed' : 'passed');
+            }
             $rawResult['ai_evaluation'] = $aiEvaluation;
 
             // Remove large raw keyframe payload once completed to keep database lightweight
@@ -186,9 +218,22 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
         } catch (\Throwable $e) {
             Log::warning("Gemini VLM execution failed for result {$resultId}: " . $e->getMessage());
             $rawResult = $result->raw_result ?? [];
-            $rawResult['vlm_status'] = 'fallback';
             $rawResult['vlm_error'] = $e->getMessage();
-            $result->update(['raw_result' => $rawResult]);
+            $isPendingReview = $module->usesVideoVlm() && ! empty($videoPath);
+            $rawResult['vlm_status'] = $isPendingReview ? 'pending_review' : 'fallback';
+            if ($isPendingReview) {
+                $rawResult['ai_evaluation'] = [
+                    'overall_rating' => 'Pending Review',
+                    'summary' => 'AI video analysis failed. A company reviewer must score this demonstration manually.',
+                    'provider' => 'video_pending',
+                    'engine' => 'video_vlm',
+                ];
+            }
+            $result->update([
+                'skillcam_score' => $isPendingReview ? null : $result->skillcam_score,
+                'passed' => $isPendingReview ? null : $result->passed,
+                'raw_result' => $rawResult,
+            ]);
             return $result->fresh();
         }
     }

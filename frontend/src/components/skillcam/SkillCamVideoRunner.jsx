@@ -29,6 +29,14 @@ function getSupportedMimeType() {
   return '';
 }
 
+function getVideoExtension(mimeType) {
+  const normalizedType = mimeType?.split(';')[0].toLowerCase();
+  if (normalizedType === 'video/mp4') return 'mp4';
+  if (normalizedType === 'video/quicktime') return 'mov';
+  if (normalizedType === 'video/x-matroska') return 'mkv';
+  return 'webm';
+}
+
 export default function SkillCamVideoRunner({
   applicationId,
   assessment,
@@ -181,7 +189,8 @@ export default function SkillCamVideoRunner({
 
     const formData = new FormData();
     formData.append('assessment_module_id', String(assessment.id));
-    formData.append('video', blob, `skillcam_${assessment.id}.webm`);
+    const filename = blob.name || `skillcam_${assessment.id}.${getVideoExtension(blob.type)}`;
+    formData.append('video', blob, filename);
     const captured = snapshotsRef.current;
     const fallbackThumb = thumbnailRef.current || (captured.length > 0 ? captured[Math.floor(captured.length / 2)].image : null);
     if (fallbackThumb) {

@@ -284,7 +284,8 @@ export default function AssessmentModuleFormPage() {
     return () => clearTimeout(timer);
   }, [form.scoring_rubrics, form.assessment_type, form.target_label]);
 
-  const applySingleAiSuggestion = (index) => {
+  const applySingleAiSuggestion = (event) => {
+    const index = Number(event.currentTarget.dataset.rubricIndex);
     const item = rubricAiReview?.items?.find((it) => it.index === index);
     if (!item?.suggestion) return;
     isApplyingSuggestionRef.current = true;
@@ -1118,7 +1119,8 @@ export default function AssessmentModuleFormPage() {
                                   type="button"
                                   size="sm"
                                   variant="primary"
-                                  onClick={() => applySingleAiSuggestion(item.index)}
+                                  data-rubric-index={item.index}
+                                  onClick={applySingleAiSuggestion}
                                   style={{ fontSize: '11.5px', padding: '4px 12px', height: '28px', flexShrink: 0 }}
                                 >
                                   Apply

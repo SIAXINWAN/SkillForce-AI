@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateApplicationStatusRequest;
 use App\Http\Resources\ApplicationResource;
 use App\Models\Application;
+use App\Models\ApplicationAssessmentResult;
 use App\Models\Worker;
 use App\Services\ApplicationEventBuilder;
+use App\Services\JobMatchCalculator;
 use App\Services\NotificationService;
 use App\Services\ResumeFile;
 use Illuminate\Http\JsonResponse;
@@ -100,13 +102,22 @@ class ApplicationController extends Controller
         $detailsChanged = $interviewing
             && array_key_exists('interview_details', $data)
             && ($data['interview_details'] ?? null) !== $application->interview_details;
+        $interviewAction = $interviewing && ($timeChanged || $detailsChanged);
+
+        $job = $application->jobVacancy;
+        if (
+            ($newStatus !== $oldStatus || $interviewAction)
+            && $application->assessments_submitted_at === null
+            && $job->assessmentModules()->exists()
+        ) {
+            return $this->error('The candidate must submit their final assessment before the application status can be changed.', 422);
+        }
 
         // A new or rescheduled interview must be in the future
         if ($interviewing && ($oldStatus !== 'interviewing' || $timeChanged) && $interviewAt->isPast()) {
             return $this->error('The interview time must be in the future.', 422);
         }
 
-        $job = $application->jobVacancy;
         $companyName = $job->company?->companyProfile?->company_name ?? $job->company?->name ?? 'the company';
 
         DB::transaction(function () use (
@@ -177,6 +188,84 @@ class ApplicationController extends Controller
         return $this->success($this->transform($application), 'Application status updated');
     }
 
+    public function reviewAssessment(Request $request, string $id, string $resultId): JsonResponse
+    {
+        $data = $request->validate([
+            'score' => ['required', 'numeric', 'between:0,100'],
+            'decision' => ['required', 'in:passed,failed'],
+        ]);
+
+        return DB::transaction(function () use ($request, $id, $resultId, $data) {
+            $application = $this->findOwned($request, $id)
+                ->load(['jobVacancy.assessmentModules', 'assessmentResults']);
+            $result = $application->assessmentResults()
+                ->whereKey($resultId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $result) {
+                return $this->error('Assessment result not found.', 404);
+            }
+            if (($result->raw_result['vlm_status'] ?? null) !== 'pending_review') {
+                return $this->error('Only assessments pending manual review can be scored.', 422);
+            }
+
+            $module = $application->jobVacancy->assessmentModules
+                ->firstWhere('id', $result->assessment_module_id);
+            if (! $module) {
+                return $this->error('Assessment module not found.', 404);
+            }
+
+            $score = round((float) $data['score'], 2);
+            $passed = $score >= (float) $module->pass_threshold;
+            if (($data['decision'] === 'passed') !== $passed) {
+                return $this->error(
+                    'The selected decision must match the score and assessment pass threshold.',
+                    422
+                );
+            }
+
+            $rawResult = $result->raw_result ?? [];
+            $rawResult['vlm_status'] = 'completed';
+            $rawResult['manual_review'] = [
+                'score' => $score,
+                'decision' => $passed ? 'passed' : 'failed',
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now()->toISOString(),
+            ];
+            $rawResult['ai_evaluation'] = array_merge($rawResult['ai_evaluation'] ?? [], [
+                'overall_rating' => $passed ? 'Pass' : 'Needs Improvement',
+                'summary' => "Company reviewer completed the assessment with a score of {$score}%.",
+                'provider' => 'manual_review',
+                'engine' => 'video_vlm',
+            ]);
+            $result->update([
+                'skillcam_score' => $score,
+                'passed' => $passed,
+                'raw_result' => $rawResult,
+                'completed_at' => now(),
+            ]);
+
+            $modules = $application->jobVacancy->assessmentModules->map(fn ($assessmentModule) => [
+                'id' => $assessmentModule->id,
+                'weight' => (int) ($assessmentModule->pivot->weight ?? 1),
+                'is_required' => (bool) ($assessmentModule->pivot->is_required ?? true),
+            ])->all();
+            $scores = $application->assessmentResults()
+                ->pluck('skillcam_score', 'assessment_module_id')
+                ->map(fn ($value) => $value !== null ? (float) $value : null)
+                ->all();
+            $application->update([
+                'job_match_percent' => JobMatchCalculator::calculate($modules, $scores),
+            ]);
+
+            return $this->success(
+                $this->transform($application->fresh()),
+                'Manual assessment review saved.'
+            );
+        });
+    }
+
     // Only applications that belong to jobs of the logged-in company
     private function findOwned(Request $request, string $id): Application
     {
@@ -205,7 +294,8 @@ class ApplicationController extends Controller
                         $r->assessment_module_id,
                         $r->raw_result['keyframes_payload'] ?? [],
                         $r->raw_result['metrics'] ?? ['score' => $r->skillcam_score, 'passed' => $r->passed],
-                        $r->raw_result['keyframe_urls'] ?? []
+                        $r->raw_result['keyframe_urls'] ?? [],
+                        $r->raw_result['video_path'] ?? null
                     );
                 }
             }

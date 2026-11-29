@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
@@ -20,6 +20,111 @@ function summarizeTimeline(timeline) {
   }
   segments.push(current);
   return segments;
+}
+
+function timestampToSeconds(timestamp) {
+  const value = String(timestamp ?? '').trim().replace(/^\[|\]$/g, '');
+  if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value);
+
+  const parts = value.split(':').map(Number);
+  if (parts.some((part) => !Number.isFinite(part))) return null;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return null;
+}
+
+function formatVideoTimestamp(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = (seconds % 60).toFixed(1).padStart(4, '0');
+  return `${String(minutes).padStart(2, '0')}:${remainingSeconds}`;
+}
+
+function waitForVideoEvent(video, eventName) {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      video.removeEventListener(eventName, onSuccess);
+      video.removeEventListener('error', onError);
+    };
+    const onSuccess = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error('The proof video could not be decoded.'));
+    };
+
+    video.addEventListener(eventName, onSuccess, { once: true });
+    video.addEventListener('error', onError, { once: true });
+  });
+}
+
+async function captureActionProofFrames(videoUrl, observations) {
+  const video = document.createElement('video');
+  video.preload = 'auto';
+  video.muted = true;
+  video.playsInline = true;
+
+  try {
+    const metadataLoaded = waitForVideoEvent(video, 'loadedmetadata');
+    video.src = videoUrl;
+    video.load();
+    await metadataLoaded;
+
+    if (video.readyState < 2) {
+      await waitForVideoEvent(video, 'loadeddata');
+    }
+
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 640 / video.videoWidth);
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not prepare proof snapshot rendering.');
+
+    const frames = [];
+    for (const observation of observations) {
+      const timeSec = timestampToSeconds(observation.timestamp);
+      if (timeSec === null || (Number.isFinite(video.duration) && timeSec > video.duration)) continue;
+
+      if (Math.abs(video.currentTime - timeSec) > 0.01) {
+        const seeked = waitForVideoEvent(video, 'seeked');
+        video.currentTime = timeSec;
+        await seeked;
+      }
+
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      frames.push({
+        timestamp: observation.timestamp,
+        action: observation.action_sentence,
+        image: canvas.toDataURL('image/jpeg', 0.82),
+      });
+    }
+
+    return frames;
+  } finally {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+}
+
+function getSopStatus(result) {
+  if (result.sop_verification_status) return result.sop_verification_status;
+  if (result.sop) return result.sop.compliant ? 'passed' : 'failed';
+
+  const verification = result.ai_evaluation?.sop_verification;
+  if (!verification || typeof verification.sequence_correct !== 'boolean') return 'pending_review';
+
+  const hasMissingSteps = Array.isArray(verification.steps_missing) && verification.steps_missing.length > 0;
+  const hasViolations = Array.isArray(verification.violations) && verification.violations.length > 0;
+  const timeline = result.ai_evaluation?.action_timeline;
+  const hasTimelineIssue = Array.isArray(timeline)
+    && timeline.some((item) => item?.status === 'missing_step' || item?.status === 'violation');
+
+  return verification.sequence_correct && !hasMissingSteps && !hasViolations && !hasTimelineIssue
+    ? 'passed'
+    : 'failed';
 }
 
 function formatInterviewTime(isoString) {
@@ -50,7 +155,59 @@ export default function ApplicantDetailsPage() {
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [proofEvidence, setProofEvidence] = useState(null);
+  const [manualReviewScore, setManualReviewScore] = useState('');
+  const [savingManualReview, setSavingManualReview] = useState(false);
+  const [manualReviewError, setManualReviewError] = useState('');
   const [showCalcModal, setShowCalcModal] = useState(false);
+  const proofVideoRef = useRef(null);
+  const [timelineProofFrames, setTimelineProofFrames] = useState([]);
+  const [loadingTimelineProofFrames, setLoadingTimelineProofFrames] = useState(false);
+  const [timelineProofFrameError, setTimelineProofFrameError] = useState('');
+  const rawActionTimeline = proofEvidence?.raw_result?.action_timeline;
+  const evaluatedActionTimeline = proofEvidence?.ai_evaluation?.action_timeline;
+  const actionTimeline = Array.isArray(rawActionTimeline)
+    ? rawActionTimeline
+    : Array.isArray(evaluatedActionTimeline)
+      ? evaluatedActionTimeline
+      : [];
+  const fingerObservations = actionTimeline.filter((item) => /\bfingers?\b/i.test(item?.action_sentence || ''));
+  const expandedFingerObservations = fingerObservations.flatMap((item) => {
+    const counts = [...(item.action_sentence || '').matchAll(/\b(10|[1-9])\b/g)].map((match) => Number(match[0]));
+    const timestamp = timestampToSeconds(item.timestamp);
+    if (counts.length === 2 && counts[1] === counts[0] + 1 && timestamp !== null && timestamp >= 0.5) {
+      return counts.map((count, index) => {
+        const timeSec = timestamp - (counts.length - index - 1) * 0.5;
+        return {
+          ...item,
+          timestamp: formatVideoTimestamp(timeSec),
+          action_sentence: `Candidate displays ${count} fingers.`,
+        };
+      });
+    }
+    return [item];
+  });
+  const proofObservations = proofEvidence?.assessment_type === 'sop_sequence'
+    ? (expandedFingerObservations.length > 0 ? expandedFingerObservations : actionTimeline)
+    : [];
+  const proofObservationKey = JSON.stringify(proofObservations.map((item) => ({
+    timestamp: item.timestamp,
+    action_sentence: item.action_sentence,
+  })));
+  const proofVideoUrl = proofEvidence?.video_url
+    || proofEvidence?.raw_result?.video_url
+    || proofEvidence?.ai_evaluation?.video_url;
+  const proofSopVerification = proofEvidence?.ai_evaluation?.sop_verification;
+  const proofSopStatus = proofEvidence ? getSopStatus(proofEvidence) : null;
+  const proofSopIssueMessages = [
+    ...(Array.isArray(proofSopVerification?.steps_missing)
+      ? proofSopVerification.steps_missing.map((step) => `Missing: ${step}`)
+      : []),
+    ...(Array.isArray(proofSopVerification?.violations) ? proofSopVerification.violations : []),
+    ...actionTimeline
+      .filter((item) => item?.status === 'missing_step' || item?.status === 'violation')
+      .map((item) => item.action_sentence)
+      .filter((message) => typeof message === 'string' && message.length > 0),
+  ];
 
   // Hiring Pipeline & Flowchart state
   const [targetStage, setTargetStage] = useState(null);
@@ -79,6 +236,72 @@ export default function ApplicantDetailsPage() {
       })
       .catch((err) => setError(parseApiError(err).message));
   }, [id]);
+
+  useEffect(() => {
+    setManualReviewScore('');
+    setManualReviewError('');
+  }, [proofEvidence?.id, proofEvidence?.vlm_status]);
+
+  useEffect(() => {
+    if (!proofVideoUrl || proofEvidence?.assessment_type !== 'sop_sequence' || proofObservationKey === '[]') {
+      setTimelineProofFrames([]);
+      setLoadingTimelineProofFrames(false);
+      setTimelineProofFrameError('');
+      return undefined;
+    }
+
+    let cancelled = false;
+    setTimelineProofFrames([]);
+    setLoadingTimelineProofFrames(true);
+    setTimelineProofFrameError('');
+    captureActionProofFrames(proofVideoUrl, JSON.parse(proofObservationKey))
+      .then((frames) => {
+        if (!cancelled) setTimelineProofFrames(frames);
+      })
+      .catch((err) => {
+        if (!cancelled) setTimelineProofFrameError(err.message || 'Could not generate step proof snapshots.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTimelineProofFrames(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [proofEvidence?.id, proofEvidence?.vlm_status, proofEvidence?.assessment_type, proofVideoUrl, proofObservationKey]);
+
+  const parsedManualReviewScore = manualReviewScore === '' ? null : Number(manualReviewScore);
+  const hasManualReviewScore = parsedManualReviewScore !== null
+    && Number.isFinite(parsedManualReviewScore)
+    && parsedManualReviewScore >= 0
+    && parsedManualReviewScore <= 100;
+  const manualReviewThreshold = Number(proofEvidence?.pass_threshold ?? 70);
+  const manualReviewWouldPass = hasManualReviewScore && parsedManualReviewScore >= manualReviewThreshold;
+
+  const submitManualReview = async (decision) => {
+    if (!proofEvidence || !hasManualReviewScore) return;
+    setSavingManualReview(true);
+    setManualReviewError('');
+    try {
+      const res = await client.patch(
+        `/company/applications/${id}/assessment-results/${proofEvidence.id}/review`,
+        { score: parsedManualReviewScore, decision }
+      );
+      const updatedApplication = res.data.data;
+      setData(updatedApplication);
+      const updatedResult = updatedApplication.assessment_results?.find(
+        (result) => result.id === proofEvidence.id
+      );
+      if (updatedResult) setProofEvidence(updatedResult);
+      setNotice(
+        `Manual review saved: ${updatedResult?.passed ? 'PASSED' : 'FAILED'} (${updatedResult?.skillcam_score}%).`
+      );
+    } catch (err) {
+      setManualReviewError(parseApiError(err).message);
+    } finally {
+      setSavingManualReview(false);
+    }
+  };
 
   // Auto-poll if any assessment result is currently processing Gemini VLM analysis in the background
   useEffect(() => {
@@ -137,7 +360,17 @@ export default function ApplicantDetailsPage() {
     return tomorrow.toISOString().slice(0, 16);
   };
 
+  const seekToTimelineTimestamp = (timestamp) => {
+    const seconds = timestampToSeconds(timestamp);
+    const video = proofVideoRef.current;
+    if (seconds === null || !video) return;
+
+    video.currentTime = Number.isFinite(video.duration) ? Math.min(seconds, video.duration) : seconds;
+    video.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
   const requestStatusChange = (newStatus) => {
+    if (awaitingFinalAssessment) return;
     setModalError('');
     setTargetStage(newStatus);
     if (newStatus === 'interviewing') {
@@ -208,6 +441,7 @@ export default function ApplicantDetailsPage() {
     );
   }
   const hired = data.status === 'hired';
+  const awaitingFinalAssessment = Boolean(data.job?.has_assessment_modules && !data.assessments_submitted_at);
 
   return (
     <>
@@ -269,11 +503,12 @@ export default function ApplicantDetailsPage() {
         {data.assessment_results && data.assessment_results.length > 0 && (() => {
           const totalResults = data.assessment_results.length;
           const passedCount = data.assessment_results.filter((r) => r.passed).length;
+          const pendingReviewCount = data.assessment_results.filter((r) => r.vlm_status === 'pending_review').length;
           const sopResults = data.assessment_results.filter(
-            (r) => r.assessment_module?.assessment_type === 'sop_sequence' || Boolean(r.sop)
+            (r) => r.assessment_type === 'sop_sequence' || Boolean(r.sop)
           );
           const totalSopModules = sopResults.length;
-          const sopCompliantCount = sopResults.filter((r) => r.sop?.compliant).length;
+          const sopCompliantCount = sopResults.filter((r) => getSopStatus(r) === 'passed').length;
 
           return (
             <div
@@ -301,6 +536,11 @@ export default function ApplicantDetailsPage() {
                   </span>
                   <span style={{ fontSize: '13px', color: '#64748b' }}>
                     ({passedCount} of {totalResults} module{totalResults > 1 ? 's' : ''} passed)
+                    {pendingReviewCount > 0 && (
+                      <span style={{ color: '#b45309', marginLeft: 6 }}>
+                        {pendingReviewCount} pending manual review
+                      </span>
+                    )}
                   </span>
                 </div>
               </div>
@@ -342,7 +582,7 @@ export default function ApplicantDetailsPage() {
 
         <h3 style={{ marginTop: '20px', marginBottom: '14px' }}>Visual Skill Assessments</h3>
 
-        {data.job?.has_assessment_modules && data.assessment_results?.length > 0 && !data.assessments_submitted_at && !['interviewing', 'hired', 'rejected'].includes(data.status) && (
+        {awaitingFinalAssessment && !['interviewing', 'hired', 'rejected'].includes(data.status) && (
           <div
             style={{
               marginBottom: 14,
@@ -355,7 +595,7 @@ export default function ApplicantDetailsPage() {
               lineHeight: 1.5,
             }}
           >
-            <strong>In Progress (Awaiting Final Submission)</strong> — The candidate can still retake eligible modules and has not clicked &ldquo;Submit Final Assessment&rdquo; yet. Moving the candidate to Interviewing, Hired, or Rejected will automatically lock their current scores.
+            <strong>Awaiting Final Submission</strong> — The candidate has not clicked &ldquo;Submit Final Assessment&rdquo; yet. Pipeline actions are disabled until the final assessment is submitted.
           </div>
         )}
 
@@ -427,12 +667,24 @@ export default function ApplicantDetailsPage() {
                         borderRadius: 4,
                         fontSize: '10px',
                         fontWeight: 800,
-                        background: row.passed ? '#16a34a' : '#dc2626',
+                        background: row.vlm_status === 'pending_review'
+                          ? '#d97706'
+                          : row.vlm_status === 'processing'
+                            ? '#2563eb'
+                            : row.passed
+                              ? '#16a34a'
+                              : '#dc2626',
                         color: '#ffffff',
                         boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
                       }}
                     >
-                      {row.passed ? 'PASSED' : 'FAILED'}
+                      {row.vlm_status === 'pending_review'
+                        ? 'REVIEW'
+                        : row.vlm_status === 'processing'
+                          ? 'AI'
+                          : row.passed
+                            ? 'PASSED'
+                            : 'FAILED'}
                     </span>
                   </div>
 
@@ -446,14 +698,38 @@ export default function ApplicantDetailsPage() {
                         style={{
                           fontSize: '12px',
                           fontWeight: 700,
-                          color: row.passed ? '#16a34a' : '#dc2626',
-                          background: row.passed ? '#f0fdf4' : '#fef2f2',
+                          color: row.vlm_status === 'pending_review'
+                            ? '#b45309'
+                            : row.vlm_status === 'processing'
+                              ? '#1d4ed8'
+                              : row.passed
+                                ? '#16a34a'
+                                : '#dc2626',
+                          background: row.vlm_status === 'pending_review'
+                            ? '#fffbeb'
+                            : row.vlm_status === 'processing'
+                              ? '#eff6ff'
+                              : row.passed
+                                ? '#f0fdf4'
+                                : '#fef2f2',
                           padding: '2px 8px',
                           borderRadius: 4,
-                          border: `1px solid ${row.passed ? '#bbf7d0' : '#fecdd3'}`,
+                          border: `1px solid ${row.vlm_status === 'pending_review'
+                            ? '#fcd34d'
+                            : row.vlm_status === 'processing'
+                              ? '#bfdbfe'
+                              : row.passed
+                                ? '#bbf7d0'
+                                : '#fecdd3'}`,
                         }}
                       >
-                        Score: {row.skillcam_score}%
+                        {row.vlm_status === 'pending_review'
+                          ? 'Pending Manual Review'
+                          : row.vlm_status === 'processing'
+                            ? 'AI Review Processing'
+                            : row.skillcam_score !== null
+                              ? `Score: ${row.skillcam_score}%`
+                              : 'Score pending'}
                       </span>
                       {row.sop && (
                         <span
@@ -670,17 +946,24 @@ export default function ApplicantDetailsPage() {
                 Active Next Action:
               </div>
               <div style={{ fontSize: '13.5px', color: '#0f172a', fontWeight: 600, marginTop: 2 }}>
-                {status === 'pending' && 'Candidate is in Review. Inspect the visual proof above, then move to Shortlisted.'}
-                {status === 'shortlisted' && 'Candidate is Shortlisted! Schedule an interview with date and meeting link.'}
-                {status === 'interviewing' && 'Interview is scheduled. After conducting the interview, you can hire candidate or reject.'}
-                {status === 'hired' && '🎉 Candidate has been successfully hired! Worker profile is active.'}
-                {status === 'hold_kiv' && 'Candidate is in reserve. You can resume them back to Shortlisted or Review.'}
-                {status === 'rejected' && 'Application is closed. You can reconsider and reopen review if necessary.'}
+                {awaitingFinalAssessment && 'Waiting for the candidate to submit their final assessment. Pipeline actions are disabled until submission.'}
+                {!awaitingFinalAssessment && status === 'pending' && 'Candidate is in Review. Inspect the visual proof above, then move to Shortlisted.'}
+                {!awaitingFinalAssessment && status === 'shortlisted' && 'Candidate is Shortlisted! Schedule an interview with date and meeting link.'}
+                {!awaitingFinalAssessment && status === 'interviewing' && 'Interview is scheduled. After conducting the interview, you can hire candidate or reject.'}
+                {!awaitingFinalAssessment && status === 'hired' && '🎉 Candidate has been successfully hired! Worker profile is active.'}
+                {!awaitingFinalAssessment && status === 'hold_kiv' && 'Candidate is in reserve. You can resume them back to Shortlisted or Review.'}
+                {!awaitingFinalAssessment && status === 'rejected' && 'Application is closed. You can reconsider and reopen review if necessary.'}
               </div>
             </div>
 
             {/* Stage Progression Buttons */}
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              {awaitingFinalAssessment ? (
+                <span style={{ fontSize: '13px', color: '#92400e', fontWeight: 600 }}>
+                  Available after final assessment submission
+                </span>
+              ) : (
+                <>
               {status === 'pending' && (
                 <>
                   <Button
@@ -804,6 +1087,8 @@ export default function ApplicantDetailsPage() {
                 >
                   ↩ Reopen Review (Reconsider)
                 </Button>
+              )}
+                </>
               )}
             </div>
           </div>
@@ -941,17 +1226,48 @@ export default function ApplicantDetailsPage() {
               flexWrap: 'wrap',
               gap: 10,
               padding: '12px 16px',
-              background: proofEvidence.passed ? '#f0fdf4' : '#fef2f2',
+              background: proofEvidence.vlm_status === 'pending_review'
+                ? '#fffbeb'
+                : proofEvidence.vlm_status === 'processing'
+                  ? '#eff6ff'
+                  : proofEvidence.passed
+                    ? '#f0fdf4'
+                    : '#fef2f2',
               borderRadius: 8,
-              border: `1px solid ${proofEvidence.passed ? '#bbf7d0' : '#fecdd3'}`,
+              border: `1px solid ${proofEvidence.vlm_status === 'pending_review'
+                ? '#fcd34d'
+                : proofEvidence.vlm_status === 'processing'
+                  ? '#bfdbfe'
+                  : proofEvidence.passed
+                    ? '#bbf7d0'
+                    : '#fecdd3'}`,
             }}>
               <div>
-                <span style={{ fontSize: '15px', fontWeight: 700, color: proofEvidence.passed ? '#166534' : '#991b1b' }}>
-                  Result: {proofEvidence.passed ? 'PASSED ✓' : 'FAILED ✗'}
+                <span style={{
+                  fontSize: '15px',
+                  fontWeight: 700,
+                  color: proofEvidence.vlm_status === 'pending_review'
+                    ? '#b45309'
+                    : proofEvidence.vlm_status === 'processing'
+                      ? '#1d4ed8'
+                      : proofEvidence.passed
+                        ? '#166534'
+                        : '#991b1b',
+                }}>
+                  {proofEvidence.vlm_status === 'pending_review'
+                    ? 'Pending Manual Review'
+                    : proofEvidence.vlm_status === 'processing'
+                      ? 'AI Review Processing'
+                      : `Result: ${proofEvidence.passed ? 'PASSED ✓' : 'FAILED ✗'}`}
                 </span>
-                <span style={{ marginLeft: 12, fontSize: '13px', color: '#475569' }}>
-                  Final Score: <strong>{proofEvidence.skillcam_score}%</strong>
-                  {proofEvidence.vlm_quality_score !== null && proofEvidence.ai_evaluation?.provider === 'gemini' ? (
+                {proofEvidence.skillcam_score !== null && (
+                  <span style={{ marginLeft: 12, fontSize: '13px', color: '#475569' }}>
+                    Final Score: <strong>{proofEvidence.skillcam_score}%</strong>
+                  {proofEvidence.manual_review ? (
+                    <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 6 }}>
+                      (Manual HR Review)
+                    </span>
+                  ) : proofEvidence.vlm_quality_score !== null && proofEvidence.ai_evaluation?.provider === 'gemini' ? (
                     <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 6 }}>
                       {proofEvidence.machine_score !== null && proofEvidence.machine_score !== undefined
                         ? `(Physical: ${proofEvidence.machine_score}% • Gemini VLM: ${proofEvidence.vlm_quality_score}%)`
@@ -962,7 +1278,8 @@ export default function ApplicantDetailsPage() {
                       (Edge Vision Engine)
                     </span>
                   )}
-                </span>
+                  </span>
+                )}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className="badge" style={{ fontSize: '11.5px', background: proofEvidence.assessment_type === 'sop_sequence' ? '#eff6ff' : '#f1f5f9', color: proofEvidence.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#334155' }}>
@@ -980,6 +1297,20 @@ export default function ApplicantDetailsPage() {
                     }}
                   >
                     SOP Sequence: {proofEvidence.sop.compliant ? 'Followed ✓' : 'Violation ⚠'}
+                  </span>
+                )}
+                {proofEvidence.assessment_type === 'sop_sequence' && proofSopStatus && (
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                      background: proofSopStatus === 'passed' ? '#dcfce7' : proofSopStatus === 'failed' ? '#fee2e2' : '#fef3c7',
+                      color: proofSopStatus === 'passed' ? '#166534' : proofSopStatus === 'failed' ? '#991b1b' : '#92400e',
+                    }}
+                  >
+                    SOP Sequence: {proofSopStatus === 'passed' ? 'Followed ✓' : proofSopStatus === 'failed' ? 'Incomplete ⚠' : 'Verification Pending'}
                   </span>
                 )}
               </div>
@@ -1003,11 +1334,80 @@ export default function ApplicantDetailsPage() {
               </div>
             )}
 
+            {proofEvidence.vlm_status === 'pending_review' && (
+              <div style={{
+                padding: '12px 14px',
+                background: '#fffbeb',
+                borderRadius: 8,
+                border: '1px solid #fcd34d',
+                color: '#92400e',
+              }}>
+                <strong style={{ display: 'block', marginBottom: 6 }}>Pending Manual Review</strong>
+                <div style={{ fontSize: '13px', lineHeight: 1.5, marginBottom: 10 }}>
+                  Gemini could not provide a complete score or verify the required SOP steps. Review the video and enter a score.
+                  Scores at or above {manualReviewThreshold}% pass.
+                </div>
+                <label htmlFor="manual-review-score" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: 4 }}>
+                  HR score (0–100)
+                </label>
+                <input
+                  id="manual-review-score"
+                  type="number"
+                  className="input"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={manualReviewScore}
+                  onChange={(event) => setManualReviewScore(event.target.value)}
+                  disabled={savingManualReview}
+                  style={{ maxWidth: 180, marginBottom: 10 }}
+                />
+                {hasManualReviewScore && (
+                  <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: 10 }}>
+                    This score will be marked {manualReviewWouldPass ? 'PASSED' : 'FAILED'}.
+                  </div>
+                )}
+                {manualReviewError && <Alert>{manualReviewError}</Alert>}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <Button
+                    variant="primary"
+                    onClick={() => submitManualReview('passed')}
+                    disabled={savingManualReview || !hasManualReviewScore || !manualReviewWouldPass}
+                  >
+                    Approve &amp; Save Score
+                  </Button>
+                  <Button
+                    variant="danger"
+                    onClick={() => submitManualReview('failed')}
+                    disabled={savingManualReview || !hasManualReviewScore || manualReviewWouldPass}
+                  >
+                    Reject &amp; Save Score
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {proofEvidence.manual_review && (
+              <div style={{ padding: '10px 14px', background: '#f0fdf4', borderRadius: 8, border: '1px solid #bbf7d0', fontSize: '12.5px', color: '#166534' }}>
+                HR manual review completed: <strong>{proofEvidence.manual_review.decision.toUpperCase()}</strong>
+                {' '}by reviewer #{proofEvidence.manual_review.reviewed_by}.
+              </div>
+            )}
+
             {/* Concise AI Verdict */}
             {proofEvidence.ai_evaluation?.summary && (
               <div style={{ padding: '10px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', fontSize: '13px', color: '#1e293b' }}>
                 <strong style={{ color: '#0f172a' }}>AI Takeaway: </strong>
                 {proofEvidence.ai_evaluation.summary}
+              </div>
+            )}
+
+            {proofEvidence.assessment_type === 'sop_sequence' && proofSopStatus === 'failed' && (
+              <div style={{ padding: '10px 14px', background: '#fff1f2', borderRadius: 6, border: '1px solid #fecdd3', fontSize: '12.5px', color: '#be123c' }}>
+                <strong style={{ display: 'block', marginBottom: 4 }}>⚠ Required SOP steps were missed or performed out of order.</strong>
+                {proofSopIssueMessages.length > 0
+                  ? proofSopIssueMessages.map((message, index) => <div key={index}>• {message}</div>)
+                  : <div>The sequence verification reported non-compliance.</div>}
               </div>
             )}
 
@@ -1072,15 +1472,19 @@ export default function ApplicantDetailsPage() {
             )}
 
             {/* Phase 3 Video VLM: Full Recorded Video & Temporal Action Sentence Log */}
-            {(proofEvidence.raw_result?.video_url || proofEvidence.ai_evaluation?.video_url) && (
+            {(proofEvidence.video_url || proofEvidence.raw_result?.video_url || proofEvidence.ai_evaluation?.video_url) && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div>
                   <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>
-                    🎬 Full Video Demonstration (Gemini VLM Analyzed):
+                    {proofEvidence.vlm_status === 'pending_review'
+                      ? '🎬 Full Video Demonstration (For Manual Review):'
+                      : '🎬 Full Video Demonstration (Gemini VLM Analyzed):'}
                   </div>
                   <video
-                    src={proofEvidence.raw_result?.video_url || proofEvidence.ai_evaluation?.video_url}
+                    ref={proofVideoRef}
+                    src={proofEvidence.video_url || proofEvidence.raw_result?.video_url || proofEvidence.ai_evaluation?.video_url}
                     controls
+                    preload="metadata"
                     style={{
                       width: '100%',
                       maxHeight: '340px',
@@ -1091,14 +1495,13 @@ export default function ApplicantDetailsPage() {
                   />
                 </div>
 
-                {Array.isArray(proofEvidence.raw_result?.action_timeline || proofEvidence.ai_evaluation?.action_timeline) &&
-                  (proofEvidence.raw_result?.action_timeline || proofEvidence.ai_evaluation?.action_timeline).length > 0 && (
+                {actionTimeline.length > 0 && (
                   <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>
                       📝 AI Timestamped Action Observations:
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {(proofEvidence.raw_result?.action_timeline || proofEvidence.ai_evaluation?.action_timeline).map((item, idx) => {
+                      {actionTimeline.map((item, idx) => {
                         const isOk = item.status === 'compliant';
                         const isMinor = item.status === 'minor_defect';
                         return (
@@ -1115,18 +1518,24 @@ export default function ApplicantDetailsPage() {
                               fontSize: '12.5px',
                             }}
                           >
-                            <span
+                            <button
+                              type="button"
                               className="badge"
+                              disabled={timestampToSeconds(item.timestamp) === null}
+                              onClick={() => seekToTimelineTimestamp(item.timestamp)}
+                              title={timestampToSeconds(item.timestamp) === null ? undefined : 'Jump video to this moment'}
                               style={{
                                 fontSize: '11px',
                                 fontWeight: 700,
                                 background: isOk ? '#dcfce7' : isMinor ? '#fef3c7' : '#fee2e2',
                                 color: isOk ? '#166534' : isMinor ? '#92400e' : '#991b1b',
                                 whiteSpace: 'nowrap',
+                                border: 0,
+                                cursor: timestampToSeconds(item.timestamp) === null ? 'default' : 'pointer',
                               }}
                             >
                               {item.timestamp || '--:--'}
-                            </span>
+                            </button>
                             <span style={{ color: '#334155', lineHeight: 1.45, flex: 1 }}>
                               {item.action_sentence}
                             </span>
@@ -1142,11 +1551,72 @@ export default function ApplicantDetailsPage() {
             {/* Core Visual Evidence: 3 Keyframe Snapshots Across Timeline */}
             <div>
               <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>
-                {proofEvidence.ai_evaluation?.best_proof_time_sec !== undefined && proofEvidence.ai_evaluation?.best_proof_time_sec !== null
+                {proofEvidence.assessment_type === 'sop_sequence' && proofObservations.length > 0
+                  ? `📸 Step-by-step Proof Snapshots (${proofObservations.length} actions):`
+                  : proofEvidence.ai_evaluation?.best_proof_time_sec !== undefined && proofEvidence.ai_evaluation?.best_proof_time_sec !== null
                   ? `🎯 AI-Selected Proof Snapshot (Detected at ${Number(proofEvidence.ai_evaluation.best_proof_time_sec).toFixed(1)}s):`
                   : '📸 Video Demonstration Snapshots:'}
               </div>
-              {proofEvidence.ai_evaluation?.keyframe_urls && proofEvidence.ai_evaluation.keyframe_urls.length > 0 ? (
+              {proofEvidence.assessment_type === 'sop_sequence' && proofObservations.length > 0 && loadingTimelineProofFrames && (
+                <div style={{ marginBottom: 10, fontSize: '12px', color: '#64748b' }}>
+                  Preparing a proof image for each observed action...
+                </div>
+              )}
+              {proofEvidence.assessment_type === 'sop_sequence' && timelineProofFrameError && (
+                <div role="alert" style={{ marginBottom: 10, fontSize: '12px', color: '#b91c1c' }}>
+                  {timelineProofFrameError} Use the clickable timestamps above to inspect the video.
+                </div>
+              )}
+              {timelineProofFrames.length > 0 ? (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                    gap: 12,
+                  }}
+                >
+                  {timelineProofFrames.map((frame, index) => (
+                    <button
+                      key={`${frame.timestamp}-${index}`}
+                      type="button"
+                      onClick={() => seekToTimelineTimestamp(frame.timestamp)}
+                      title={`Jump video to ${frame.timestamp}`}
+                      style={{
+                        minWidth: 0,
+                        textAlign: 'left',
+                        background: '#f8fafc',
+                        padding: 8,
+                        borderRadius: 8,
+                        border: '1px solid #e2e8f0',
+                        cursor: 'pointer',
+                        color: '#334155',
+                        font: 'inherit',
+                      }}
+                    >
+                      <img
+                        src={frame.image}
+                        alt={`Proof at ${frame.timestamp}: ${frame.action}`}
+                        style={{
+                          width: '100%',
+                          aspectRatio: '4 / 3',
+                          objectFit: 'contain',
+                          display: 'block',
+                          background: '#0f172a',
+                          borderRadius: 6,
+                          border: '1px solid #cbd5e1',
+                        }}
+                      />
+                      <span style={{ display: 'block', marginTop: 6, fontSize: '11.5px', fontWeight: 700 }}>
+                        {frame.timestamp}
+                      </span>
+                      <span style={{ display: 'block', marginTop: 3, fontSize: '11px', lineHeight: 1.4 }}>
+                        {frame.action}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+              proofEvidence.ai_evaluation?.keyframe_urls && proofEvidence.ai_evaluation.keyframe_urls.length > 0 ? (
                 (() => {
                   const urls = proofEvidence.ai_evaluation.keyframe_urls;
                   const isSingle = urls.length === 1;
@@ -1232,6 +1702,7 @@ export default function ApplicantDetailsPage() {
                     style={{ width: '100%', maxHeight: 320, objectFit: 'contain', display: 'block' }}
                   />
                 </div>
+              )
               )}
             </div>
 
@@ -1258,11 +1729,20 @@ export default function ApplicantDetailsPage() {
       {showCalcModal && (() => {
         const results = data.assessment_results || [];
         const totalWeight = results.reduce((s, m) => s + (m.weight ?? 1), 0);
-        const totalPoints = results.reduce((s, m) => s + Math.round((m.skillcam_score ?? 0) * (m.weight ?? 1) * 10) / 10, 0);
-        const calculatedMatch = totalWeight > 0 ? (totalPoints / totalWeight).toFixed(1) : '0.0';
-        const finalMatch = calculatedMatch;
+        const hasPendingScores = results.some((m) => m.skillcam_score === null);
+        const totalPoints = hasPendingScores
+          ? null
+          : results.reduce((s, m) => s + Math.round((m.skillcam_score ?? 0) * (m.weight ?? 1) * 10) / 10, 0);
+        const calculatedMatch = !hasPendingScores && totalWeight > 0
+          ? (totalPoints / totalWeight).toFixed(1)
+          : null;
+        const finalMatch = calculatedMatch ?? 'Pending';
 
-        const numeratorTerms = results.map((m) => `(${m.skillcam_score}% × ${m.weight ?? 1})`).join(' + ');
+        const numeratorTerms = results.map((m) => (
+          m.skillcam_score === null
+            ? `(Pending review × ${m.weight ?? 1})`
+            : `(${m.skillcam_score}% × ${m.weight ?? 1})`
+        )).join(' + ');
         const denominatorTerms = results.map((m) => `${m.weight ?? 1}`).join(' + ');
 
         return (
@@ -1321,7 +1801,7 @@ export default function ApplicantDetailsPage() {
                   {/* Fraction 2: Total Sums */}
                   <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center' }}>
                     <div style={{ fontSize: '16px', fontWeight: 800, color: '#1e40af', padding: '0 8px' }}>
-                      {totalPoints}
+                      {totalPoints ?? '—'}
                     </div>
                     <div style={{ width: '100%', minWidth: 60, height: '2px', background: '#2563eb', margin: '4px 0' }} />
                     <div style={{ fontSize: '16px', fontWeight: 800, color: '#475569', padding: '0 8px' }}>
@@ -1343,12 +1823,14 @@ export default function ApplicantDetailsPage() {
                       boxShadow: '0 3px 8px rgba(37, 99, 235, 0.35)',
                     }}
                   >
-                    {finalMatch}%
+                    {finalMatch}{calculatedMatch !== null ? '%' : ''}
                   </div>
                 </div>
 
                 <div style={{ fontSize: '12px', color: '#64748b', textAlign: 'center', maxWidth: 520, lineHeight: 1.5 }}>
-                  ℹ <strong>Formula Explanation:</strong> Each assessment module&apos;s score is multiplied by its assigned module weight, summed together ({totalPoints} pts), and divided by total weights ({totalWeight}) to compute the candidate&apos;s exact practical Job Match %.
+                  {hasPendingScores
+                    ? 'The job match remains pending until every submitted assessment has a final score.'
+                    : <>ℹ <strong>Formula Explanation:</strong> Each assessment module&apos;s score is multiplied by its assigned module weight, summed together ({totalPoints} pts), and divided by total weights ({totalWeight}) to compute the candidate&apos;s exact practical Job Match %.</>}
                 </div>
               </div>
 
@@ -1371,8 +1853,8 @@ export default function ApplicantDetailsPage() {
                   <tbody>
                     {results.map((m) => {
                       const w = m.weight ?? 1;
-                      const s = m.skillcam_score ?? 0;
-                      const pts = Math.round(s * w * 10) / 10;
+                      const s = m.skillcam_score;
+                      const pts = s === null ? null : Math.round(s * w * 10) / 10;
                       return (
                         <tr key={m.id || m.assessment_module_id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                           <td style={{ padding: '10px 12px', fontWeight: 600 }}>
@@ -1384,13 +1866,13 @@ export default function ApplicantDetailsPage() {
                             )}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: m.passed ? '#16a34a' : '#dc2626' }}>
-                            {s}%
+                            {s === null ? 'Pending review' : `${s}%`}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 600, color: '#475569' }}>
                             {w}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: '#1e40af' }}>
-                            {pts} pts
+                            {pts === null ? '—' : `${pts} pts`}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                             <span
@@ -1399,11 +1881,23 @@ export default function ApplicantDetailsPage() {
                                 borderRadius: 4,
                                 fontSize: '11px',
                                 fontWeight: 700,
-                                background: m.passed ? '#f0fdf4' : '#fef2f2',
-                                color: m.passed ? '#16a34a' : '#dc2626',
+                                background: m.vlm_status === 'pending_review'
+                                  ? '#fffbeb'
+                                  : m.passed
+                                    ? '#f0fdf4'
+                                    : '#fef2f2',
+                                color: m.vlm_status === 'pending_review'
+                                  ? '#b45309'
+                                  : m.passed
+                                    ? '#16a34a'
+                                    : '#dc2626',
                               }}
                             >
-                              {m.passed ? 'PASSED' : 'FAILED'}
+                              {m.vlm_status === 'pending_review'
+                                ? 'PENDING REVIEW'
+                                : m.passed
+                                  ? 'PASSED'
+                                  : 'FAILED'}
                             </span>
                           </td>
                         </tr>

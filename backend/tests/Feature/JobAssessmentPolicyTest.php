@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AiModel;
+use App\Models\Application;
 use App\Models\AssessmentModule;
 use App\Models\JobVacancy;
 use App\Models\User;
@@ -313,5 +314,77 @@ class JobAssessmentPolicyTest extends TestCase
             'frame_confidences' => [0.99, 0.99, 0.99, 0.99, 0.99],
         ]);
         $blocked->assertStatus(422);
+    }
+
+    public function test_company_cannot_change_application_status_before_final_assessment_submission(): void
+    {
+        $company = User::create([
+            'name' => 'Pipeline Co',
+            'email' => 'pipeline-co@example.com',
+            'password' => Hash::make('password'),
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+        $student = User::create([
+            'name' => 'Pipeline Student',
+            'email' => 'pipeline-student@example.com',
+            'password' => Hash::make('password'),
+            'role' => 'student',
+            'status' => 'active',
+        ]);
+        $model = AiModel::create([
+            'name' => 'Pipeline Model',
+            'description' => 'Assessment model',
+            'model_path' => '/tmp/pipeline-model.json',
+            'metadata_path' => '/tmp/pipeline-metadata.json',
+            'weights_path' => '/tmp/pipeline-weights.bin',
+            'target_label' => 'Ready',
+            'status' => 'active',
+        ]);
+        $module = AssessmentModule::create([
+            'ai_model_id' => $model->id,
+            'name' => 'Pipeline Assessment',
+            'description' => 'Assessment module',
+            'instruction' => 'Complete the task',
+            'duration_seconds' => 10,
+            'pass_threshold' => 70,
+            'status' => 'active',
+        ]);
+        $job = JobVacancy::create([
+            'company_id' => $company->id,
+            'title' => 'Junior Electrician',
+            'description' => 'Electrical role',
+            'employment_type' => 'full_time',
+            'status' => 'open',
+        ]);
+        $job->assessmentModules()->attach($module->id, [
+            'weight' => 1,
+            'is_required' => true,
+            'attempt_limit' => 'one',
+        ]);
+        $application = Application::create([
+            'job_vacancy_id' => $job->id,
+            'student_id' => $student->id,
+            'status' => 'pending',
+        ]);
+
+        $blocked = $this->actingAs($company, 'sanctum')->patchJson("/api/company/applications/{$application->id}/status", [
+            'status' => 'shortlisted',
+        ]);
+
+        $blocked->assertStatus(422)
+            ->assertJsonPath('message', 'The candidate must submit their final assessment before the application status can be changed.');
+        $this->assertDatabaseHas('applications', [
+            'id' => $application->id,
+            'status' => 'pending',
+        ]);
+
+        $application->update(['assessments_submitted_at' => now()]);
+
+        $allowed = $this->actingAs($company, 'sanctum')->patchJson("/api/company/applications/{$application->id}/status", [
+            'status' => 'shortlisted',
+        ]);
+
+        $allowed->assertOk()->assertJsonPath('data.status', 'shortlisted');
     }
 }

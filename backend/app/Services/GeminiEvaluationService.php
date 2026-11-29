@@ -68,6 +68,7 @@ class GeminiEvaluationService
 
         // Step 1: Upload video to Gemini File API for processing
         $candidateModels = array_values(array_unique(array_filter([$modelName, 'gemini-3.5-flash-lite', 'gemini-3.0-flash'])));
+        $mimeType = self::videoMimeType($videoPath);
 
         try {
             $fileUri = self::uploadVideoToGeminiFileApi($apiKey, $videoPath);
@@ -79,7 +80,7 @@ class GeminiEvaluationService
             // Step 2: Call Gemini with the uploaded video URI
             foreach ($candidateModels as $candidateModel) {
                 try {
-                    $result = self::callGeminiVideoApi($apiKey, $candidateModel, $module, $fileUri, $metrics);
+                    $result = self::callGeminiVideoApi($apiKey, $candidateModel, $module, $fileUri, $metrics, $mimeType);
                     if ($result && !empty($result['summary'])) {
                         $result['provider'] = 'gemini';
                         $result['model'] = $candidateModel;
@@ -114,10 +115,7 @@ class GeminiEvaluationService
 
         $fullPath = $disk->path($videoPath);
         $fileSize = filesize($fullPath);
-        $mimeType = 'video/webm';
-        if (str_ends_with($videoPath, '.mp4')) {
-            $mimeType = 'video/mp4';
-        }
+        $mimeType = self::videoMimeType($videoPath);
 
         // Step 1: Initiate resumable upload
         $initiateUrl = "https://generativelanguage.googleapis.com/upload/v1beta/files?key={$apiKey}";
@@ -188,6 +186,16 @@ class GeminiEvaluationService
         return $fileUri;
     }
 
+    private static function videoMimeType(string $videoPath): string
+    {
+        return match (strtolower(pathinfo($videoPath, PATHINFO_EXTENSION))) {
+            'mp4' => 'video/mp4',
+            'mov' => 'video/quicktime',
+            'mkv' => 'video/x-matroska',
+            default => 'video/webm',
+        };
+    }
+
     /**
      * Call Gemini API with an uploaded video file for Chain-of-Observation evaluation.
      */
@@ -196,7 +204,8 @@ class GeminiEvaluationService
         string $modelName,
         AssessmentModule $module,
         string $fileUri,
-        array $metrics
+        array $metrics,
+        string $mimeType
     ): ?array {
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent?key={$apiKey}";
 
@@ -239,12 +248,14 @@ class GeminiEvaluationService
         $prompt .= "\n=== YOUR CHAIN-OF-OBSERVATION TASK ===\n"
             . "STEP 1 — TEMPORAL ACTION CAPTIONING:\n"
             . "Watch the entire video chronologically. For each distinct action observed, output a timestamped observation sentence.\n"
+            . "For sequential counting demonstrations, output a separate action_timeline entry for every requested number. Never combine two different counts into one observation.\n"
             . "Format: \"[MM:SS] Candidate does X with Y in Z manner.\"\n\n"
             . "STEP 2 — SOP RULE VERIFICATION:\n"
             . "Compare your observations against the expected SOP steps / task requirements. Identify:\n"
             . "- Steps completed correctly (in order)\n"
             . "- Steps missing or skipped\n"
             . "- Steps performed out of sequence\n"
+            . "Treat every listed SOP step as mandatory. If any step is skipped, missing, or out of order, set sequence_correct to false and list the step in steps_missing and violations. Never report sequence_correct as true when your summary or action timeline identifies a skipped or out-of-order step.\n"
             . "- Safety violations or technique deficiencies\n\n"
             . "STEP 3 — STRUCTURED SCORING & PROOF TIMESTAMP:\n"
             . "Score each rubric criterion from 0 to 100 based on what you observed in the video.\n"
@@ -282,7 +293,7 @@ class GeminiEvaluationService
         $parts = [
             [
                 'fileData' => [
-                    'mimeType' => 'video/webm',
+                    'mimeType' => $mimeType,
                     'fileUri' => $fileUri,
                 ],
             ],

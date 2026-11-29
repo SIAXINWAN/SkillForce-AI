@@ -13,6 +13,7 @@ use App\Services\SkillCamScorer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class AssessmentController extends Controller
 {
@@ -350,11 +351,8 @@ class AssessmentController extends Controller
         $hasRetakable = $application->jobVacancy->assessmentModules
             ->contains(fn($m) => ($m->pivot->attempt_limit ?? 'one') === 'many');
 
-        // Auto-submit only when all modules are single-attempt; retakable assessments wait for explicit student submit
-        if ($isComplete && !$hasRetakable && $application->assessments_submitted_at === null) {
-            $application->update(['assessments_submitted_at' => now()]);
-            NotificationService::notifyCompanyAssessmentsCompleted($application);
-        }
+        // assessments_submitted_at is set only when the student explicitly clicks "Submit Final Assessment"
+        // (via submitAll endpoint). Do NOT auto-set it here — let them retake if allowed.
 
         return $this->success([
             'result' => $this->formatResult($result),
@@ -417,9 +415,9 @@ class AssessmentController extends Controller
         }
 
         $videoFile = $request->file('video');
-        $ext = $videoFile->getClientOriginalExtension() ?: 'webm';
         $nowTime = time();
-        $videoFilename = "app_{$application->id}_mod_{$module->id}_{$nowTime}.{$ext}";
+        $ext = strtolower($videoFile->getClientOriginalExtension() ?: 'webm');
+        $videoFilename = "app_{$application->id}_mod_{$module->id}_" . Str::uuid() . ".{$ext}";
         $videoPath = $videoFile->storeAs('evidence/videos', $videoFilename, 'public');
         $videoUrl = url("storage/{$videoPath}");
 
@@ -485,8 +483,8 @@ class AssessmentController extends Controller
 
                 $updateData = [
                     'prediction_confidence' => 0,
-                    'skillcam_score' => 0,
-                    'passed' => false,
+                    'skillcam_score' => null,
+                    'passed' => null,
                     'raw_result' => [
                         'engine' => 'video_vlm',
                         'vlm_status' => 'processing',
@@ -534,6 +532,13 @@ class AssessmentController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
+        $application->update([
+            'job_match_percent' => JobMatchCalculator::calculate(
+                $this->moduleArrays($application),
+                $this->scoreMap($application)
+            ),
+        ]);
+
         $isComplete = JobMatchCalculator::isComplete(
             $this->moduleArrays($application),
             $this->scoreMap($application)
@@ -542,9 +547,8 @@ class AssessmentController extends Controller
         $hasRetakable = $application->jobVacancy->assessmentModules
             ->contains(fn($m) => ($m->pivot->attempt_limit ?? 'one') === 'many');
 
-        if ($isComplete && !$hasRetakable && $application->assessments_submitted_at === null) {
-            $application->update(['assessments_submitted_at' => now()]);
-        }
+        // assessments_submitted_at is set only when the student explicitly clicks "Submit Final Assessment"
+        // Do NOT auto-set it here.
 
         return $this->success([
             'result' => $this->formatResult($result),
@@ -562,11 +566,11 @@ class AssessmentController extends Controller
         return [
             'assessment_module_id' => $r->assessment_module_id,
             'prediction_confidence' => (float) $r->prediction_confidence,
-            'skillcam_score' => (float) $r->skillcam_score,
+            'skillcam_score' => $r->skillcam_score !== null ? (float) $r->skillcam_score : null,
             'machine_score' => isset($r->raw_result['machine_score']) ? (float) $r->raw_result['machine_score'] : null,
             'vlm_status' => $r->raw_result['vlm_status'] ?? 'completed',
             'vlm_quality_score' => isset($r->raw_result['vlm_quality_score']) ? (float) $r->raw_result['vlm_quality_score'] : null,
-            'passed' => (bool) $r->passed,
+            'passed' => $r->passed !== null ? (bool) $r->passed : null,
             'evidence_url' => $r->evidence_path ? url('storage/' . $r->evidence_path) : null,
             'completed_at' => $r->completed_at?->toISOString(),
             'raw_result' => $r->raw_result ?? null,
@@ -587,7 +591,7 @@ class AssessmentController extends Controller
     {
         return $application->assessmentResults()
             ->pluck('skillcam_score', 'assessment_module_id')
-            ->map(fn($s) => (float) $s)
+            ->map(fn($s) => $s !== null ? (float) $s : null)
             ->all();
     }
 }

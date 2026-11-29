@@ -58,11 +58,19 @@ export default function AssessmentPage() {
     const r = payload.result;
     const isVlmProcessing =
       r?.vlm_status === 'processing' ||
-      r?.raw_result?.vlm_status === 'processing' ||
-      r?.evaluation_engine === 'video_vlm' ||
-      r?.raw_result?.engine === 'video_vlm';
+      r?.raw_result?.vlm_status === 'processing';
+    const isPendingManualReview =
+      r?.vlm_status === 'pending_review' ||
+      r?.raw_result?.vlm_status === 'pending_review';
 
-    if (isVlmProcessing) {
+    if (isPendingManualReview) {
+      setNotice(
+        'Video uploaded, but Gemini could not score it. Your demonstration is pending manual company review.' +
+          (payload.assessment_complete
+            ? ' All required modules are submitted.'
+            : ' Complete all required modules to finish your assessment.')
+      );
+    } else if (isVlmProcessing) {
       setNotice(
         'Video demonstration uploaded! Gemini Video AI is analyzing your recording — your score will appear automatically in a few seconds.' +
           (payload.assessment_complete
@@ -132,32 +140,58 @@ export default function AssessmentPage() {
     {
       key: 'name',
       header: 'Module',
+      width: '24%',
       render: (r) => (
-        <div>
-          <div>
-            <strong>{r.name}</strong>
-            {r.is_required && <span className="text-muted"> (Required)</span>}
+        <div style={{ padding: '6px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{r.name}</strong>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 600,
+                color: r.is_required ? '#1d4ed8' : '#64748b',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {r.is_required ? 'Required' : 'Optional'}
+            </span>
           </div>
           <span
             style={{
               display: 'inline-block',
-              marginTop: 3,
+              marginTop: 4,
               fontSize: '11px',
               fontWeight: 600,
-              padding: '1px 7px',
+              padding: '2px 8px',
               borderRadius: 999,
+              whiteSpace: 'nowrap',
               background: r.evaluation_engine === 'video_vlm' ? '#f5f3ff' : '#eff6ff',
               color: r.evaluation_engine === 'video_vlm' ? '#6d28d9' : '#1d4ed8',
             }}
           >
-            {r.evaluation_engine === 'video_vlm' ? '🎬 Video AI (Record / Upload)' : '⚡ Live Vision Meter'}
+            {r.evaluation_engine === 'video_vlm' ? 'Video Criteria' : 'Trained Vision'}
           </span>
         </div>
       ),
     },
-    { key: 'instruction', header: 'Task' },
-    { key: 'duration_seconds', header: 'Max Duration', render: (r) => `${r.duration_seconds}s` },
-    { key: 'pass_threshold', header: 'Pass Benchmark', render: (r) => `${r.pass_threshold}%` },
+    {
+      key: 'instruction',
+      header: 'Task',
+      width: '28%',
+      render: (r) => <span style={{ fontSize: '13px', color: '#334155', lineHeight: 1.45 }}>{r.instruction}</span>,
+    },
+    {
+      key: 'duration_seconds',
+      header: 'Max Duration',
+      width: '10%',
+      render: (r) => <span style={{ whiteSpace: 'nowrap' }}>{r.duration_seconds}s</span>,
+    },
+    {
+      key: 'pass_threshold',
+      header: 'Pass Benchmark',
+      width: '11%',
+      render: (r) => <span style={{ whiteSpace: 'nowrap' }}>{r.pass_threshold}%</span>,
+    },
     {
       key: 'attempt_policy',
       header: 'Attempt Rule',
@@ -189,7 +223,20 @@ export default function AssessmentPage() {
       render: (r) =>
         r.result ? (
           <>
-            <Badge status={r.result.passed ? 'passed' : 'failed'} /> {r.result.skillcam_score}%
+            {r.result.vlm_status === 'pending_review' ? (
+              <span
+                className="badge"
+                style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fcd34d' }}
+              >
+                Pending Manual Review
+              </span>
+            ) : r.result.vlm_status === 'processing' ? (
+              <Badge status="pending" />
+            ) : (
+              <>
+                <Badge status={r.result.passed ? 'passed' : 'failed'} /> {r.result.skillcam_score}%
+              </>
+            )}
           </>
         ) : (
           <Badge status="not_done" />
@@ -299,24 +346,39 @@ export default function AssessmentPage() {
         </ul>
         <p style={{ marginTop: 10, marginBottom: 0 }}>
           Assessment status:{' '}
-          <Badge status={isSubmitted ? 'completed' : data.assessment_complete ? 'submitted' : 'pending'} />
+          {isSubmitted ? (
+            <Badge status="completed" />
+          ) : data.assessment_complete ? (
+            <span className="badge badge-blue">Ready to Submit</span>
+          ) : (
+            <Badge status="pending" />
+          )}
         </p>
       </Card>
 
       <div style={{ height: 16 }} />
 
       <Card>
-        <Table columns={columns} rows={data.modules} emptyText="This job has no SkillCam assessment." />
+        <Table minWidth={780} columns={columns} rows={data.modules} emptyText="This job has no SkillCam assessment." />
       </Card>
 
       {/* Confirmation modal for Final Assessment Submit */}
       {confirmFinalSubmit && (
         <Modal
           title="Submit Final Assessment to Employer?"
-          confirmText={finalSubmitMutation.isPending ? 'Submitting...' : 'Confirm & Lock Scores'}
           busy={finalSubmitMutation.isPending}
           onClose={() => setConfirmFinalSubmit(false)}
-          onConfirm={() => finalSubmitMutation.mutate()}
+          actions={
+            <>
+              <Button
+                variant="primary"
+                onClick={() => finalSubmitMutation.mutate()}
+                disabled={finalSubmitMutation.isPending}
+              >
+                {finalSubmitMutation.isPending ? 'Submitting...' : 'Confirm & Lock Scores'}
+              </Button>
+            </>
+          }
         >
           <p style={{ margin: '0 0 10px', fontSize: 14, color: '#334155', lineHeight: 1.55 }}>
             Once submitted, your SkillCam scores will be <strong>permanently locked</strong> and the employer will be notified to review your application.

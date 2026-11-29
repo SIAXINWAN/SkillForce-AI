@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Application;
+use App\Models\ApplicationAssessmentResult;
 use App\Models\AssessmentModule;
 use App\Models\JobVacancy;
 use App\Models\User;
+use App\Jobs\ProcessGeminiVlmEvaluationJob;
+use App\Services\GeminiEvaluationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -165,7 +168,12 @@ class M3SkillCamVideoVlmTest extends TestCase
             'status' => 'open',
             'closing_date' => now()->addDays(14)->toDateString(),
         ]);
-        $job->assessmentModules()->attach($module->id, ['weight' => 100, 'is_required' => true]);
+        $job->assessmentModules()->attach($module->id, [
+            'weight' => 100,
+            'is_required' => true,
+            'attempt_limit' => 'many',
+            'result_policy' => 'last',
+        ]);
 
         $application = Application::create([
             'job_vacancy_id' => $job->id,
@@ -191,8 +199,242 @@ class M3SkillCamVideoVlmTest extends TestCase
 
         $submitResponse->assertStatus(201);
 
-        // Verify stored video file
-        $files = Storage::disk('public')->files('evidence/videos');
-        $this->assertNotEmpty($files);
+        $result = ApplicationAssessmentResult::where('application_id', $application->id)
+            ->where('assessment_module_id', $module->id)
+            ->firstOrFail();
+        $cameraVideoPath = $result->raw_result['video_path'];
+        $this->assertStringEndsWith('.webm', $cameraVideoPath);
+
+        // A phone-uploaded MP4 can retake a camera-recorded WebM.
+        $uploadRetake = $this->actingAs($student, 'sanctum')
+            ->post("/api/student/applications/{$application->id}/assessment-results", [
+                'assessment_module_id' => $module->id,
+                'video' => UploadedFile::fake()->create('phone-upload.mp4', 512, 'video/mp4'),
+            ], ['Accept' => 'application/json']);
+        $uploadRetake->assertStatus(201);
+
+        $uploadedVideoPath = $result->fresh()->raw_result['video_path'];
+        $this->assertStringEndsWith('.mp4', $uploadedVideoPath);
+        $this->assertNotSame($cameraVideoPath, $uploadedVideoPath);
+
+        // The next camera recording is also accepted, and remains the current attempt.
+        $cameraRetake = $this->actingAs($student, 'sanctum')
+            ->post("/api/student/applications/{$application->id}/assessment-results", [
+                'assessment_module_id' => $module->id,
+                'video' => UploadedFile::fake()->create('camera-retake.webm', 512, 'video/webm'),
+            ], ['Accept' => 'application/json']);
+        $cameraRetake->assertStatus(201);
+
+        $latestResult = $result->fresh();
+        $latestVideoPath = $latestResult->raw_result['video_path'];
+        $this->assertStringEndsWith('.webm', $latestVideoPath);
+        $this->assertSame('pending_review', $latestResult->raw_result['sop_verification_status']);
+        $this->assertNull($latestResult->skillcam_score);
+        $this->assertNull($latestResult->passed);
+        $this->assertNotSame($uploadedVideoPath, $latestVideoPath);
+        Storage::disk('public')->assertExists($cameraVideoPath);
+        Storage::disk('public')->assertExists($uploadedVideoPath);
+        Storage::disk('public')->assertExists($latestVideoPath);
+
+        $staleEvaluation = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+            $result->id,
+            $module->id,
+            [],
+            [],
+            [],
+            $cameraVideoPath
+        );
+        $this->assertNull($staleEvaluation);
+        $this->assertSame($latestVideoPath, $result->fresh()->raw_result['video_path']);
+
+        GeminiEvaluationService::evaluateVideo($module, $uploadedVideoPath);
+        Http::assertSent(function ($request) {
+            $headers = array_change_key_case($request->headers(), CASE_LOWER);
+            return ($headers['x-goog-upload-header-content-type'][0] ?? null) === 'video/mp4';
+        });
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/v1beta/models/')
+            && data_get($request->data(), 'contents.0.parts.0.fileData.mimeType') === 'video/mp4');
+        Http::assertSent(fn ($request) => str_contains(
+            (string) data_get($request->data(), 'contents.0.parts.1.text'),
+            'output a separate action_timeline entry for every requested number'
+        ));
+    }
+
+    public function test_video_vlm_sop_omissions_fail_even_when_the_numeric_score_passes(): void
+    {
+        Storage::fake('public');
+        config(['skillforce.gemini.api_key' => 'test-api-key']);
+        config(['skillforce.gemini.model' => 'gemini-3.5-flash']);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/upload/v1beta/files*' => Http::response(
+                ['file' => ['uri' => 'https://generativelanguage.googleapis.com/v1beta/files/finger-demo', 'name' => 'files/finger-demo', 'state' => 'ACTIVE']],
+                200,
+                ['X-Goog-Upload-URL' => 'https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=finger-demo']
+            ),
+            'generativelanguage.googleapis.com/v1beta/models/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode([
+                            'overall_rating' => 'Good',
+                            'summary' => 'Candidate skipped several required numbers.',
+                            'action_timeline' => [
+                                ['timestamp' => '00:02', 'action_sentence' => 'Candidate shows fingers 2 and 4.', 'status' => 'compliant'],
+                                ['timestamp' => '00:05', 'action_sentence' => 'Candidate skips required numbers.', 'status' => 'missing_step'],
+                            ],
+                            'sop_verification' => [
+                                'steps_completed' => ['Show fingers 2, 4, 5, 7, 8, 10'],
+                                'steps_missing' => ['Show fingers 1, 3, 6, 9'],
+                                'sequence_correct' => false,
+                                'violations' => ['Required counting steps were skipped.'],
+                            ],
+                            'vlm_quality_score' => 72.0,
+                        ]),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $company = $this->createCompany();
+        $student = $this->createStudent();
+        $module = AssessmentModule::create([
+            'owner_company_id' => $company->id,
+            'ai_model_id' => null,
+            'name' => 'Show fingers 1 to 10',
+            'instruction' => 'Show every number from 1 to 10 in sequence.',
+            'evaluation_engine' => 'video_vlm',
+            'assessment_type' => 'sop_sequence',
+            'sop_sequence' => array_map(fn ($number) => "Show finger {$number}", range(1, 10)),
+            'scoring_rubrics' => [],
+            'duration_seconds' => 20,
+            'pass_threshold' => 70,
+            'status' => 'active',
+        ]);
+        $job = JobVacancy::create([
+            'company_id' => $company->id,
+            'title' => 'Practical Skills Assessor',
+            'description' => 'Assess sequential practical tasks.',
+            'requirements' => 'Follow required task steps.',
+            'location' => 'Penang',
+            'employment_type' => 'full_time',
+            'status' => 'open',
+            'closing_date' => now()->addDays(14)->toDateString(),
+        ]);
+        $job->assessmentModules()->attach($module->id, ['weight' => 100, 'is_required' => true]);
+        $application = Application::create([
+            'job_vacancy_id' => $job->id,
+            'student_id' => $student->id,
+            'status' => 'pending',
+        ]);
+        $videoPath = 'evidence/videos/finger-count.webm';
+        Storage::disk('public')->put($videoPath, 'fake-video-content');
+        $result = ApplicationAssessmentResult::create([
+            'application_id' => $application->id,
+            'assessment_module_id' => $module->id,
+            'prediction_confidence' => 0,
+            'skillcam_score' => null,
+            'passed' => null,
+            'raw_result' => [
+                'engine' => 'video_vlm',
+                'vlm_status' => 'processing',
+                'video_path' => $videoPath,
+            ],
+        ]);
+
+        $evaluated = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+            $result->id,
+            $module->id,
+            [],
+            [],
+            [],
+            $videoPath
+        );
+
+        $this->assertNotNull($evaluated);
+        $this->assertSame(72.0, (float) $evaluated->skillcam_score);
+        $this->assertFalse($evaluated->passed);
+        $this->assertSame('completed', $evaluated->raw_result['vlm_status']);
+        $this->assertFalse($evaluated->raw_result['sop_verification']['sequence_correct']);
+    }
+
+    public function test_video_vlm_fallback_requires_manual_scoring_and_uses_the_pass_threshold(): void
+    {
+        config(['skillforce.gemini.api_key' => null]);
+
+        $company = $this->createCompany();
+        $student = $this->createStudent();
+        $module = AssessmentModule::create([
+            'owner_company_id' => $company->id,
+            'ai_model_id' => null,
+            'name' => 'Manual Review Assessment',
+            'instruction' => 'Demonstrate the required task.',
+            'evaluation_engine' => 'video_vlm',
+            'assessment_type' => 'single_action',
+            'duration_seconds' => 20,
+            'pass_threshold' => 70,
+            'status' => 'active',
+        ]);
+        $job = JobVacancy::create([
+            'company_id' => $company->id,
+            'title' => 'Video Review Tester',
+            'description' => 'Review video tasks',
+            'requirements' => 'Practical demonstration',
+            'location' => 'Penang',
+            'employment_type' => 'full_time',
+            'status' => 'open',
+            'closing_date' => now()->addDays(14)->toDateString(),
+        ]);
+        $job->assessmentModules()->attach($module->id, ['weight' => 100, 'is_required' => true]);
+        $application = Application::create([
+            'job_vacancy_id' => $job->id,
+            'student_id' => $student->id,
+            'status' => 'pending',
+        ]);
+        $result = ApplicationAssessmentResult::create([
+            'application_id' => $application->id,
+            'assessment_module_id' => $module->id,
+            'prediction_confidence' => 0,
+            'skillcam_score' => null,
+            'passed' => null,
+            'raw_result' => [
+                'engine' => 'video_vlm',
+                'vlm_status' => 'processing',
+                'video_path' => 'evidence/videos/demo.webm',
+            ],
+        ]);
+
+        $result = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+            $result->id,
+            $module->id,
+            [],
+            [],
+            [],
+            'evidence/videos/demo.webm'
+        );
+
+        $this->assertNull($result->skillcam_score);
+        $this->assertNull($result->passed);
+        $this->assertSame('pending_review', $result->raw_result['vlm_status']);
+        $this->assertNull($application->fresh()->job_match_percent);
+
+        $this->actingAs($company, 'sanctum')
+            ->patchJson("/api/company/applications/{$application->id}/assessment-results/{$result->id}/review", [
+                'score' => 70,
+                'decision' => 'failed',
+            ])
+            ->assertStatus(422);
+
+        $reviewResponse = $this->actingAs($company, 'sanctum')
+            ->patchJson("/api/company/applications/{$application->id}/assessment-results/{$result->id}/review", [
+                'score' => 70,
+                'decision' => 'passed',
+            ]);
+
+        $reviewResponse->assertOk()
+            ->assertJsonPath('data.assessment_results.0.vlm_status', 'completed')
+            ->assertJsonPath('data.assessment_results.0.skillcam_score', 70)
+            ->assertJsonPath('data.assessment_results.0.passed', true)
+            ->assertJsonPath('data.assessment_results.0.manual_review.decision', 'passed')
+            ->assertJsonPath('data.job_match_percent', 70);
     }
 }

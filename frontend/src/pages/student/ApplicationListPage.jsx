@@ -30,7 +30,7 @@ export default function ApplicationListPage() {
                     event.stopPropagation();
                     navigate(`/student/applications/${row.id}`);
                   }}
-                  style={{ border: 0, padding: 0, background: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontWeight: 600 }}
+                  style={{ border: 0, padding: 0, background: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontWeight: 600, textAlign: 'left' }}
                 >
                   {row.job?.title || '-'}
                 </button>
