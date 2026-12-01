@@ -133,7 +133,12 @@ export default function JobListPage() {
         {loading ? (
           <div className="empty-state">Loading...</div>
         ) : (
-          <Table columns={columns} rows={rows} emptyText="No job vacancies found" />
+          <Table
+            columns={columns}
+            rows={rows}
+            emptyText="No job vacancies found"
+            onRowClick={(r) => navigate(`/company/jobs/${r.id}`, { state: { job: r } })}
+          />
         )}
         <Pagination pagination={pagination} onPageChange={changePage} />
       </Card>

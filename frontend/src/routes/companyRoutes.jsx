@@ -3,6 +3,7 @@ import { Route } from 'react-router-dom';
 const TrainerPage = lazyRoute(() => import('../pages/company/TrainerPage'));
 const DashboardPage = lazyRoute(() => import('../pages/common/DashboardPage'));
 const JobListPage = lazyRoute(() => import('../pages/company/JobListPage'));
+const JobDetailPage = lazyRoute(() => import('../pages/company/JobDetailPage'));
 const JobFormPage = lazyRoute(() => import('../pages/company/JobFormPage'));
 const ApplicantListPage = lazyRoute(() => import('../pages/company/ApplicantListPage'));
 const ApplicantDetailsPage = lazyRoute(() => import('../pages/company/ApplicantDetailsPage'));
@@ -32,9 +33,11 @@ const AchievementDetailPage = lazyRoute(() => import('../pages/company/Achieveme
 
 export function preloadCompanyRoute(path) {
   if (path === '/company/applications/:id') return ApplicantDetailsPage.preload();
+  if (path === '/company/jobs') {
+    return Promise.all([JobListPage.preload(), JobDetailPage.preload()]);
+  }
   const routes = {
     '/company': DashboardPage,
-    '/company/jobs': JobListPage,
     '/company/applications': CandidateJobsPage,
     '/company/ai-models/train': TrainerPage,
     '/company/ai-models': CompanyAiModelListPage,
@@ -55,6 +58,7 @@ export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
   <Route key="jobs" path="jobs" element={<JobListPage />} />,
   <Route key="jobs-new" path="jobs/new" element={<JobFormPage />} />,
+  <Route key="jobs-detail" path="jobs/:id" element={<JobDetailPage />} />,
   <Route key="jobs-edit" path="jobs/:id/edit" element={<JobFormPage />} />,
   <Route key="applicants" path="jobs/:id/applications" element={<ApplicantListPage />} />,
   <Route key="applicant-details" path="applications/:id" element={<ApplicantDetailsPage />} />,
