@@ -12,6 +12,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -70,7 +71,27 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             return null;
         }
 
+        $lock = Cache::lock("gemini-vlm-evaluation:{$resultId}", 180);
+        if (! $lock->get()) {
+            return null;
+        }
+
         try {
+            $result = ApplicationAssessmentResult::with('application.jobVacancy.assessmentModules')->find($resultId);
+            $module = AssessmentModule::find($moduleId);
+
+            if (! $result || ! $module) {
+                return null;
+            }
+
+            if ($videoPath !== null && ($result->raw_result['video_path'] ?? null) !== $videoPath) {
+                return null;
+            }
+
+            if (in_array($result->raw_result['vlm_status'] ?? null, ['completed', 'pending_review', 'fallback'], true)) {
+                return $result;
+            }
+
             // Route to the appropriate evaluation engine
             $isVideoVlm = $module->usesVideoVlm() && ! empty($videoPath);
 
@@ -338,6 +359,8 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             ]);
 
             return $result->fresh();
+        } finally {
+            $lock->release();
         }
     }
 

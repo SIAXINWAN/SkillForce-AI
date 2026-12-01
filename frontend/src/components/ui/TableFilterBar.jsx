@@ -59,7 +59,6 @@ export default function TableFilterBar({
               value={filter.value}
               min={filter.min}
               max={filter.max}
-              min={filter.min}
               step={filter.step}
               onChange={(event) => filter.onChange(event.target.value)}
             />

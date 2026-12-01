@@ -6,7 +6,7 @@ import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
 import { collectSuggestions } from '../../utils/suggestions';
 import {
-    Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
+    Alert, Badge, Button, Card, PageHeader, Pagination, Table, TableFilterBar,
 } from '../../components/ui';
 
 const STATUS_FILTER = [
@@ -120,58 +120,18 @@ export default function ReceiptListPage() {
             } />
             <Alert>{displayedError}</Alert>
             <Card>
-                <div className="filter-bar" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                    <Input
-                        label="Search"
-                        name="search"
-                        placeholder="Search by assignment title or student name"
-                        value={searchText}
-                        suggestions={receiptSuggestions}
-                        onSelectSuggestion={(val) => setSearchText(val)}
-                        onChange={(e) => setSearchText(e.target.value)}
-                        style={{ flex: '1 1 220px', minWidth: 200 }}
-                    />
-                    <Input
-                        label="Expense Date From"
-                        name="start_date"
-                        type="date"
-                        value={startDate}
-                        max={endDate || undefined}
-                        onChange={(e) => setStartDate(e.target.value)}
-                        style={{ flex: '0 1 170px', minWidth: 150 }}
-                    />
-                    <Input
-                        label="Expense Date To"
-                        name="end_date"
-                        type="date"
-                        value={endDate}
-                        min={startDate || undefined}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        style={{ flex: '0 1 170px', minWidth: 150 }}
-                    />
-                    <Select
-                        label="Status"
-                        name="status"
-                        value={statusFilter}
-                        options={STATUS_FILTER}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        style={{ flex: '0 1 170px', minWidth: 150 }}
-                    />
-                    {(searchText || startDate || endDate || statusFilter) && (
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
-                                setSearchText('');
-                                setStartDate('');
-                                setEndDate('');
-                                setStatusFilter('');
-                                setPage(1);
-                            }}
-                        >
-                            Clear
-                        </Button>
-                    )}
-                </div>
+                <TableFilterBar
+                    searchValue={searchText}
+                    searchPlaceholder="Search receipts, tasks or workers"
+                    searchSuggestions={receiptSuggestions}
+                    onSearchChange={(value) => { setPage(1); setSearchText(value); }}
+                    onSelectSuggestion={(value) => { setPage(1); setSearchText(value); }}
+                    filters={[
+                        { name: 'start_date', type: 'date', value: startDate, placeholder: 'Expense date from', max: endDate || undefined, onChange: (value) => { setPage(1); setStartDate(value); } },
+                        { name: 'end_date', type: 'date', value: endDate, placeholder: 'Expense date to', min: startDate || undefined, onChange: (value) => { setPage(1); setEndDate(value); } },
+                        { name: 'status', value: statusFilter, options: STATUS_FILTER, placeholder: 'Receipt status', onChange: (value) => { setPage(1); setStatusFilter(value); } },
+                    ]}
+                />
                 {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (

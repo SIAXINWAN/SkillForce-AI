@@ -7,6 +7,7 @@ export default function Modal({
   onClose,
   onConfirm,
   confirmText = 'Confirm',
+  cancelText = 'Cancel',
   confirmVariant = 'primary',
   busy = false,
   size = 'md',
@@ -51,7 +52,7 @@ export default function Modal({
               <>
                 {onClose && (
                   <Button onClick={onClose} disabled={busy}>
-                    Cancel
+                    {cancelText}
                   </Button>
                 )}
                 {onConfirm && (

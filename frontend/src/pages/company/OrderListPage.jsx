@@ -2,10 +2,9 @@ import {useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
 import {companyOrdersQuery} from '../../queries/navigationQueries';
-import useDebouncedValue from '../../hooks/useDebouncedValue';
 import {parseApiError} from '../../utils/apiError';
 import {collectSuggestions} from '../../utils/suggestions';
-import {Alert, Badge, Button, Card, Input, PageHeader, Select, Table} from '../../components/ui';
+import {Alert, Badge, Button, Card, PageHeader, Table, TableFilterBar} from '../../components/ui';
 
 const STATUS_FILTER = [
     {value: '', label: 'All statuses'},
@@ -20,10 +19,9 @@ export default function OrderListPage() {
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [page, setPage] = useState(1);
-    const debouncedSearch = useDebouncedValue(searchText, 120);
     const {data, isLoading: loading, isFetching, error: queryError} = useQuery(
         {
-            ...companyOrdersQuery(debouncedSearch, statusFilter, page),
+            ...companyOrdersQuery(searchText, statusFilter, page),
             placeholderData: (previous) => previous,
         }
     );
@@ -44,16 +42,13 @@ export default function OrderListPage() {
             <Alert>{error}</Alert>
 
             <Card>
-                <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16}}>
-                    <Input name="search" placeholder="Search by title or client name" value={searchText}
-                           onChange={(e) => { setPage(1); setSearchText(e.target.value); }}
-                           suggestions={orderSuggestions}
-                           style={{flex: 1, minWidth: 200}}/>
-                    <Select name="status" value={statusFilter}
-                            options={STATUS_FILTER}
-                            onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }}
-                            style={{flex: 1, minWidth: 150}}/>
-                </div>
+                <TableFilterBar
+                    searchValue={searchText}
+                    searchPlaceholder="Search client orders or clients"
+                    searchSuggestions={orderSuggestions}
+                    onSearchChange={(value) => { setPage(1); setSearchText(value); }}
+                    filters={[{ name: 'status', value: statusFilter, options: STATUS_FILTER, placeholder: 'Order status', onChange: (value) => { setPage(1); setStatusFilter(value); } }]}
+                />
                 {isFetching && !loading && (
                     <div role="status" style={{fontSize: 12, color: '#706f6c', marginBottom: 8}}>
                         Updating results…

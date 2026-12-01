@@ -1,18 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import usePagedList from '../../hooks/usePagedList';
-import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { APPLICATION_STATUSES } from '../../utils/options';
 import { formatDate } from '../../utils/format';
 import { collectSuggestions } from '../../utils/suggestions';
-import { Alert, Badge, Card, Input, PageHeader, Pagination, Select, Table } from '../../components/ui';
+import { Alert, Badge, Card, PageHeader, Pagination, Table, TableFilterBar } from '../../components/ui';
 
 export default function ApplicantListPage() {
   const { id } = useParams(); const navigate = useNavigate();
-  const [search, setSearch] = useState('');
   const [knownRows, setKnownRows] = useState([]);
-  const debouncedSearch = useDebouncedValue(search, 120);
-  const isFirstRun = useRef(true);
   const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
     `/company/jobs/${id}/applications`,
     { search: '', status: '' }
@@ -28,14 +24,6 @@ export default function ApplicantListPage() {
     }
   }, [rows]);
 
-  useEffect(() => {
-    if (isFirstRun.current) {
-      isFirstRun.current = false;
-      return;
-    }
-    updateFilters({ search: debouncedSearch });
-  }, [debouncedSearch]);
-
   const suggestions = useMemo(
     () => collectSuggestions(knownRows, [(r) => r.student?.name]),
     [knownRows]
@@ -46,20 +34,14 @@ export default function ApplicantListPage() {
       <PageHeader title="Job Applicants" />
       <Alert>{error}</Alert>
       <Card>
-        <form className="filter-bar" onSubmit={(event) => { event.preventDefault(); updateFilters({ search }); }}>
-          <Input
-            placeholder="Search student name"
-            value={search}
-            suggestions={suggestions}
-            onSelectSuggestion={(val) => {
-              setSearch(val);
-              updateFilters({ search: val });
-            }}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <Select value={filters.status} onChange={(event) => updateFilters({ status: event.target.value })} options={[{ value: '', label: 'All statuses' }, ...APPLICATION_STATUSES]} />
-          <button type="submit" className="btn">Search</button>
-        </form>
+        <TableFilterBar
+          searchValue={filters.search}
+          searchPlaceholder="Search candidates"
+          searchSuggestions={suggestions}
+          onSearchChange={(value) => updateFilters({ search: value })}
+          onSelectSuggestion={(value) => updateFilters({ search: value })}
+          filters={[{ name: 'status', value: filters.status, options: [{ value: '', label: 'All statuses' }, ...APPLICATION_STATUSES], placeholder: 'Application status', onChange: (value) => updateFilters({ status: value }) }]}
+        />
         {loading ? <div className="empty-state">Loading applicants...</div> : <Table columns={[
           { key: 'student', header: 'Student', sortType: 'string', sortValue: (row) => row.student?.name, render: (row) => row.student?.name || '-' },
           { key: 'programme', header: 'Institution / Programme', render: (row) => `${row.student?.institution || '-'} / ${row.student?.programme || '-'}` },

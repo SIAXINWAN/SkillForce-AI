@@ -5,7 +5,7 @@ import usePagedList from '../../hooks/usePagedList';
 import { useNotifications } from '../../context/NotificationContext';
 import { parseApiError } from '../../utils/apiError';
 import { formatDateTime } from '../../utils/format';
-import { Alert, Button, Card, EmptyState, PageHeader, Pagination, Select } from '../../components/ui';
+import { Alert, Button, Card, EmptyState, PageHeader, Pagination, TableFilterBar } from '../../components/ui';
 
 const FILTER_OPTIONS = [
   { value: '', label: 'All notifications' },
@@ -92,14 +92,7 @@ export default function NotificationsPage() {
       <Alert>{error || list.error}</Alert>
 
       <Card>
-        <div style={{ maxWidth: 220, marginBottom: 12 }}>
-          <Select
-            name="unread"
-            value={list.filters.unread}
-            options={FILTER_OPTIONS}
-            onChange={(e) => list.updateFilters({ unread: e.target.value })}
-          />
-        </div>
+        <TableFilterBar filters={[{ name: 'unread', value: list.filters.unread, options: FILTER_OPTIONS, placeholder: 'Notification status', onChange: (value) => list.updateFilters({ unread: value }) }]} />
         {content}
         <Pagination pagination={list.pagination} onPageChange={list.changePage} />
       </Card>

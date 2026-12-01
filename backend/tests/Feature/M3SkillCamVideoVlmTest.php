@@ -15,6 +15,7 @@ use App\Services\GeminiEvaluationService;
 use App\Services\SkillCamInferenceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -442,6 +443,71 @@ class M3SkillCamVideoVlmTest extends TestCase
 
         $unsignedUrl = strtok($signedUrl, '?');
         $this->get($unsignedUrl)->assertForbidden();
+    }
+
+    public function test_gemini_evaluation_does_not_run_while_another_worker_holds_the_lock(): void
+    {
+        Storage::fake('public');
+        Storage::fake('private');
+
+        $company = $this->createCompany();
+        $student = $this->createStudent();
+        $module = AssessmentModule::create([
+            'owner_company_id' => $company->id,
+            'ai_model_id' => null,
+            'name' => 'Locked Evaluation Test',
+            'instruction' => 'Show the requested action.',
+            'evaluation_engine' => 'video_vlm',
+            'assessment_type' => 'single_action',
+            'scoring_rubrics' => [],
+            'duration_seconds' => 10,
+            'pass_threshold' => 70,
+            'status' => 'active',
+        ]);
+        $videoPath = 'evidence/videos/locked-test.webm';
+        $result = $this->createVideoVlmAttempt($module, $company, $student, $videoPath);
+
+        config(['cache.default' => 'array']);
+        Http::fake();
+        $lock = Cache::lock("gemini-vlm-evaluation:{$result->id}", 180);
+        $this->assertTrue($lock->get());
+
+        try {
+            $evaluation = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+                $result->id,
+                $module->id,
+                [],
+                [],
+                [],
+                $videoPath
+            );
+
+            $this->assertNull($evaluation);
+            $this->assertSame('processing', $result->fresh()->raw_result['vlm_status']);
+            Http::assertNothingSent();
+        } finally {
+            $lock->release();
+        }
+
+        $rawResult = $result->fresh()->raw_result;
+        $rawResult['vlm_status'] = 'completed';
+        $result->update([
+            'skillcam_score' => 85,
+            'passed' => true,
+            'raw_result' => $rawResult,
+        ]);
+
+        $completed = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
+            $result->id,
+            $module->id,
+            [],
+            [],
+            [],
+            $videoPath
+        );
+
+        $this->assertSame(85.0, (float) $completed->skillcam_score);
+        Http::assertNothingSent();
     }
 
     public function test_assessment_media_url_is_bound_to_the_current_file_version(): void

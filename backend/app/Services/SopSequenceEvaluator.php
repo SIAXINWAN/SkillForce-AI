@@ -46,24 +46,29 @@ final class SopSequenceEvaluator
 
         $searchIndex = 0;
         $completed = [];
-        foreach ($expected as $step) {
+        $sequenceViolation = false;
+        foreach ($expected as $expectedIndex => $step) {
             for ($index = $searchIndex; $index < count($validSegments); $index++) {
-                if ($validSegments[$index]['label'] === $step) {
+                $label = $validSegments[$index]['label'];
+                if ($label === $step) {
                     $completed[] = $step;
                     $searchIndex = $index + 1;
                     break;
                 }
+                if (in_array($label, array_slice($expected, $expectedIndex + 1), true)) {
+                    $sequenceViolation = true;
+                }
             }
         }
 
-        $compliant = count($completed) === count($expected);
+        $compliant = ! $sequenceViolation && count($completed) === count($expected);
         $violations = [];
-        if (! $compliant) {
+        if ($sequenceViolation) {
+            $violations[] = 'SOP steps were performed out of required sequence';
+        } elseif (! $compliant) {
             $missing = array_diff($expected, $completed);
             if ($missing !== []) {
                 $violations[] = 'Incomplete SOP: missing step(s) '.implode(', ', $missing);
-            } else {
-                $violations[] = 'SOP steps were performed out of required sequence';
             }
         }
 

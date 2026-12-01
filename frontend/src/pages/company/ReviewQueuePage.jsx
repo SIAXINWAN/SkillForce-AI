@@ -5,7 +5,7 @@ import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {collectSuggestions} from '../../utils/suggestions';
 import {
-    Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
+    Alert, Badge, Card, PageHeader, Pagination, Table, TableFilterBar,
 } from '../../components/ui';
 
 const STATUS_OPTIONS = [
@@ -53,10 +53,6 @@ export default function ReviewQueuePage() {
         [knownRows]
     );
 
-    const applyFilters = () => {
-        setPage(1);
-    };
-
     const changePage = (p) => {
         setPage(p);
     };
@@ -76,19 +72,14 @@ export default function ReviewQueuePage() {
             <Alert>{error}</Alert>
 
             <Card>
-                <form className="filter-bar" onSubmit={(e) => {
-                    e.preventDefault();
-                    applyFilters();
-                }}>
-                    <Input name="search" placeholder="Search by task title" value={searchText}
-                           suggestions={taskSuggestions}
-                           onSelectSuggestion={(val) => setSearchText(val)}
-                           onChange={(e) => setSearchText(e.target.value)}/>
-                    <Select name="status" value={statusFilter}
-                            options={STATUS_OPTIONS}
-                            onChange={(e) => setStatusFilter(e.target.value)}/>
-                    <Button type="submit">Filter</Button>
-                </form>
+                <TableFilterBar
+                    searchValue={searchText}
+                    searchPlaceholder="Search task reviews or clients"
+                    searchSuggestions={taskSuggestions}
+                    onSearchChange={(value) => { setPage(1); setSearchText(value); }}
+                    onSelectSuggestion={(value) => { setPage(1); setSearchText(value); }}
+                    filters={[{ name: 'status', value: statusFilter, options: STATUS_OPTIONS, placeholder: 'Task status', onChange: (value) => { setPage(1); setStatusFilter(value); } }]}
+                />
 
                 {loading ? (
                     <div className="empty-state">Loading...</div>

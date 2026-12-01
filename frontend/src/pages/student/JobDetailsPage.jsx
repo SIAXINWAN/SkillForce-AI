@@ -554,7 +554,7 @@ export default function JobDetailsPage() {
         <Modal
           title="Application Submitted"
           confirmText={hasAssessments ? 'Start Assessment Now' : 'View My Application'}
-          cancelText="Back to Job Board"
+          cancelText="Close"
           onClose={() => setSubmittedApp(null)}
           onConfirm={() => {
             if (hasAssessments) {

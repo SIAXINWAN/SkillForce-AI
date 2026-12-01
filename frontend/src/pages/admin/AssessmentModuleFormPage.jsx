@@ -512,7 +512,7 @@ export default function AssessmentModuleFormPage() {
         ]}
         action={
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button variant="secondary" onClick={() => setShowGuide(true)}>Module Handbook</Button>
+            <Button variant="secondary" onClick={() => setShowGuide(true)}>📘 Module Handbook</Button>
             <Button onClick={() => navigate('/admin/assessment-modules')}>Cancel</Button>
           </div>
         }

@@ -77,7 +77,7 @@ class DashboardController extends Controller
         // Ecosystem Overview Breakdown (Students vs Companies)
         $ecosystem = [
             ['name' => 'Students', 'count' => $totalStudents, 'color' => '#3b82f6'],
-            ['name' => 'Companies', 'count' => $totalCompanies, 'color' => '#8b5cf6'],
+            ['name' => 'Companies', 'count' => $totalCompanies, 'color' => '#10b981'],
         ];
 
         // Metric Cards with Interactive Links

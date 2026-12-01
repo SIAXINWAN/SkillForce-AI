@@ -1,20 +1,37 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import usePagedList from '../../hooks/usePagedList';
 import { APPLICATION_STATUSES } from '../../utils/options';
 import { formatDate } from '../../utils/format';
-import { Alert, Badge, Button, Card, PageHeader, Pagination, Table } from '../../components/ui';
+import { Alert, Badge, Button, Card, PageHeader, Pagination, Table, TableFilterBar } from '../../components/ui';
 import { preloadStudentRoute } from '../../routes/studentRoutes';
 import { studentApplicationQuery } from '../../queries/navigationQueries';
+import { collectSuggestions } from '../../utils/suggestions';
 
 export default function ApplicationListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState('');
-  const { items: rows, pagination, loading, error, updateFilters, changePage } = usePagedList(
+  const [knownRows, setKnownRows] = useState([]);
+  const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
     '/student/applications',
-    { status }
+    { status, search: '' }
+  );
+
+  useEffect(() => {
+    if (rows.length > 0) {
+      setKnownRows((previous) => {
+        const byId = new Map(previous.map((row) => [row.id, row]));
+        rows.forEach((row) => byId.set(row.id, row));
+        return Array.from(byId.values());
+      });
+    }
+  }, [rows]);
+
+  const applicationSuggestions = useMemo(
+    () => collectSuggestions(knownRows, [(row) => row.job?.title, (row) => row.job?.company_name]),
+    [knownRows]
   );
 
   const statusTabs = useMemo(() => {
@@ -95,6 +112,13 @@ export default function ApplicationListPage() {
       <PageHeader title="My Applications" />
       <Alert>{error}</Alert>
       <Card>
+        <TableFilterBar
+          searchValue={filters.search}
+          searchPlaceholder="Search jobs or companies"
+          searchSuggestions={applicationSuggestions}
+          onSearchChange={(value) => updateFilters({ search: value })}
+          onSelectSuggestion={(value) => updateFilters({ search: value })}
+        />
         <div
           style={{
             display: 'flex',

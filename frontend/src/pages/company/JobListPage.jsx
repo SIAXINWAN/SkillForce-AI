@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import usePagedList from '../../hooks/usePagedList';
-import useDebouncedValue from '../../hooks/useDebouncedValue';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
@@ -10,7 +9,7 @@ import { EMPLOYMENT_TYPES, JOB_STATUSES, labelOf } from '../../utils/options';
 import { collectSuggestions } from '../../utils/suggestions';
 import { companyAssessmentModulesQuery, companyJobQuery } from '../../queries/companyJobs';
 import {
-  Alert, Badge, Button, Card, Input, Modal, PageHeader, Pagination, Select, Table,
+  Alert, Badge, Button, Card, Modal, PageHeader, Pagination, Table, TableFilterBar,
 } from '../../components/ui';
 
 const STATUS_FILTER = [{ value: '', label: 'All statuses' }, ...JOB_STATUSES];
@@ -18,7 +17,6 @@ const STATUS_FILTER = [{ value: '', label: 'All statuses' }, ...JOB_STATUSES];
 export default function JobListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchText, setSearchText] = useState('');
   const [notice, setNotice] = useState('');
   const [mutationError, setMutationError] = useState('');
   const [toDelete, setToDelete] = useState(null);
@@ -28,8 +26,6 @@ export default function JobListPage() {
     { search: '', status: '' }
   );
   const [knownJobs, setKnownJobs] = useState([]);
-  const debouncedSearch = useDebouncedValue(searchText, 120);
-  const isFirstRun = useRef(true);
 
   useEffect(() => {
     if (rows.length > 0) {
@@ -41,28 +37,10 @@ export default function JobListPage() {
     }
   }, [rows]);
 
-  useEffect(() => {
-    if (isFirstRun.current) {
-      isFirstRun.current = false;
-      return;
-    }
-    updateFilters({ search: debouncedSearch });
-  }, [debouncedSearch]);
-
   const jobSuggestions = useMemo(
     () => collectSuggestions(knownJobs, [(j) => j.title, (j) => j.location]),
     [knownJobs]
   );
-
-  // Set loading in event handlers (not inside the effect)
-  const applySearch = (e) => {
-    e.preventDefault();
-    updateFilters({ search: searchText });
-  };
-
-  const changeStatus = (e) => {
-    updateFilters({ status: e.target.value });
-  };
 
   const confirmDelete = async () => {
     setDeleting(true);
@@ -134,17 +112,14 @@ export default function JobListPage() {
       <Alert>{mutationError || queryError}</Alert>
 
       <Card>
-        <form className="filter-bar" onSubmit={applySearch}>
-          <Input name="search" placeholder="Search by title" value={searchText}
-            suggestions={jobSuggestions}
-            onSelectSuggestion={(val) => {
-              setSearchText(val);
-              updateFilters({ search: val });
-            }}
-            onChange={(e) => setSearchText(e.target.value)} />
-          <Select name="status" value={filters.status} onChange={changeStatus} options={STATUS_FILTER} />
-          <Button type="submit">Search</Button>
-        </form>
+        <TableFilterBar
+          searchValue={filters.search}
+          searchPlaceholder="Search job vacancies"
+          searchSuggestions={jobSuggestions}
+          onSearchChange={(value) => updateFilters({ search: value })}
+          onSelectSuggestion={(value) => updateFilters({ search: value })}
+          filters={[{ name: 'status', value: filters.status, options: STATUS_FILTER, placeholder: 'Job status', onChange: (value) => updateFilters({ status: value }) }]}
+        />
 
         {loading ? (
           <div className="empty-state">Loading...</div>

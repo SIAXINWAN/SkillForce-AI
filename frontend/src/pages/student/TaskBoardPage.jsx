@@ -1,11 +1,12 @@
-import {useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {preloadStudentRoute} from '../../routes/studentRoutes';
 import {studentTaskDetailQuery, studentTasksQuery} from '../../queries/navigationQueries';
 import {parseApiError} from '../../utils/apiError';
+import {collectSuggestions} from '../../utils/suggestions';
 import {
-    Alert, Badge, Card, Input, PageHeader, Pagination, Select, Table,
+    Alert, Badge, Card, PageHeader, Pagination, Table, TableFilterBar,
 } from '../../components/ui';
 
 const TASK_STATUS_FILTER = [
@@ -24,12 +25,28 @@ export default function TaskBoardPage() {
     const [page, setPage] = useState(1);
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
+    const [knownRows, setKnownRows] = useState([]);
     const {data, isLoading: loading, error: queryError} = useQuery(
         studentTasksQuery(page, searchText, statusFilter)
     );
     const rows = data?.items || [];
     const pagination = data?.pagination || null;
     const error = queryError ? parseApiError(queryError).message : '';
+
+    useEffect(() => {
+        if (rows.length > 0) {
+            setKnownRows((previous) => {
+                const byId = new Map(previous.map((row) => [row.id, row]));
+                rows.forEach((row) => byId.set(row.id, row));
+                return Array.from(byId.values());
+            });
+        }
+    }, [rows]);
+
+    const taskSuggestions = useMemo(
+        () => collectSuggestions(knownRows, [(row) => row.title, (row) => row.order?.title, (row) => row.order?.client_name]),
+        [knownRows]
+    );
 
     const changePage = (p) => {
         setPage(p);
@@ -56,18 +73,14 @@ export default function TaskBoardPage() {
             <PageHeader title="My Tasks"/>
             <Alert>{error}</Alert>
             <Card>
-                <div className="filter-bar" style={{display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center'}}>
-                    <Input name="search" placeholder="Search by task title or client name" value={searchText}
-                           onChange={(e) => setSearchText(e.target.value)}
-                           style={{flex: 1, minWidth: 200}}/>
-                    <Select name="status" value={statusFilter}
-                            options={TASK_STATUS_FILTER}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                            style={{flex: 1, minWidth: 150}}/>
-                    <div style={{fontSize: '0.85em', color: '#6B7280'}}>
-                        Cancelled tasks are hidden by default. Use the filter to show them.
-                    </div>
-                </div>
+                <TableFilterBar
+                    searchValue={searchText}
+                    searchPlaceholder="Search tasks or client orders"
+                    searchSuggestions={taskSuggestions}
+                    onSearchChange={(value) => { setPage(1); setSearchText(value); }}
+                    onSelectSuggestion={(value) => { setPage(1); setSearchText(value); }}
+                    filters={[{ name: 'status', value: statusFilter, options: TASK_STATUS_FILTER, placeholder: 'Task status', onChange: (value) => { setPage(1); setStatusFilter(value); } }]}
+                />
                 {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (
@@ -76,6 +89,7 @@ export default function TaskBoardPage() {
                            onRowMouseEnter={prefetchTask}
                            onRowClick={(r) => navigate(`/student/tasks/${r.id}`)}/>
                 )}
+                <div className="table-helper-note">Cancelled tasks are hidden by default. Choose “Cancelled” in the status filter to show them.</div>
                 <Pagination pagination={pagination} onPageChange={changePage} label="tasks"/>
             </Card>
         </>

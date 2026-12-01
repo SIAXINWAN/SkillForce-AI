@@ -5,9 +5,8 @@ import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
 import { collectSuggestions } from '../../utils/suggestions';
-import useDebouncedValue from '../../hooks/useDebouncedValue';
 import {
-    Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
+    Alert, Badge, Button, Card, PageHeader, Pagination, Table, TableFilterBar,
 } from '../../components/ui';
 
 const STATUS_FILTER = [
@@ -27,11 +26,10 @@ export default function ReceiptListPage() {
     const [endDate, setEndDate] = useState('');
     const [knownRows, setKnownRows] = useState([]);
     const [mutationError, setMutationError] = useState('');
-    const debouncedSearch = useDebouncedValue(searchText, 250);
     const filters = {
         page,
         status: statusFilter,
-        search: debouncedSearch,
+        search: searchText,
         start_date: startDate,
         end_date: endDate,
     };
@@ -149,73 +147,17 @@ export default function ReceiptListPage() {
             <PageHeader title="Expense Receipts" />
             <Alert>{error}</Alert>
             <Card>
-                <div className="filter-bar" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                    <Input
-                        label="Search"
-                        name="search"
-                        placeholder="Search by assignment title"
-                        value={searchText}
-                        suggestions={receiptSuggestions}
-                        onSelectSuggestion={(val) => {
-                            setPage(1);
-                            setSearchText(val);
-                        }}
-                        onChange={(e) => {
-                            setPage(1);
-                            setSearchText(e.target.value);
-                        }}
-                        style={{ flex: '1 1 220px', minWidth: 200 }}
-                    />
-                    <Input
-                        label="Expense Date From"
-                        name="start_date"
-                        type="date"
-                        value={startDate}
-                        max={endDate || undefined}
-                        onChange={(e) => {
-                            setPage(1);
-                            setStartDate(e.target.value);
-                        }}
-                        style={{ flex: '0 1 170px', minWidth: 150 }}
-                    />
-                    <Input
-                        label="Expense Date To"
-                        name="end_date"
-                        type="date"
-                        value={endDate}
-                        min={startDate || undefined}
-                        onChange={(e) => {
-                            setPage(1);
-                            setEndDate(e.target.value);
-                        }}
-                        style={{ flex: '0 1 170px', minWidth: 150 }}
-                    />
-                    <Select
-                        label="Status"
-                        name="status"
-                        value={statusFilter}
-                        options={STATUS_FILTER}
-                        onChange={(e) => {
-                            setPage(1);
-                            setStatusFilter(e.target.value);
-                        }}
-                        style={{ flex: '0 1 170px', minWidth: 150 }}
-                    />
-                    {(searchText || startDate || endDate || statusFilter) && (
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
-                                setSearchText('');
-                                setStartDate('');
-                                setEndDate('');
-                                setStatusFilter('');
-                                setPage(1);
-                            }}
-                        >
-                            Clear
-                        </Button>
-                    )}
-                </div>
+                <TableFilterBar
+                    searchValue={searchText}
+                    searchPlaceholder="Search by task name"
+                    searchSuggestions={receiptSuggestions}
+                    onSearchChange={(value) => { setPage(1); setSearchText(value); }}
+                    filters={[
+                        { name: 'start_date', type: 'date', lang: 'en-US', value: startDate, placeholder: 'Expense date from', max: endDate || undefined, onChange: (value) => { setPage(1); setStartDate(value); } },
+                        { name: 'end_date', type: 'date', lang: 'en-US', value: endDate, placeholder: 'Expense date to', min: startDate || undefined, onChange: (value) => { setPage(1); setEndDate(value); } },
+                        { name: 'status', value: statusFilter, options: STATUS_FILTER, placeholder: 'Receipt status', onChange: (value) => { setPage(1); setStatusFilter(value); } },
+                    ]}
+                />
                 {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (

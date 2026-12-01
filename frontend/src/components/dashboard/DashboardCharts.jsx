@@ -193,7 +193,7 @@ export function LineTrendChart({ data = [], title, subtitle }) {
             <span style={{ color: '#475569' }}>Students</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#8b5cf6' }} />
+            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#10b981' }} />
             <span style={{ color: '#475569' }}>Companies</span>
           </div>
         </div>
@@ -207,8 +207,8 @@ export function LineTrendChart({ data = [], title, subtitle }) {
               <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.0" />
             </linearGradient>
             <linearGradient id="companyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.2" />
-              <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0.0" />
+              <stop offset="0%" stopColor="#10b981" stopOpacity="0.2" />
+              <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
             </linearGradient>
           </defs>
 
@@ -245,14 +245,12 @@ export function LineTrendChart({ data = [], title, subtitle }) {
               onFocus={(event) => showPointTooltip(event, 'students', p, i)}
               onBlur={clearPointTooltip}
               style={{ cursor: 'pointer', transition: 'r 140ms ease, filter 140ms ease', filter: hoveredPoint === `s-${i}` ? 'drop-shadow(0 1px 3px rgba(15, 23, 42, 0.45))' : 'none' }}
-            >
-              <title>{`${p.label}: Students ${p.val}`}</title>
-            </circle>
+            />
           ))}
 
           {/* Company Area & Line */}
           <path d={makeArea(companyPoints)} fill="url(#companyGrad)" opacity={hoveredPoint?.startsWith('s-') ? 0.25 : 1} />
-          <path d={makePath(companyPoints)} fill="none" stroke="#8b5cf6" strokeWidth="2.5" strokeLinecap="round" opacity={hoveredPoint?.startsWith('s-') ? 0.35 : 1} />
+          <path d={makePath(companyPoints)} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" opacity={hoveredPoint?.startsWith('s-') ? 0.35 : 1} />
           {companyPoints.map((p, i) => (
             <circle
               key={`c-${i}`}
@@ -260,7 +258,7 @@ export function LineTrendChart({ data = [], title, subtitle }) {
               cx={p.x}
               cy={p.y}
               r={hoveredPoint === `c-${i}` ? 6 : 3.5}
-              fill="#8b5cf6"
+              fill="#10b981"
               stroke="#fff"
               strokeWidth="2"
               tabIndex="0"
@@ -270,9 +268,7 @@ export function LineTrendChart({ data = [], title, subtitle }) {
               onFocus={(event) => showPointTooltip(event, 'companies', p, i)}
               onBlur={clearPointTooltip}
               style={{ cursor: 'pointer', transition: 'r 140ms ease, filter 140ms ease', filter: hoveredPoint === `c-${i}` ? 'drop-shadow(0 1px 3px rgba(15, 23, 42, 0.45))' : 'none' }}
-            >
-              <title>{`${p.label}: Companies ${p.val}`}</title>
-            </circle>
+            />
           ))}
 
           {/* X Axis labels */}
@@ -283,7 +279,6 @@ export function LineTrendChart({ data = [], title, subtitle }) {
           ))}
         </svg>
       </div>
-      <ChartTooltip tooltip={tooltip} />
     </div>
   );
 }
@@ -371,7 +366,6 @@ export function FunnelBarChart({ stages = [], title, subtitle, onStageClick }) {
           );
         })}
       </div>
-      <ChartTooltip tooltip={tooltip} />
     </div>
   );
 }
@@ -402,7 +396,7 @@ export function DonutProgressChart({ items = [], title, subtitle, totalLabel = '
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
-          <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ overflow: 'visible' }}>
             <circle
               cx={size / 2}
               cy={size / 2}
@@ -458,9 +452,7 @@ export function DonutProgressChart({ items = [], title, subtitle, totalLabel = '
                       filter: isHovered ? 'drop-shadow(0 1px 3px rgba(15, 23, 42, 0.4))' : 'none',
                       transition: 'stroke-width 140ms ease, opacity 140ms ease, filter 140ms ease',
                     }}
-                  >
-                    <title>{`${name}: ${item.count} (${percent}%)`}</title>
-                  </circle>
+                  />
                 );
               })}
           </svg>
@@ -476,10 +468,28 @@ export function DonutProgressChart({ items = [], title, subtitle, totalLabel = '
               alignItems: 'center',
               justifyContent: 'center',
               pointerEvents: 'none',
+              padding: '0 16px',
+              textAlign: 'center',
             }}
           >
-            <span style={{ fontSize: '20px', fontWeight: 700, color: '#0f172a' }}>{total}</span>
-            <span style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase' }}>{totalLabel}</span>
+            {hoveredSegment !== null && items[hoveredSegment] ? (
+              <>
+                <span style={{ fontSize: '20px', fontWeight: 700, color: items[hoveredSegment].color || '#0f172a', lineHeight: 1.1 }}>
+                  {items[hoveredSegment].count}
+                </span>
+                <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#334155', marginTop: 2, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {items[hoveredSegment].name || items[hoveredSegment].label}
+                </span>
+                <span style={{ fontSize: '10px', color: '#64748b' }}>
+                  {total > 0 ? `${((items[hoveredSegment].count / total) * 100).toFixed(1)}%` : '0.0%'}
+                </span>
+              </>
+            ) : (
+              <>
+                <span style={{ fontSize: '20px', fontWeight: 700, color: '#0f172a' }}>{total}</span>
+                <span style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase' }}>{totalLabel}</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -525,7 +535,6 @@ export function DonutProgressChart({ items = [], title, subtitle, totalLabel = '
           ))}
         </div>
       </div>
-      <ChartTooltip tooltip={tooltip} />
     </div>
   );
 }

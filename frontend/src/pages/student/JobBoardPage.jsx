@@ -152,8 +152,8 @@ export default function JobBoardPage() {
               Hide Applied
             </label>
 
-            {(filters.search || activeExtraFilterCount > 0 || filters.hide_applied) && (
-              <Button type="button" variant="secondary" onClick={clearFilters} style={{ height: 38 }}>Clear</Button>
+            {(activeExtraFilterCount > 0 || filters.hide_applied) && (
+              <button type="button" className="table-filter-reset" onClick={clearFilters}>Reset</button>
             )}
           </div>
 
