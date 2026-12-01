@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { listVideoInputs, waitForCameraFrame } from '../../utils/cameraDevices';
-import { Alert, Button, Card } from '../ui';
+import { Alert, Button, Card, InfoButton } from '../ui';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -661,9 +661,11 @@ export default function SkillCamVideoRunner({
           )}
 
           {phase === 'ready' && !submitError && (
-            <div style={{ fontSize: '13px', color: '#64748b', lineHeight: 1.5, padding: '8px 12px', background: '#f5f3ff', borderRadius: 8, border: '1px solid #ede9fe' }}>
-              <strong>How this works:</strong> Click <strong>&quot;Start Video Assessment&quot;</strong>, perform the full task clearly in front of the camera, and click finish when done. Gemini AI will analyze your video timeline sentence-by-sentence.
-            </div>
+            <InfoButton title="Video Assessment Guide" label="How it works">
+              <p style={{ margin: 0 }}>
+                Click <strong>&quot;Start Video Assessment&quot;</strong>, perform the full task clearly in front of the camera, and click finish when done. Gemini AI will analyze your video timeline sentence-by-sentence.
+              </p>
+            </InfoButton>
           )}
 
           {submitError && (
