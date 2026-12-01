@@ -4,6 +4,7 @@ import client from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../utils/apiError';
 import { Alert, Button, Card, Input, PageHeader, Textarea } from '../../components/ui';
+import { MALAYSIAN_INSTITUTIONS } from '../../utils/malaysianInstitutions';
 
 const EMPTY_PROFILE = {
   name: '',
@@ -118,7 +119,16 @@ export default function ProfilePage() {
               <Input label="Full Name" name="name" required value={form.name || ''} onChange={onChange} error={fieldError('name')} />
               <Input label="Email" name="email" type="email" value={form.email || ''} disabled title="Registered account email cannot be changed" />
               <Input label="Phone" name="phone" required value={form.phone || ''} onChange={onChange} error={fieldError('phone')} />
-              <Input label="Institution" name="institution" required value={form.institution || ''} onChange={onChange} error={fieldError('institution')} />
+              <Input
+                label="Institution"
+                name="institution"
+                placeholder="Search or type your institution name"
+                required
+                value={form.institution || ''}
+                suggestions={MALAYSIAN_INSTITUTIONS}
+                onChange={onChange}
+                error={fieldError('institution')}
+              />
               <Input label="Programme" name="programme" required value={form.programme || ''} onChange={onChange} error={fieldError('programme')} />
               <Input label="Graduation Year" name="graduation_year" type="number" value={form.graduation_year || ''} onChange={onChange} error={fieldError('graduation_year')} />
             </div>
