@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import client from '../../api/client';
-import { parseApiError } from '../../utils/apiError';
+import usePagedList from '../../hooks/usePagedList';
 import {
     Alert, Badge, Button, Card, Modal, PageHeader, Pagination,
 } from '../../components/ui';
@@ -10,11 +9,13 @@ import {
 export default function PortfolioPage() {
     const navigate = useNavigate();
     const { user } = useAuth();
-    const [badges, setBadges] = useState([]);
-    const [pagination, setPagination] = useState(null);
-    const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const {
+        items: badges,
+        pagination,
+        loading,
+        error,
+        changePage,
+    } = usePagedList('/student/badges');
     const [notice, setNotice] = useState('');
     const [shareOpen, setShareOpen] = useState(false);
 
@@ -25,31 +26,6 @@ export default function PortfolioPage() {
         const apiBase = cleanBase.replace(/\/api$/, '');
         const cleanPath = filePath.replace(/^\//, '');
         return `${apiBase}/storage/${cleanPath}`;
-    };
-
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/student/badges', {
-                params: { page },
-            });
-            setBadges(res.data.data.items || []);
-            setPagination(res.data.data.pagination);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
-
-    const changePage = (p) => {
-        setPage(p);
-        setLoading(true);
     };
 
     const copyToClipboard = (text) => {
