@@ -1169,7 +1169,9 @@ h2 { font-size: 16px; margin: 0; }
   width: 540px;
   max-width: 95vw;
   max-height: 90vh;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--color-surface);
   border-radius: var(--radius);
   padding: var(--space-4);
@@ -1182,9 +1184,7 @@ h2 { font-size: 16px; margin: 0; }
   width: 1040px;
 }
 .modal-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1218,8 +1218,13 @@ h2 { font-size: 16px; margin: 0; }
   background: #f3f4f6;
   color: #111827;
 }
-.modal-body { margin: var(--space-3) 0; }
-.modal-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: var(--space-3) 0;
+  overflow-y: auto;
+}
+.modal-actions { display: flex; flex: 0 0 auto; justify-content: flex-end; gap: var(--space-2); }
 
 .module-row {
   display: flex;
