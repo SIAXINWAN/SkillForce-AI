@@ -89,7 +89,6 @@ export default function PortfolioPage() {
                     </div>
                 }
             />
-            <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
             <Card>
                 {loading ? (
@@ -184,6 +183,7 @@ export default function PortfolioPage() {
                                 Copy Link
                             </Button>
                         </div>
+                        <Alert type="success">{notice}</Alert>
 
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
                             <a
