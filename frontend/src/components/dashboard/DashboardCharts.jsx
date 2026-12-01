@@ -470,6 +470,7 @@ export function DonutProgressChart({ items = [], title, subtitle, totalLabel = '
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
+              pointerEvents: 'none',
             }}
           >
             <span style={{ fontSize: '20px', fontWeight: 700, color: '#0f172a' }}>{total}</span>
