@@ -31,7 +31,12 @@ final class AssessmentMediaUrl
         return URL::temporarySignedRoute(
             'assessment-media.show',
             now()->addMinutes(30),
-            ['result' => $result->id, 'asset' => $asset, 'index' => $index]
+            [
+                'result' => $result->id,
+                'asset' => $asset,
+                'index' => $index,
+                'version' => hash('sha256', $path),
+            ]
         );
     }
 }

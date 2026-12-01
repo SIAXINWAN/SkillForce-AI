@@ -21,6 +21,11 @@ class AssessmentMediaController extends Controller
         };
 
         abort_unless(is_string($path) && $path !== '', 404);
+        abort_unless(
+            is_string($request->query('version'))
+                && hash_equals($request->query('version'), hash('sha256', $path)),
+            404
+        );
         $disk = Storage::disk('private')->exists($path) ? Storage::disk('private') : Storage::disk('public');
         abort_unless($disk->exists($path), 404);
 

@@ -444,6 +444,45 @@ class M3SkillCamVideoVlmTest extends TestCase
         $this->get($unsignedUrl)->assertForbidden();
     }
 
+    public function test_assessment_media_url_is_bound_to_the_current_file_version(): void
+    {
+        Storage::fake('public');
+        Storage::fake('private');
+
+        $company = $this->createCompany();
+        $student = $this->createStudent();
+        $module = AssessmentModule::create([
+            'owner_company_id' => $company->id,
+            'ai_model_id' => null,
+            'name' => 'Versioned Media Test',
+            'instruction' => 'Show the requested action.',
+            'evaluation_engine' => 'video_vlm',
+            'assessment_type' => 'single_action',
+            'scoring_rubrics' => [],
+            'duration_seconds' => 10,
+            'pass_threshold' => 70,
+            'status' => 'active',
+        ]);
+        $oldVideoPath = 'evidence/videos/old-attempt.webm';
+        $result = $this->createVideoVlmAttempt($module, $company, $student, $oldVideoPath);
+        Storage::disk('private')->put($oldVideoPath, 'old video bytes');
+        $oldUrl = AssessmentMediaUrl::for($result, 'video');
+        $this->assertNotNull($oldUrl);
+
+        $newVideoPath = 'evidence/videos/new-attempt.webm';
+        Storage::disk('private')->put($newVideoPath, 'new video bytes');
+        $result->update([
+            'raw_result' => array_merge($result->raw_result, ['video_path' => $newVideoPath]),
+        ]);
+
+        $this->get($oldUrl)->assertNotFound();
+
+        $newUrl = AssessmentMediaUrl::for($result->fresh(), 'video');
+        $this->assertNotNull($newUrl);
+        $response = $this->get($newUrl)->assertOk();
+        $this->assertSame('new video bytes', $response->baseResponse->getFile()->getContent());
+    }
+
     public function test_teachable_machine_assessment_queues_server_inference_and_rejects_client_scores(): void
     {
         Storage::fake('private');

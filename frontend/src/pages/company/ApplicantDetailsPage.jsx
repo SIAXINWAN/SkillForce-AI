@@ -160,6 +160,7 @@ export default function ApplicantDetailsPage() {
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [proofEvidence, setProofEvidence] = useState(null);
+  const [loadingProofModuleId, setLoadingProofModuleId] = useState(null);
   const [manualReviewScore, setManualReviewScore] = useState('');
   const [savingManualReview, setSavingManualReview] = useState(false);
   const [manualReviewError, setManualReviewError] = useState('');
@@ -290,6 +291,31 @@ export default function ApplicantDetailsPage() {
     && parsedManualReviewScore <= 100;
   const manualReviewThreshold = Number(proofEvidence?.pass_threshold ?? 70);
   const manualReviewWouldPass = hasManualReviewScore && parsedManualReviewScore >= manualReviewThreshold;
+
+  const openVisualProof = async (result) => {
+    setLoadingProofModuleId(result.assessment_module_id);
+    setProofEvidence(null);
+    setError('');
+    try {
+      const response = await client.get(`/company/applications/${id}`);
+      const freshApplication = response.data.data;
+      const freshResult = freshApplication.assessment_results?.find(
+        (assessmentResult) => assessmentResult.assessment_module_id === result.assessment_module_id
+      );
+      if (!freshResult) {
+        setError('The assessment result is no longer available. Refresh the page and try again.');
+        return;
+      }
+
+      setData(freshApplication);
+      queryClient.setQueryData(companyApplicationQuery(id).queryKey, freshApplication);
+      setProofEvidence(freshResult);
+    } catch (err) {
+      setError(parseApiError(err).message);
+    } finally {
+      setLoadingProofModuleId(null);
+    }
+  };
 
   const submitManualReview = async (decision) => {
     if (!proofEvidence || !hasManualReviewScore) return;
@@ -726,7 +752,7 @@ export default function ApplicantDetailsPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 260, flex: '1 1 320px' }}>
                   <div
                     style={{ position: 'relative', flexShrink: 0, cursor: row.evidence_url ? 'pointer' : 'default' }}
-                    onClick={() => row.evidence_url && setProofEvidence(row)}
+                    onClick={() => row.evidence_url && openVisualProof(row)}
                     title={row.evidence_url ? 'Click to inspect visual proof' : undefined}
                   >
                     {row.evidence_url ? (
@@ -866,10 +892,11 @@ export default function ApplicantDetailsPage() {
                   <Button
                     size="sm"
                     variant="primary"
-                    onClick={() => setProofEvidence(row)}
+                    onClick={() => openVisualProof(row)}
+                    disabled={loadingProofModuleId === row.assessment_module_id}
                     style={{ fontWeight: 600, padding: '7px 14px' }}
                   >
-                    View Visual Proof →
+                    {loadingProofModuleId === row.assessment_module_id ? 'Loading...' : 'View Visual Proof →'}
                   </Button>
                 </div>
               </div>
