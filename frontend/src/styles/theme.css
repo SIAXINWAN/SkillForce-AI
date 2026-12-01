@@ -568,24 +568,29 @@ h2 { font-size: 16px; margin: 0; }
 .dashboard-stat-value { font-size: 24px; font-weight: 700; }
 .dashboard-data-tooltip {
   position: fixed;
-  z-index: 2000;
+  z-index: 10000;
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 140px;
   max-width: min(228px, calc(100vw - 16px));
-  padding: 8px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
+  padding: 10px 12px;
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
   background: #fff;
   color: #0f172a;
-  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.2);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
   font-size: 12px;
   line-height: 1.4;
   pointer-events: none;
+  animation: dashboard-tooltip-enter 120ms ease-out;
 }
 .dashboard-data-tooltip strong { font-weight: 700; }
 .dashboard-data-tooltip span { color: #475569; }
+@keyframes dashboard-tooltip-enter {
+  from { opacity: 0; transform: translateY(3px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 .dashboard-chart-point:focus-visible {
   outline: none;
   stroke: #0f172a;

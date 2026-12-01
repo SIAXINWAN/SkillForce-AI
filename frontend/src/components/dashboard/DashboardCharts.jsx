@@ -1,22 +1,26 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 
 function getTooltipPosition(event) {
   const bounds = event.currentTarget.getBoundingClientRect();
+  const chartBounds = event.currentTarget.closest('.dashboard-chart-card')?.getBoundingClientRect();
   const clientX = event.clientX || bounds.left + bounds.width / 2;
   const clientY = event.clientY || bounds.top + bounds.height / 2;
   const width = Math.min(228, window.innerWidth - 16);
   const height = 72;
+  const spaceBelowChart = chartBounds ? chartBounds.bottom - clientY : window.innerHeight - clientY;
+  const top = spaceBelowChart < height + 16 ? clientY - height - 12 : clientY + 12;
 
   return {
     left: Math.max(8, Math.min(clientX + 12, window.innerWidth - width - 8)),
-    top: Math.max(8, Math.min(clientY + 12, window.innerHeight - height - 8)),
+    top: Math.max(8, Math.min(top, window.innerHeight - height - 8)),
   };
 }
 
 function ChartTooltip({ tooltip }) {
   if (!tooltip) return null;
 
-  return (
+  return createPortal(
     <div
       className="dashboard-data-tooltip"
       role="tooltip"
@@ -24,7 +28,8 @@ function ChartTooltip({ tooltip }) {
     >
       <strong>{tooltip.title}</strong>
       <span>{tooltip.detail}</span>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -176,7 +181,7 @@ export function LineTrendChart({ data = [], title, subtitle }) {
   };
 
   return (
-    <div style={{ background: '#fff', padding: '20px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
+    <div className="dashboard-chart-card" style={{ background: '#fff', padding: '20px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>{title}</h3>
@@ -295,7 +300,7 @@ export function FunnelBarChart({ stages = [], title, subtitle, onStageClick }) {
   const maxCount = Math.max(...stages.map((s) => s.count), 1);
 
   return (
-    <div style={{ background: '#fff', padding: '20px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
+    <div className="dashboard-chart-card" style={{ background: '#fff', padding: '20px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
       <div style={{ marginBottom: 16 }}>
         <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>{title}</h3>
         {subtitle && <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#64748b' }}>{subtitle}</p>}
@@ -389,7 +394,7 @@ export function DonutProgressChart({ items = [], title, subtitle, totalLabel = '
   let accumulatedPercent = 0;
 
   return (
-    <div style={{ background: '#fff', padding: '20px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
+    <div className="dashboard-chart-card" style={{ background: '#fff', padding: '20px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
       <div style={{ marginBottom: 14 }}>
         <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>{title}</h3>
         {subtitle && <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#64748b' }}>{subtitle}</p>}
