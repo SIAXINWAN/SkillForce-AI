@@ -1,43 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, PageHeader, Textarea,
+    Alert, Badge, Button, Card, DetailPageShell, PageHeader, Textarea,
 } from '../../components/ui';
-import { formatDateTime } from '../../utils/format';
+import { formatDate, formatDateTime } from '../../utils/format';
 import Modal from '../../components/ui/Modal';
 
 export default function ReceiptDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
-    const [receipt, setReceipt] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const { data: fetchedReceipt, isLoading, isError, error: queryError, refetch } = useQuery({
+        queryKey: ['company-receipt', id],
+        queryFn: async () => (await client.get(`/company/receipts/${id}`)).data.data,
+    });
+    const [receiptOverride, setReceiptOverride] = useState(null);
+    const receipt = receiptOverride || fetchedReceipt;
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [rejectOpen, setRejectOpen] = useState(false);
     const [rejectNotes, setRejectNotes] = useState('');
     const [rejectSaving, setRejectSaving] = useState(false);
     const [approving, setApproving] = useState(false);
-
-    useEffect(() => {
-        let isMounted = true;
-        const loadReceipt = async () => {
-            try {
-                const res = await client.get(`/company/receipts/${id}`);
-                if (isMounted) {
-                    setReceipt(res.data.data);
-                    setError('');
-                }
-            } catch (err) {
-                if (isMounted) setError(parseApiError(err).message);
-            } finally {
-                if (isMounted) setLoading(false);
-            }
-        };
-        loadReceipt();
-        return () => { isMounted = false; };
-    }, [id]);
 
     const downloadReceipt = async () => {
         try {
@@ -94,7 +80,7 @@ export default function ReceiptDetailPage() {
         try {
             const res = await client.patch(`/company/receipts/${id}/approve`, {});
             setNotice('Receipt approved.');
-            setReceipt(res.data.data);
+            setReceiptOverride(res.data.data);
         } catch (err) {
             setError(parseApiError(err).message);
         } finally {
@@ -110,7 +96,7 @@ export default function ReceiptDetailPage() {
                 company_notes: rejectNotes,
             });
             setNotice('Receipt rejected.');
-            setReceipt(res.data.data);
+            setReceiptOverride(res.data.data);
             setRejectOpen(false);
             setRejectNotes('');
         } catch (err) {
@@ -120,8 +106,7 @@ export default function ReceiptDetailPage() {
         }
     };
 
-    if (loading) return <div className="empty-state">Loading...</div>;
-    if (!receipt) return <div className="empty-state">Receipt not found.</div>;
+    if (isLoading || isError || !receipt) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !receipt)} error={isError ? parseApiError(queryError).message : 'Receipt not found.'} onRetry={refetch} />;
 
     const canApproveOrReject = receipt.status === 'pending';
 
@@ -142,7 +127,7 @@ export default function ReceiptDetailPage() {
                 <p><strong>Assignment:</strong> {receipt.title ?? receipt.assignment_id ?? '-'}</p>
                 <p><strong>Student:</strong> {receipt.student?.name ?? '-'}</p>
                 <p><strong>Amount:</strong> RM {Number(receipt.amount || 0).toFixed(2)}</p>
-                <p><strong>Expense Date:</strong> {receipt.expense_date ?? '-'}</p>
+                <p><strong>Expense Date:</strong> {formatDate(receipt.expense_date)}</p>
                 <p><strong>Description:</strong> {receipt.description ?? '-'}</p>
                 <p><strong>Status:</strong> <Badge status={receipt.status} /></p>
                 {receipt.company_notes && (

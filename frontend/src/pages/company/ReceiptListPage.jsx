@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import { collectSuggestions } from '../../utils/suggestions';
 import {
     Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
@@ -17,16 +19,24 @@ const STATUS_FILTER = [
 
 export default function ReceiptListPage() {
     const navigate = useNavigate();
-    const [rows, setRows] = useState([]);
-    const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [knownRows, setKnownRows] = useState([]);
+
+    const filters = {page, status: statusFilter, search: searchText, start_date: startDate, end_date: endDate};
+    const {data, isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['/company/receipts', filters],
+        queryFn: async () => (await client.get('/company/receipts', {params: filters})).data.data,
+        staleTime: 3 * 60 * 1000,
+        placeholderData: (previous) => previous,
+    });
+    const rows = data?.items || [];
+    const pagination = data?.pagination || null;
+    const displayedError = error || (queryError ? parseApiError(queryError).message : '');
 
     useEffect(() => {
         if (rows.length > 0) {
@@ -43,29 +53,8 @@ export default function ReceiptListPage() {
         [knownRows]
     );
 
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/company/receipts', {
-                params: { page, status: statusFilter, search: searchText, start_date: startDate, end_date: endDate },
-            });
-            setRows(res.data.data.items || []);
-            setPagination(res.data.data.pagination);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page, statusFilter, searchText, startDate, endDate]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
-
     const changePage = (p) => {
         setPage(p);
-        setLoading(true);
     };
 
     const downloadProof = async (paymentId, proofFile) => {
@@ -98,7 +87,7 @@ export default function ReceiptListPage() {
         { key: 'title', header: 'Assignment' },
         { key: 'student_name', header: 'Worker' },
         { key: 'amount', header: 'Amount', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
-        { key: 'expense_date', header: 'Expense Date', render: (r) => r.expense_date ?? '-' },
+        { key: 'expense_date', header: 'Expense Date', render: (r) => formatDate(r.expense_date) },
         { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
         {
             key: 'actions',
@@ -129,7 +118,7 @@ export default function ReceiptListPage() {
                     Pay Receipts
                 </Button>
             } />
-            <Alert>{error}</Alert>
+            <Alert>{displayedError}</Alert>
             <Card>
                 <div className="filter-bar" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                     <Input

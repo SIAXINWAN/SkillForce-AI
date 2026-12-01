@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { parseApiError } from '../../utils/apiError';
+import { formatDateTime } from '../../utils/format';
 import { ResumeUpload } from '../../components/resume';
-import { Alert, Badge, Button, Card, CreativeLoader, PageHeader, Table } from '../../components/ui';
+import { Alert, Badge, Button, Card, DetailPageShell, PageHeader, Table } from '../../components/ui';
 import { studentApplicationQuery } from '../../queries/navigationQueries';
 
 export default function ApplicationDetailsPage() {
@@ -17,34 +18,21 @@ export default function ApplicationDetailsPage() {
     data: application,
     isLoading: loading,
     error: queryError,
+    refetch,
   } = useQuery({
     ...studentApplicationQuery(id),
     placeholderData: location.state?.application || cachedApplication,
   });
   const error = queryError ? parseApiError(queryError).message : '';
 
-  if (loading) {
-    return (
-      <>
-        <PageHeader
-          title="Application Details"
-          breadcrumbs={[{ label: 'My Applications', to: '/student/applications' }, { label: 'Application Details' }]}
-        />
-        {error ? <Alert>{error}</Alert> : <CreativeLoader message="Loading application details..." />}
-      </>
-    );
-  }
-  if (!application) {
-    return (
-      <>
-        <PageHeader
-          title="Application Details"
-          breadcrumbs={[{ label: 'My Applications', to: '/student/applications' }, { label: 'Application Details' }]}
-        />
-        <Alert>{error || 'Application not found.'}</Alert>
-      </>
-    );
-  }
+  if (loading || queryError || !application) return (
+    <DetailPageShell
+      isLoading={loading}
+      isError={Boolean(queryError) || (!loading && !application)}
+      error={error || 'Application not found.'}
+      onRetry={refetch}
+    />
+  );
 
   const hasAssessmentResults = (application.assessment_results || []).length > 0;
   const requiresAssessment = Boolean(application.job?.has_assessment_modules) || hasAssessmentResults;
@@ -53,16 +41,7 @@ export default function ApplicationDetailsPage() {
   const formatInterviewDate = (isoStr) => {
     if (!isoStr) return '';
     try {
-      const d = new Date(isoStr);
-      return d.toLocaleString('en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      });
+      return formatDateTime(isoStr);
     } catch {
       return isoStr;
     }

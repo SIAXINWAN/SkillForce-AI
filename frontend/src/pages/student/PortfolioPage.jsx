@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
 import {
-    Alert, Badge, Button, Card, CreativeLoader, Modal, PageHeader, Pagination,
+    Alert, Badge, Button, Card, Modal, PageHeader, Pagination,
 } from '../../components/ui';
 
     const TABS = [
@@ -94,7 +95,12 @@ export default function PortfolioPage() {
             <Alert>{error}</Alert>
             <Card>
                 {loading ? (
-                    <CreativeLoader message="Loading portfolio achievements..." />
+                    <div role="status" aria-label="Loading portfolio" style={{ minHeight: 180, display: 'grid', placeItems: 'center', color: '#64748b' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                            <span className="inline-loading-spinner" aria-hidden="true" />
+                            Loading portfolio...
+                        </span>
+                    </div>
                 ) : badges.length === 0 ? (
                     <div className="empty-state">No achievements yet.</div>
                 ) : (
@@ -148,7 +154,7 @@ export default function PortfolioPage() {
                                     <span style={{ fontSize: 12, color: '#666' }}>{b.file_type?.toUpperCase()}</span>
                                 </div>
                                 <div style={{ fontSize: 13, color: '#666', marginTop: 4 }}>
-                                    {b.company?.name ?? 'Issuer'} · {b.issued_at ? b.issued_at.slice(0, 10) : '-'}
+                                    {b.company?.name ?? 'Issuer'} · {formatDate(b.issued_at)}
                                 </div>
                             </div>
                         ))}

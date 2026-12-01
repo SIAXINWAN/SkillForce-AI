@@ -2,6 +2,7 @@ import {useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
 import {companyOrdersQuery} from '../../queries/navigationQueries';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import {parseApiError} from '../../utils/apiError';
 import {collectSuggestions} from '../../utils/suggestions';
 import {Alert, Badge, Button, Card, Input, PageHeader, Select} from '../../components/ui';
@@ -18,8 +19,12 @@ export default function OrderListPage() {
     const navigate = useNavigate();
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
-    const {data, isLoading: loading, error: queryError} = useQuery(
-        companyOrdersQuery(searchText, statusFilter)
+    const debouncedSearch = useDebouncedValue(searchText, 120);
+    const {data, isLoading: loading, isFetching, error: queryError} = useQuery(
+        {
+            ...companyOrdersQuery(debouncedSearch, statusFilter),
+            placeholderData: (previous) => previous,
+        }
     );
     const orders = useMemo(() => data?.items || [], [data?.items]);
     const error = queryError ? parseApiError(queryError).message : '';
@@ -48,6 +53,11 @@ export default function OrderListPage() {
                             onChange={(e) => setStatusFilter(e.target.value)}
                             style={{flex: 1, minWidth: 150}}/>
                 </div>
+                {isFetching && !loading && (
+                    <div role="status" style={{fontSize: 12, color: '#706f6c', marginBottom: 8}}>
+                        Updating results…
+                    </div>
+                )}
 
                 {loading ? (
                     <div className="empty-state">Loading...</div>

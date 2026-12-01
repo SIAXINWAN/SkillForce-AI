@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useMemo, useState } from 'react';
+import DelayedRouteFallback from './DelayedRouteFallback';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
@@ -395,13 +396,7 @@ export default function AppLayout() {
 
       <main className="content">
         <ErrorBoundary>
-          <Suspense fallback={(
-            <div role="status" aria-label="Loading page" style={{ padding: 24 }}>
-              <div style={{ height: 28, width: '42%', marginBottom: 20, borderRadius: 6, background: '#e2e8f0' }} />
-              <div style={{ height: 120, marginBottom: 16, borderRadius: 10, background: '#f1f5f9' }} />
-              <div style={{ height: 220, borderRadius: 10, background: '#f1f5f9' }} />
-            </div>
-          )}>
+          <Suspense fallback={<DelayedRouteFallback />}>
             <Outlet />
           </Suspense>
         </ErrorBoundary>

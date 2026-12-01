@@ -1,5 +1,6 @@
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {collectSuggestions} from '../../utils/suggestions';
@@ -19,15 +20,23 @@ const STATUS_OPTIONS = [
 
 export default function ReviewQueuePage() {
     const navigate = useNavigate();
-    const [rows, setRows] = useState([]);
-    const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [notice] = useState('');
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [knownRows, setKnownRows] = useState([]);
+
+    const {data, isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['/company/reviews', {page, search: searchText, status: statusFilter}],
+        queryFn: async () => (await client.get('/company/reviews', {
+            params: {page, search: searchText, status: statusFilter},
+        })).data.data,
+        staleTime: 3 * 60 * 1000,
+        placeholderData: (previous) => previous,
+    });
+    const rows = data?.items || [];
+    const pagination = data?.pagination || null;
+    const error = queryError ? parseApiError(queryError).message : '';
 
     useEffect(() => {
         if (rows.length > 0) {
@@ -44,34 +53,11 @@ export default function ReviewQueuePage() {
         [knownRows]
     );
 
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/company/reviews', {
-                params: {page, search: searchText, status: statusFilter},
-            });
-            setRows(res.data.data.items);
-            setPagination(res.data.data.pagination);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page, searchText, statusFilter]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
-
     const applyFilters = () => {
         setPage(1);
-        setLoading(true);
-        load();
     };
 
     const changePage = (p) => {
-        setLoading(true);
         setPage(p);
     };
 

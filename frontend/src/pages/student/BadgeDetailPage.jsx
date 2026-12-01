@@ -1,39 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import {
-    Alert, Badge, Button, Card, PageHeader,
+    Alert, Badge, Button, Card, DetailPageShell, PageHeader,
 } from '../../components/ui';
 
 export default function BadgeDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
     const { user } = useAuth();
-    const [badge, setBadge] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const { data: badge, isLoading, isError, error: queryError, refetch } = useQuery({
+        queryKey: ['student-badge', id],
+        queryFn: async () => (await client.get(`/student/badges/${id}`)).data.data,
+    });
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
-
-    useEffect(() => {
-        let isMounted = true;
-        const loadBadge = async () => {
-            try {
-                const res = await client.get(`/student/badges/${id}`);
-                if (isMounted) {
-                    setBadge(res.data.data);
-                    setError('');
-                }
-            } catch (err) {
-                if (isMounted) setError(parseApiError(err).message);
-            } finally {
-                if (isMounted) setLoading(false);
-            }
-        };
-        loadBadge();
-        return () => { isMounted = false; };
-    }, [id]);
 
     const imageUrl = (filePath) => {
         if (!filePath) return null;
@@ -78,9 +63,7 @@ export default function BadgeDetailPage() {
         }
     };
 
-    if (loading) return <div className="empty-state">Loading...</div>;
-    if (error) return <div className="empty-state">{error}</div>;
-    if (!badge) return <div className="empty-state">Badge not found.</div>;
+    if (isLoading || isError || !badge) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !badge)} error={isError ? parseApiError(queryError).message : 'Badge not found.'} onRetry={refetch} />;
 
     return (
         <>
@@ -130,7 +113,7 @@ export default function BadgeDetailPage() {
                         <p><strong>Description:</strong> {badge.description}</p>
                         {badge.feedback && <p><strong>Feedback:</strong> {badge.feedback}</p>}
                         <p><strong>Issuer:</strong> {badge.company?.name ?? '-'}</p>
-                        <p><strong>Issued At:</strong> {badge.issued_at ? badge.issued_at.slice(0, 10) : '-'}</p>
+                        <p><strong>Issued At:</strong> {formatDate(badge.issued_at)}</p>
                         <p><strong>Verification Hash:</strong> {badge.verification_hash}</p>
 
                         {badge.file_path && (
@@ -171,7 +154,7 @@ export default function BadgeDetailPage() {
                     <p><strong>Description:</strong> {badge.description}</p>
                     {badge.feedback && <p><strong>Feedback:</strong> {badge.feedback}</p>}
                     <p><strong>Issuer:</strong> {badge.company?.name ?? '-'}</p>
-                    <p><strong>Issued At:</strong> {badge.issued_at ? badge.issued_at.slice(0, 10) : '-'}</p>
+                    <p><strong>Issued At:</strong> {formatDate(badge.issued_at)}</p>
                     <p><strong>Verification Hash:</strong> {badge.verification_hash}</p>
 
                     {badge.file_path && (

@@ -1,9 +1,11 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
+import {formatDate} from '../../utils/format';
 import {
-    Alert, Badge, Breadcrumbs, Button, Card, Modal, Table,
+    Alert, Badge, Breadcrumbs, Button, Card, DetailPageShell, Modal, Table,
 } from '../../components/ui';
 
 const safeString = (val, fallback = '-') => {
@@ -25,47 +27,32 @@ const formatGradYear = (year) => {
 export default function WorkerDetailPage() {
     const {id} = useParams();
     const navigate = useNavigate();
-    const [worker, setWorker] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const {data: worker, isLoading, isError, error: queryError, refetch} = useQuery({
+        queryKey: ['company-worker', id],
+        queryFn: async () => (await client.get(`/company/workers/${id}`)).data.data,
+    });
+    const [actionError, setActionError] = useState('');
     const [notice, setNotice] = useState('');
     const [saving, setSaving] = useState(false);
     const [terminateModal, setTerminateModal] = useState(false);
     const [confirmText, setConfirmText] = useState('');
     const [reactivateModal, setReactivateModal] = useState(false);
 
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get(`/company/workers/${id}`);
-            setWorker(res.data.data);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [id]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
-
     const handleTerminate = async () => {
         if (confirmText !== 'confirm') {
-            setError('Type "confirm" to terminate.');
+            setActionError('Type "confirm" to terminate.');
             return;
         }
         setSaving(true);
-        setError('');
+        setActionError('');
         try {
             await client.patch(`/company/workers/${id}`, {status: 'inactive', availability: 'unavailable'});
             setNotice('Worker terminated.');
             setTerminateModal(false);
             setConfirmText('');
-            load();
+            refetch();
         } catch (err) {
-            setError(parseApiError(err).message);
+            setActionError(parseApiError(err).message);
         } finally {
             setSaving(false);
         }
@@ -73,14 +60,14 @@ export default function WorkerDetailPage() {
 
     const handleReactivate = async () => {
         setSaving(true);
-        setError('');
+        setActionError('');
         try {
             await client.patch(`/company/workers/${id}`, {status: 'active', availability: 'available'});
             setNotice('Worker reactivated.');
             setReactivateModal(false);
-            load();
+            refetch();
         } catch (err) {
-            setError(parseApiError(err).message);
+            setActionError(parseApiError(err).message);
         } finally {
             setSaving(false);
         }
@@ -109,9 +96,7 @@ export default function WorkerDetailPage() {
         ))
         : <span style={{color: '#666'}}>-</span>;
 
-    if (loading) return <div style={{padding: 20}}>Loading worker...</div>;
-    if (error) return <div style={{padding: 20, color: '#dc2626'}}>Error: {error}</div>;
-    if (!worker) return <div style={{padding: 20}}>Worker not found.</div>;
+    if (isLoading || isError || !worker) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !worker)} error={isError ? parseApiError(queryError).message : 'Worker not found.'} onRetry={refetch} />;
 
     const canManageWorker = worker.status === 'active' || worker.status === 'inactive';
     const buttonText = worker.employment_type === 'contract'
@@ -152,7 +137,7 @@ export default function WorkerDetailPage() {
             </div>
 
             <Alert type="success">{safeString(notice)}</Alert>
-            <Alert>{safeString(error)}</Alert>
+            <Alert>{safeString(actionError)}</Alert>
 
             <div style={{display: 'flex', gap: 20, flexWrap: 'wrap'}}>
                 <div style={{flex: 3, minWidth: 280}}>
@@ -163,8 +148,8 @@ export default function WorkerDetailPage() {
                         <p><strong>Programme:</strong> {safeString(worker.student?.programme)}</p>
                         <p><strong>Skills:</strong></p>
                         <div style={{marginTop: 4}}>{formattedSkills}</div>
-                        <p><strong>Start Date:</strong> {safeString(worker.start_date)}</p>
-                        <p><strong>End Date:</strong> {safeString(worker.end_date)}</p>
+                        <p><strong>Start Date:</strong> {formatDate(worker.start_date)}</p>
+                        <p><strong>End Date:</strong> {formatDate(worker.end_date)}</p>
                         <p><strong>Estimate Graduate At:</strong> {formatGradYear(worker.student?.graduation_year)}</p>
                         <p><strong>Active Assignments:</strong> {safeString(worker.active_assignments_count)}</p>
                         {canManageWorker && (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import { Alert, Badge, Button, Card, PageHeader } from '../../components/ui';
 
 export default function PortfolioBadgeDetailPage() {
@@ -92,7 +93,7 @@ export default function PortfolioBadgeDetailPage() {
                             <p><strong>Description:</strong> {badge.description}</p>
                             {badge.feedback && <p><strong>Feedback:</strong> {badge.feedback}</p>}
                             <p><strong>Issuer:</strong> {badge.company?.name ?? '-'}</p>
-                            <p><strong>Issued At:</strong> {badge.issued_at ? badge.issued_at.slice(0, 10) : '-'}</p>
+                            <p><strong>Issued At:</strong> {formatDate(badge.issued_at)}</p>
                             <p><strong>Verification Hash:</strong> {badge.verification_hash}</p>
                         </div>
                         <div>

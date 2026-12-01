@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDateTime } from '../../utils/format';
 import { companyApplicationQuery } from '../../queries/navigationQueries';
 import { ResumeFileActions } from '../../components/resume';
-import { Alert, Button, Card, Modal, PageHeader, Textarea } from '../../components/ui';
+import { Alert, Button, Card, DetailPageShell, Modal, PageHeader, Textarea } from '../../components/ui';
 
 function summarizeTimeline(timeline) {
   if (!timeline || timeline.length === 0) return [];
@@ -134,8 +135,7 @@ function formatInterviewTime(isoString) {
   if (!isoString) return '-';
   try {
     const d = new Date(isoString);
-    return d.toLocaleString('en-US', {
-      weekday: 'short',
+    return d.toLocaleString('en-GB', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -153,6 +153,10 @@ export default function ApplicantDetailsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const { data: queriedApplication, isLoading, isError, error: queryError, refetch } = useQuery({
+    ...companyApplicationQuery(id),
+    placeholderData: location.state?.application,
+  });
   const [data, setData] = useState(() => location.state?.application || null);
   const [status, setStatus] = useState('');
   const [notes, setNotes] = useState('');
@@ -160,7 +164,6 @@ export default function ApplicantDetailsPage() {
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [proofEvidence, setProofEvidence] = useState(null);
-  const [loadingProofModuleId, setLoadingProofModuleId] = useState(null);
   const [manualReviewScore, setManualReviewScore] = useState('');
   const [savingManualReview, setSavingManualReview] = useState(false);
   const [manualReviewError, setManualReviewError] = useState('');
@@ -225,31 +228,19 @@ export default function ApplicantDetailsPage() {
   const [interviewDetails, setInterviewDetails] = useState('');
 
   useEffect(() => {
-    let active = true;
-    queryClient.fetchQuery(companyApplicationQuery(id))
-      .then((app) => {
-        if (!active) return;
-        setData(app);
-        setStatus(app.status);
-        setNotes(app.company_notes || '');
-        if (app.interview?.at) {
-          try {
-            setInterviewAt(new Date(app.interview.at).toISOString().slice(0, 16));
-          } catch {
-            setInterviewAt('');
-          }
-        }
-        if (app.interview?.details) {
-          setInterviewDetails(app.interview.details);
-        }
-      })
-      .catch((err) => {
-        if (active) setError(parseApiError(err).message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, queryClient]);
+    if (!queriedApplication) return;
+    setData(queriedApplication);
+    setStatus(queriedApplication.status);
+    setNotes(queriedApplication.company_notes || '');
+    if (queriedApplication.interview?.at) {
+      try {
+        setInterviewAt(new Date(queriedApplication.interview.at).toISOString().slice(0, 16));
+      } catch {
+        setInterviewAt('');
+      }
+    }
+    if (queriedApplication.interview?.details) setInterviewDetails(queriedApplication.interview.details);
+  }, [queriedApplication]);
 
   useEffect(() => {
     setManualReviewScore('');
@@ -292,29 +283,9 @@ export default function ApplicantDetailsPage() {
   const manualReviewThreshold = Number(proofEvidence?.pass_threshold ?? 70);
   const manualReviewWouldPass = hasManualReviewScore && parsedManualReviewScore >= manualReviewThreshold;
 
-  const openVisualProof = async (result) => {
-    setLoadingProofModuleId(result.assessment_module_id);
-    setProofEvidence(null);
+  const openVisualProof = (result) => {
+    setProofEvidence(result);
     setError('');
-    try {
-      const response = await client.get(`/company/applications/${id}`);
-      const freshApplication = response.data.data;
-      const freshResult = freshApplication.assessment_results?.find(
-        (assessmentResult) => assessmentResult.assessment_module_id === result.assessment_module_id
-      );
-      if (!freshResult) {
-        setError('The assessment result is no longer available. Refresh the page and try again.');
-        return;
-      }
-
-      setData(freshApplication);
-      queryClient.setQueryData(companyApplicationQuery(id).queryKey, freshApplication);
-      setProofEvidence(freshResult);
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoadingProofModuleId(null);
-    }
   };
 
   const submitManualReview = async (decision) => {
@@ -545,17 +516,7 @@ export default function ApplicantDetailsPage() {
     }
   };
 
-  if (!data) {
-    return (
-      <>
-        <PageHeader
-          title="Applicant Details"
-          breadcrumbs={[{ label: 'Job Applicants', to: '/company/applicants' }, { label: 'Applicant Details' }]}
-        />
-        {error ? <Alert>{error}</Alert> : <Card><div className="empty-state">Loading applicant details...</div></Card>}
-      </>
-    );
-  }
+  if (isLoading || isError || !data) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !data)} error={isError ? parseApiError(queryError).message : error || 'Applicant not found.'} onRetry={refetch} />;
   const hired = data.status === 'hired';
   const awaitingFinalAssessment = Boolean(data.job?.has_assessment_modules && !data.assessments_submitted_at);
 
@@ -880,7 +841,7 @@ export default function ApplicantDetailsPage() {
                     </div>
 
                     <div style={{ fontSize: '12px', color: '#64748b', marginTop: 4 }}>
-                      {row.completed_at ? new Date(row.completed_at).toLocaleString('en-US') : 'Completed'}
+                      {row.completed_at ? formatDateTime(row.completed_at) : 'Completed'}
                     </div>
 
                     {row.ai_evaluation?.summary && (
@@ -897,10 +858,9 @@ export default function ApplicantDetailsPage() {
                     size="sm"
                     variant="primary"
                     onClick={() => openVisualProof(row)}
-                    disabled={loadingProofModuleId === row.assessment_module_id}
                     style={{ fontWeight: 600, padding: '7px 14px' }}
                   >
-                    {loadingProofModuleId === row.assessment_module_id ? 'Loading...' : 'View Visual Proof →'}
+                    View Visual Proof →
                   </Button>
                 </div>
               </div>

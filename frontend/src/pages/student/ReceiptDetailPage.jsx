@@ -1,38 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card, PageHeader,
+    Alert, Badge, Button, Card, DetailPageShell, PageHeader,
 } from '../../components/ui';
-import { formatDateTime } from '../../utils/format';
+import { formatDate, formatDateTime } from '../../utils/format';
 
 export default function ReceiptDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
-    const [receipt, setReceipt] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const { data: receipt, isLoading, isError, error: queryError, refetch } = useQuery({
+        queryKey: ['student-receipt', id],
+        queryFn: async () => (await client.get(`/student/receipts/${id}`)).data.data,
+    });
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
-
-    useEffect(() => {
-        let isMounted = true;
-        const loadReceipt = async () => {
-            try {
-                const res = await client.get(`/student/receipts/${id}`);
-                if (isMounted) {
-                    setReceipt(res.data.data);
-                    setError('');
-                }
-            } catch (err) {
-                if (isMounted) setError(parseApiError(err).message);
-            } finally {
-                if (isMounted) setLoading(false);
-            }
-        };
-        loadReceipt();
-        return () => { isMounted = false; };
-    }, [id]);
 
     const downloadReceipt = async () => {
         try {
@@ -93,8 +77,7 @@ export default function ReceiptDetailPage() {
         }
     };
 
-    if (loading) return <div className="empty-state">Loading...</div>;
-    if (!receipt) return <div className="empty-state">Receipt not found.</div>;
+    if (isLoading || isError || !receipt) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !receipt)} error={isError ? parseApiError(queryError).message : 'Receipt not found.'} onRetry={refetch} />;
 
     return (
         <>
@@ -112,7 +95,7 @@ export default function ReceiptDetailPage() {
                 <p><strong>Receipt ID:</strong> {receipt.id}</p>
                 <p><strong>Assignment:</strong> {receipt.title ?? receipt.assignment_id ?? '-'}</p>
                 <p><strong>Amount:</strong> RM {Number(receipt.amount || 0).toFixed(2)}</p>
-                <p><strong>Expense Date:</strong> {receipt.expense_date ?? '-'}</p>
+                <p><strong>Expense Date:</strong> {formatDate(receipt.expense_date)}</p>
                 <p><strong>Description:</strong> {receipt.description ?? '-'}</p>
                 <p><strong>Status:</strong> <Badge status={receipt.status} /></p>
                 {receipt.company_notes && (

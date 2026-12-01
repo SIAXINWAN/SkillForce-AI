@@ -3,18 +3,18 @@ import { useNavigate, useParams } from "react-router-dom";
 import client from "../../api/client";
 import { parseApiError } from "../../utils/apiError";
 import { ResumeFileActions } from "../../components/resume";
-import { Alert, Badge, Button, Card, PageHeader } from "../../components/ui";
+import { Alert, Badge, Button, Card, DetailPageShell, PageHeader } from "../../components/ui";
 
 export default function CandidateResumePage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data: application, isLoading: loading, error: queryError } = useQuery({
+  const { data: application, isLoading: loading, error: queryError, refetch } = useQuery({
     queryKey: ["company-application", id],
     queryFn: async () => (await client.get(`/company/applications/${id}`)).data.data,
   });
   const error = queryError ? parseApiError(queryError).message : "";
 
-  if (loading) return <div className="empty-state">Loading...</div>;
+  if (loading || queryError || !application) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !application)} error={error || 'Application not found.'} onRetry={refetch} />;
 
   if (!application) {
     return (

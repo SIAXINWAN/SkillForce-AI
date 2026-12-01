@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
-    Alert, Badge, Breadcrumbs, Button, Card, CreativeLoader,
+    Alert, Badge, Breadcrumbs, Button, Card, DetailPageShell,
 } from '../../components/ui';
 import ProgressLogList from './ProgressLogList';
-import { formatDateTime } from '../../utils/format';
+import { formatDate, formatDateTime } from '../../utils/format';
 import ProgressLogPopup from "./ProgressLogPopup.jsx";
 import { studentTaskDetailQuery } from '../../queries/navigationQueries';
 
@@ -22,33 +22,10 @@ export default function TaskDetailPage() {
         ...studentTaskDetailQuery(id),
     });
     const error = (queryError ? parseApiError(queryError).message : '') || downloadError;
-
-    const [receipts, setReceipts] = useState([]);
-    const [receiptsLoading, setReceiptsLoading] = useState(false);
-
-    useEffect(() => {
-        let isMounted = true;
-
-        const loadReceipts = async () => {
-            setReceiptsLoading(true);
-            try {
-                const res = await client.get(`/student/tasks/${id}/receipts`);
-                if (isMounted) {
-                    setReceipts(res.data?.data?.items || []);
-                }
-            } catch {
-                if (isMounted) setReceipts([]);
-            } finally {
-                if (isMounted) setReceiptsLoading(false);
-            }
-        };
-
-        loadReceipts();
-
-        return () => {
-            isMounted = false;
-        };
-    }, [id]);
+    const {data: receipts = [], isLoading: receiptsLoading} = useQuery({
+        queryKey: ['student-task-receipts', id],
+        queryFn: async () => (await client.get(`/student/tasks/${id}/receipts`)).data?.data?.items || [],
+    });
 
     const handleLogCreated = () => {
         setPopupOpen(false);
@@ -75,8 +52,7 @@ export default function TaskDetailPage() {
         }
     };
 
-    if (loading) return <CreativeLoader fullScreen message="Loading task details & audit logs..." />;
-    if (!data) return <div className="empty-state">Task not found.</div>;
+    if (loading || queryError || !data) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !data)} error={(queryError ? parseApiError(queryError).message : '') || 'Task not found.'} onRetry={refetch} />;
 
     const isLocked = data?.status === 'submitted' || data?.status === 'approved';
     const isWorkerInactive = data?.worker?.status === 'inactive';
@@ -195,7 +171,7 @@ export default function TaskDetailPage() {
                                         {r.description ?? 'No description'}
                                     </p>
                                     <p style={{margin: 2, fontSize: '0.85em', color: '#6B7280'}}>
-                                        RM {Number(r.amount || 0).toFixed(2)} · {r.expense_date ?? '-'}
+                                        RM {Number(r.amount || 0).toFixed(2)} · {formatDate(r.expense_date)}
                                     </p>
                                 </div>
                                 <div style={{display: 'flex', gap: 6, alignItems: 'center'}}>

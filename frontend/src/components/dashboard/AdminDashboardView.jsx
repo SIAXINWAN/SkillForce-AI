@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { LineTrendChart, DonutProgressChart, MetricCard } from './DashboardCharts';
 import { Button, Card } from '../ui';
+import { formatDate } from '../../utils/format';
 
 export default function AdminDashboardView({ data }) {
   const navigate = useNavigate();
@@ -76,7 +77,7 @@ export default function AdminDashboardView({ data }) {
                       width: 32,
                       height: 32,
                       borderRadius: '50%',
-                      background: u.role === 'company' ? '#8b5cf6' : '#3b82f6',
+                      background: u.role === 'company' ? '#10b981' : '#3b82f6',
                       color: '#fff',
                       display: 'flex',
                       alignItems: 'center',
@@ -94,11 +95,11 @@ export default function AdminDashboardView({ data }) {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span className={`badge ${u.role === 'company' ? 'badge-purple' : 'badge-blue'}`}>
+                  <span className={`badge ${u.role === 'company' ? 'badge-green' : 'badge-blue'}`}>
                     {u.role}
                   </span>
                   <span style={{ fontSize: '12px', color: '#94a3b8' }}>
-                    {u.created_at ? new Date(u.created_at).toLocaleDateString() : '-'}
+                    {formatDate(u.created_at)}
                   </span>
                 </div>
               </div>

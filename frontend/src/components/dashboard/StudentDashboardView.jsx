@@ -5,6 +5,7 @@ import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { EMPLOYMENT_TYPES } from '../../utils/options';
 import { MALAYSIA_STATES } from '../../utils/malaysiaLocations';
 import { formatSalaryRange } from '../../utils/salary';
+import { formatDate } from '../../utils/format';
 import { collectSuggestions } from '../../utils/suggestions';
 import { MetricCard } from './DashboardCharts';
 import { Button, Card, Input, Select } from '../ui';
@@ -68,7 +69,7 @@ export default function StudentDashboardView({ data }) {
           employment_type: j.employment_type,
           salary_min: j.salary_min,
           salary_max: j.salary_max,
-          closing_date: j.closing_date || '-',
+          closing_date: formatDate(j.closing_date),
           has_applied: Boolean(j.has_applied),
         }));
         setSearchResults(items);
@@ -105,7 +106,7 @@ export default function StudentDashboardView({ data }) {
         employment_type: j.employment_type,
         salary_min: j.salary_min,
         salary_max: j.salary_max,
-        closing_date: j.closing_date || '-',
+        closing_date: formatDate(j.closing_date),
         has_applied: Boolean(j.has_applied),
       }));
       setSearchResults(items);
@@ -170,7 +171,7 @@ export default function StudentDashboardView({ data }) {
                 </span>
               </div>
               <p className="text-muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
-                Role: <strong style={{ color: '#334155' }}>{worker_stats.job_title}</strong> · Started {worker_stats.start_date}
+                Role: <strong style={{ color: '#334155' }}>{worker_stats.job_title}</strong> · Started {formatDate(worker_stats.start_date)}
               </p>
             </div>
 
@@ -420,7 +421,7 @@ export default function StudentDashboardView({ data }) {
                         {rec.title}
                       </div>
                       <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
-                        {rec.task_title} · {rec.expense_date}
+                        {rec.task_title} · {formatDate(rec.expense_date)}
                       </div>
                     </div>
                     <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>

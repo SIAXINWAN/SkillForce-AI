@@ -6,6 +6,7 @@ import AppLayout from './components/layout/AppLayout';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import CreativeLoader from './components/ui/CreativeLoader';
+import DelayedRouteFallback from './components/layout/DelayedRouteFallback';
 import ComingSoon from './pages/common/ComingSoon';
 import adminRoutes from './routes/adminRoutes';
 import companyRoutes from './routes/companyRoutes';
@@ -35,7 +36,7 @@ export default function App() {
     <ErrorBoundary>
       <AuthProvider>
         <BrowserRouter>
-          <Suspense fallback={<CreativeLoader fullScreen message="Loading page..." />}>
+          <Suspense fallback={<DelayedRouteFallback />}>
             <Routes>
               <Route path="/" element={<RootRedirect />} />
               <Route path="/login" element={<LoginPage />} />

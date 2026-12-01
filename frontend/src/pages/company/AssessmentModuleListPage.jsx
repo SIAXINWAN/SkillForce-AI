@@ -1,37 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDateTime } from '../../utils/format';
 import {
   Alert, Badge, Button, Card, Modal, PageHeader, Table,
 } from '../../components/ui';
 
 export default function CompanyAssessmentModuleListPage() {
   const navigate = useNavigate();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: items = [], isLoading: loading, error: queryError, refetch: loadModules } = useQuery({
+    queryKey: ['company-owned-assessment-modules'],
+    queryFn: async () => (await client.get('/company/owned-assessment-modules')).data.data || [],
+    staleTime: 3 * 60 * 1000,
+  });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [detailModule, setDetailModule] = useState(null);
-
-  const loadModules = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await client.get('/company/owned-assessment-modules');
-      setItems(res.data.data || []);
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadModules();
-  }, []);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
@@ -40,7 +29,7 @@ export default function CompanyAssessmentModuleListPage() {
       await client.delete(`/company/owned-assessment-modules/${toDelete.id}`);
       setNotice('Assessment module deleted.');
       setError('');
-      loadModules();
+      await queryClient.invalidateQueries({ queryKey: ['company-owned-assessment-modules'] });
     } catch (err) {
       setNotice('');
       setError(parseApiError(err).message);
@@ -132,7 +121,7 @@ export default function CompanyAssessmentModuleListPage() {
       />
 
       <Alert type="success">{notice}</Alert>
-      <Alert>{error}</Alert>
+      <Alert>{error || (queryError ? parseApiError(queryError).message : '')}</Alert>
 
       <Card>
         <div style={{ marginBottom: 16 }}>
@@ -209,7 +198,7 @@ export default function CompanyAssessmentModuleListPage() {
             </div>
             {detailModule.created_at && (
               <div>
-                <strong>Created At:</strong> {new Date(detailModule.created_at).toLocaleString('en-US')}
+                <strong>Created At:</strong> {formatDateTime(detailModule.created_at)}
               </div>
             )}
           </div>

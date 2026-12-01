@@ -10,6 +10,7 @@ import {
 import { parseApiError } from '../../utils/apiError';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { collectSuggestions } from '../../utils/suggestions';
+import { formatDate } from '../../utils/format';
 import { Alert, Badge, Button, Card, Input, PageHeader, Select, Table } from '../../components/ui';
 
 const STAGE_SUMMARY_LABELS = {
@@ -205,7 +206,7 @@ export default function CandidateJobsPage() {
         width: '16%',
         render: (r) => (
           <span style={{ fontSize: '12.5px', color: '#64748b', whiteSpace: 'nowrap' }}>
-            {r.created_at ? new Date(r.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
+            {formatDate(r.created_at)}
           </span>
         ),
       },

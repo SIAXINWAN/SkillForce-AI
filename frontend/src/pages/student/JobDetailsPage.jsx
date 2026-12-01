@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { formatSalaryRange } from '../../utils/salary';
+import { formatDate } from '../../utils/format';
 import { ResumePicker } from '../../components/resume';
-import { Alert, Button, Card, Input, Modal, PageHeader } from '../../components/ui';
+import { Alert, Button, Card, DetailPageShell, Input, Modal, PageHeader } from '../../components/ui';
 import { studentJobQuery } from '../../queries/navigationQueries';
 
 const SCORE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#7c3aed', '#dc2626', '#0891b2'];
@@ -15,10 +16,10 @@ function formatClosingMeta(closingDate) {
   const target = new Date(`${closingDate}T23:59:59`);
   const now = new Date();
   const diffDays = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
-  if (Number.isNaN(diffDays)) return { value: closingDate, sub: null };
-  if (diffDays < 0) return { value: closingDate, sub: 'Closed' };
-  if (diffDays === 0) return { value: closingDate, sub: 'Closes today' };
-  return { value: closingDate, sub: `${diffDays} day${diffDays === 1 ? '' : 's'} left` };
+  if (Number.isNaN(diffDays)) return { value: formatDate(closingDate), sub: null };
+  if (diffDays < 0) return { value: formatDate(closingDate), sub: 'Closed' };
+  if (diffDays === 0) return { value: formatDate(closingDate), sub: 'Closes today' };
+  return { value: formatDate(closingDate), sub: `${diffDays} day${diffDays === 1 ? '' : 's'} left` };
 }
 
 function MetaTile({ icon, iconBg, iconColor, label, value, sub, valueColor }) {
@@ -97,7 +98,7 @@ export default function JobDetailsPage() {
   const [submittedApp, setSubmittedApp] = useState(null);
   const queryClient = useQueryClient();
 
-  const { data: job, isLoading: loading, error: queryError } = useQuery({
+  const { data: job, isLoading: loading, error: queryError, refetch } = useQuery({
     ...studentJobQuery(id),
   });
 
@@ -133,18 +134,7 @@ export default function JobDetailsPage() {
   const saving = applyMutation.isPending;
   const resolvedError = queryError ? parseApiError(queryError).message : error;
 
-  if (loading) return <div className="empty-state">Loading job details...</div>;
-  if (!job) {
-    return (
-      <>
-        <PageHeader
-          title="Job Details"
-          breadcrumbs={[{ label: 'Job Board', to: '/student/jobs' }, { label: 'Job Details' }]}
-        />
-        <Alert>{resolvedError}</Alert>
-      </>
-    );
-  }
+  if (loading || queryError || !job) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !job)} error={resolvedError || 'Job not found.'} onRetry={refetch} />;
 
   const modules = job.assessment_modules || [];
   const hasAssessments = modules.length > 0;

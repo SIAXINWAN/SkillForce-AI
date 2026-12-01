@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import {
     Alert, Badge, Button, Card, PageHeader, Pagination,
 } from '../../components/ui';
@@ -138,7 +139,7 @@ export default function AchievementListPage() {
                                     <span style={{ fontSize: 12, color: '#666' }}>{a.file_type?.toUpperCase()}</span>
                                 </div>
                                 <div style={{ fontSize: 13, color: '#666', marginTop: 4 }}>
-                                    {a.student?.name ?? 'Worker'} · {a.issued_at ? a.issued_at.slice(0, 10) : '-'}
+                                    {a.student?.name ?? 'Worker'} · {formatDate(a.issued_at)}
                                 </div>
                             </div>
                         ))}

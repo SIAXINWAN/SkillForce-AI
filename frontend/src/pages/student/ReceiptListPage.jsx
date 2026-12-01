@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import { collectSuggestions } from '../../utils/suggestions';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import {
@@ -45,6 +46,7 @@ export default function ReceiptListPage() {
             const res = await client.get('/student/receipts', { params: filters });
             return res.data.data;
         },
+        staleTime: 3 * 60 * 1000,
         placeholderData: (previous) => previous,
     });
 
@@ -75,7 +77,7 @@ export default function ReceiptListPage() {
         { key: 'id', header: 'Receipt #' },
         { key: 'title', header: 'Task' },
         { key: 'amount', header: 'Amount', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
-        { key: 'expense_date', header: 'Expense Date', render: (r) => r.expense_date ?? '-' },
+        { key: 'expense_date', header: 'Expense Date', render: (r) => formatDate(r.expense_date) },
         { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
         {
             key: 'actions',

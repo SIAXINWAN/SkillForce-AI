@@ -1,9 +1,10 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Badge, Breadcrumbs, Button, Card, Input, Modal, Select, Textarea,
+    Alert, Badge, Breadcrumbs, Button, Card, DetailPageShell, Input, Modal, Select, Textarea,
 } from '../../components/ui';
 import {formatDateTime} from '../../utils/format';
 
@@ -15,40 +16,25 @@ const DECISIONS = [
 export default function AssignmentDetailPage() {
     const {id} = useParams();
     const navigate = useNavigate();
-    const [assignment, setAssignment] = useState(null);
-    const [logs, setLogs] = useState([]);
-    const [reviews, setReviews] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const {data, isLoading, isError, error: queryError, refetch} = useQuery({
+        queryKey: ['company-assignment-review-detail', id],
+        queryFn: async () => {
+            const [assignmentRes, logsRes] = await Promise.all([
+                client.get(`/company/assignments/${id}`),
+                client.get(`/company/assignments/${id}/progress-log`),
+            ]);
+            return {assignment: assignmentRes.data.data, logs: logsRes.data.data.items || []};
+        },
+    });
+    const assignment = data?.assignment;
+    const logs = data?.logs || [];
+    const reviews = assignment?.reviews || [];
+    const [actionError, setActionError] = useState('');
     const [notice, setNotice] = useState('');
     const [saving, setSaving] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [cancellingModal, setCancellingModal] = useState(false);
     const [form, setForm] = useState({decision: '', feedback: '', rating: ''});
-
-    const load = useCallback(async () => {
-        try {
-            const [aRes, lRes] = await Promise.all([
-                client.get(`/company/assignments/${id}`),
-                client.get(`/company/assignments/${id}/progress-log`),
-            ]);
-            if (aRes.data.data) {
-                setAssignment(aRes.data.data);
-                setReviews(aRes.data.data.reviews || []);
-            }
-            setLogs(lRes.data.data.items || []);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [id]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
 
     const downloadFile = async (fileId, fileName) => {
         try {
@@ -64,7 +50,7 @@ export default function AssignmentDetailPage() {
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
         } catch (err) {
-            setError(parseApiError(err).message);
+            setActionError(parseApiError(err).message);
         }
     };
 
@@ -79,20 +65,20 @@ export default function AssignmentDetailPage() {
 
     const submitReview = async () => {
         if (!form.decision) {
-            setError('Decision is required.');
+            setActionError('Decision is required.');
             return;
         }
         if (form.decision === 'approved' && (!form.rating || Number(form.rating) < 1 || Number(form.rating) > 5)) {
-            setError('Rating 1-5 is required for approval.');
+            setActionError('Rating 1-5 is required for approval.');
             return;
         }
         if (!form.feedback) {
-            setError('Feedback is required.');
+            setActionError('Feedback is required.');
             return;
         }
 
         setSaving(true);
-        setError('');
+        setActionError('');
         try {
             const payload = {
                 decision: form.decision,
@@ -110,9 +96,9 @@ export default function AssignmentDetailPage() {
                 setNotice('Revision requested. Waiting for worker to update progress and resubmit work.');
             }
             setForm({decision: '', feedback: '', rating: ''});
-            load();
+            refetch();
         } catch (err) {
-            setError(parseApiError(err).message);
+            setActionError(parseApiError(err).message);
         } finally {
             setSaving(false);
         }
@@ -131,16 +117,16 @@ export default function AssignmentDetailPage() {
             setCancelling(true);
             await client.post(`/company/assignments/${id}/cancel`);
             setNotice('Assignment cancelled.');
-            load();
+            refetch();
         } catch (err) {
-            setError(parseApiError(err).message);
+            setActionError(parseApiError(err).message);
         } finally {
             setCancelling(false);
             setCancellingModal(false);
         }
     };
 
-    if (loading) return <div className="empty-state">Loading...</div>;
+    if (isLoading || isError || !assignment) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !assignment)} error={isError ? parseApiError(queryError).message : 'Assignment not found.'} onRetry={refetch} />;
     if (!assignment) return <div className="empty-state">Assignment not found.</div>;
 
     const canReview = assignment.status === 'submitted';
@@ -216,7 +202,7 @@ export default function AssignmentDetailPage() {
             </div>
 
             <Alert type="success">{notice}</Alert>
-            <Alert>{error}</Alert>
+            <Alert>{actionError}</Alert>
 
             {assignment.status === 'needs_correction' && (
                 <div style={{ marginBottom: 16, padding: '12px 16px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, fontSize: '13.5px', color: '#92400e' }}>

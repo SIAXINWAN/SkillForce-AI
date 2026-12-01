@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
-    Alert, Button, Card, PageHeader,
+    Alert, Button, Card, DetailPageShell, PageHeader,
 } from '../../components/ui';
 import StarRating from '../../components/ui/StarRating';
 import { formatDateTime } from '../../utils/format';
@@ -11,14 +11,13 @@ import { formatDateTime } from '../../utils/format';
 export default function PortfolioDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
-    const { data: entry, isLoading: loading, error: queryError } = useQuery({
+    const { data: entry, isLoading: loading, error: queryError, refetch } = useQuery({
         queryKey: ['student-portfolio-entry', id],
         queryFn: async () => (await client.get(`/student/portfolio/${id}`)).data.data,
     });
     const error = queryError ? parseApiError(queryError).message : '';
 
-    if (loading) return <div className="empty-state">Loading...</div>;
-    if (!entry) return <div className="empty-state">Entry not found.</div>;
+    if (loading || queryError || !entry) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !entry)} error={error || 'Entry not found.'} onRetry={refetch} />;
 
     return (
         <>

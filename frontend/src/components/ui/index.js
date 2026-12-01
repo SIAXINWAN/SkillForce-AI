@@ -12,4 +12,5 @@ export { default as Textarea } from './Textarea';
 export { default as Modal } from './Modal';
 export { default as Pagination } from './Pagination';
 export { default as CreativeLoader } from './CreativeLoader';
+export { default as DetailPageShell } from './DetailPageShell';
 export { default as InfoButton } from './InfoButton';

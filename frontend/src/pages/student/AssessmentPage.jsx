@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
-import { Alert, Badge, Button, Card, Modal, PageHeader, Table } from '../../components/ui';
+import { formatDate } from '../../utils/format';
+import { Alert, Badge, Button, Card, DetailPageShell, Modal, PageHeader, Table } from '../../components/ui';
 
 const loadSkillCamRunner = () => import('../../components/skillcam/SkillCamRunner');
 const loadSkillCamVideoRunner = () => import('../../components/skillcam/SkillCamVideoRunner');
@@ -143,19 +144,7 @@ export default function AssessmentPage() {
     load();
   };
 
-  if (loading) return <div className="empty-state">Loading...</div>;
-
-  if (!data) {
-    return (
-      <>
-        <PageHeader
-          title="SkillCam Assessment"
-          breadcrumbs={[{ label: 'My Applications', to: '/student/applications' }, { label: 'SkillCam Assessment' }]}
-        />
-        <Alert>{error}</Alert>
-      </>
-    );
-  }
+  if (loading || queryError || !data) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !data)} error={(queryError ? parseApiError(queryError).message : '') || 'Assessment not found.'} onRetry={load} />;
 
   const closed = Boolean(data.assessments_locked) || ['interviewing', 'hired', 'rejected'].includes(data.application_status);
   const isSubmitted = Boolean(data.assessments_submitted_at);
@@ -379,7 +368,7 @@ export default function AssessmentPage() {
       {closed && !isSubmitted && (
         <Alert>
           {data.closing_date_passed
-            ? `Assessments are closed because this job's closing date (${data.closing_date}) has passed.`
+            ? `Assessments are closed because this job's closing date (${formatDate(data.closing_date)}) has passed.`
             : `The assessment is closed because this application is ${data.application_status}.`}
         </Alert>
       )}
@@ -442,7 +431,7 @@ export default function AssessmentPage() {
           <li>Stay inside the frame and complete the practical skill. (You can submit early once finished).</li>
           <li>Check each module&apos;s attempt rule and passing score below before starting.</li>
           {data.closing_date && (
-            <li>Job closing date: <strong>{data.closing_date}</strong> (assessments close automatically after this date).</li>
+            <li>Job closing date: <strong>{formatDate(data.closing_date)}</strong> (assessments close automatically after this date).</li>
           )}
         </ul>
         <p style={{ marginTop: 10, marginBottom: 0 }}>
