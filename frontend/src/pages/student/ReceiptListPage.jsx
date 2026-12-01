@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { collectSuggestions } from '../../utils/suggestions';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import {
     Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
 } from '../../components/ui';
@@ -17,16 +19,38 @@ const STATUS_FILTER = [
 
 export default function ReceiptListPage() {
     const navigate = useNavigate();
-    const [rows, setRows] = useState([]);
-    const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [searchText, setSearchText] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [knownRows, setKnownRows] = useState([]);
+    const [mutationError, setMutationError] = useState('');
+    const debouncedSearch = useDebouncedValue(searchText, 250);
+    const filters = {
+        page,
+        status: statusFilter,
+        search: debouncedSearch,
+        start_date: startDate,
+        end_date: endDate,
+    };
+
+    const {
+        data,
+        isLoading: loading,
+        error: queryError,
+    } = useQuery({
+        queryKey: ['/student/receipts', filters],
+        queryFn: async () => {
+            const res = await client.get('/student/receipts', { params: filters });
+            return res.data.data;
+        },
+        placeholderData: (previous) => previous,
+    });
+
+    const rows = useMemo(() => data?.items || [], [data?.items]);
+    const pagination = data?.pagination || null;
+    const error = mutationError || (queryError ? parseApiError(queryError).message : '');
 
     useEffect(() => {
         if (rows.length > 0) {
@@ -43,29 +67,8 @@ export default function ReceiptListPage() {
         [knownRows]
     );
 
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/student/receipts', {
-                params: { page, status: statusFilter, search: searchText, start_date: startDate, end_date: endDate },
-            });
-            setRows(res.data.data.items || []);
-            setPagination(res.data.data.pagination);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page, statusFilter, searchText, startDate, endDate]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
-
     const changePage = (p) => {
         setPage(p);
-        setLoading(true);
     };
 
     const columns = [
@@ -109,9 +112,9 @@ export default function ReceiptListPage() {
         if (!window.confirm('Delete this receipt? This cannot be undone.')) return;
         try {
             await client.delete(`/student/receipts/${receiptId}`);
-            load();
+            setMutationError('');
         } catch (err) {
-            setError(parseApiError(err).message);
+            setMutationError(parseApiError(err).message);
         }
     };
 
@@ -135,7 +138,7 @@ export default function ReceiptListPage() {
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
         } catch (err) {
-            setError(parseApiError(err).message);
+            setMutationError(parseApiError(err).message);
         }
     };
 
@@ -151,8 +154,14 @@ export default function ReceiptListPage() {
                         placeholder="Search by assignment title"
                         value={searchText}
                         suggestions={receiptSuggestions}
-                        onSelectSuggestion={(val) => setSearchText(val)}
-                        onChange={(e) => setSearchText(e.target.value)}
+                        onSelectSuggestion={(val) => {
+                            setPage(1);
+                            setSearchText(val);
+                        }}
+                        onChange={(e) => {
+                            setPage(1);
+                            setSearchText(e.target.value);
+                        }}
                         style={{ flex: '1 1 220px', minWidth: 200 }}
                     />
                     <Input
@@ -161,7 +170,10 @@ export default function ReceiptListPage() {
                         type="date"
                         value={startDate}
                         max={endDate || undefined}
-                        onChange={(e) => setStartDate(e.target.value)}
+                        onChange={(e) => {
+                            setPage(1);
+                            setStartDate(e.target.value);
+                        }}
                         style={{ flex: '0 1 170px', minWidth: 150 }}
                     />
                     <Input
@@ -170,7 +182,10 @@ export default function ReceiptListPage() {
                         type="date"
                         value={endDate}
                         min={startDate || undefined}
-                        onChange={(e) => setEndDate(e.target.value)}
+                        onChange={(e) => {
+                            setPage(1);
+                            setEndDate(e.target.value);
+                        }}
                         style={{ flex: '0 1 170px', minWidth: 150 }}
                     />
                     <Select
@@ -178,7 +193,10 @@ export default function ReceiptListPage() {
                         name="status"
                         value={statusFilter}
                         options={STATUS_FILTER}
-                        onChange={(e) => setStatusFilter(e.target.value)}
+                        onChange={(e) => {
+                            setPage(1);
+                            setStatusFilter(e.target.value);
+                        }}
                         style={{ flex: '0 1 170px', minWidth: 150 }}
                     />
                     {(searchText || startDate || endDate || statusFilter) && (

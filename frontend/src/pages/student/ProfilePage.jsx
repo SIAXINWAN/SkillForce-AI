@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../utils/apiError';
@@ -15,45 +16,61 @@ const EMPTY_PROFILE = {
   skills: '',
 };
 
+function formatProfile(profile, user) {
+  return {
+    ...EMPTY_PROFILE,
+    ...profile,
+    name: profile.name ?? user.name ?? '',
+    email: profile.email ?? user.email ?? '',
+    skills: Array.isArray(profile.skills) ? profile.skills.join(', ') : profile.skills || '',
+  };
+}
+
+function getInitialProfile(profileCacheKey, user) {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(profileCacheKey));
+    if (cached) return formatProfile(cached, user);
+  } catch {
+    // Fall through to the profile included in the authenticated user response.
+  }
+
+  return user.student_profile
+    ? formatProfile({ ...user.student_profile, name: user.name, email: user.email }, user)
+    : undefined;
+}
+
 export default function ProfilePage() {
   const { user, updateUser } = useAuth();
   const profileCacheKey = `student-profile-cache-${user.id}`;
-  const [form, setForm] = useState(() => {
-    try {
-      return {
-        ...EMPTY_PROFILE,
-        name: user.name || '',
-        email: user.email || '',
-        ...(JSON.parse(sessionStorage.getItem(`student-profile-cache-${user.id}`)) || {}),
-      };
-    } catch {
-      return { ...EMPTY_PROFILE, name: user.name || '', email: user.email || '' };
-    }
+  const formDirtyRef = useRef(false);
+  const [form, setForm] = useState(() => getInitialProfile(profileCacheKey, user) || formatProfile({}, user));
+  const {
+    data: profileData,
+    isLoading: loading,
+    error: queryError,
+  } = useQuery({
+    queryKey: ['/student/profile', user.id],
+    queryFn: async () => {
+      const response = await client.get('/student/profile');
+      return formatProfile(response.data.data || {}, user);
+    },
+    initialData: () => getInitialProfile(profileCacheKey, user),
+    initialDataUpdatedAt: 0,
   });
-  const [loading, setLoading] = useState(() => !sessionStorage.getItem(profileCacheKey));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState({ message: '', errors: {} });
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    client.get('/student/profile')
-      .then((response) => {
-        const profile = response.data.data || {};
-        const cachedProfile = {
-          ...EMPTY_PROFILE,
-          ...profile,
-          name: profile.name ?? user.name ?? '',
-          email: profile.email ?? user.email ?? '',
-          skills: (profile.skills || []).join(', '),
-        };
-        sessionStorage.setItem(profileCacheKey, JSON.stringify(cachedProfile));
-        setForm(cachedProfile);
-      })
-      .catch((err) => setError(parseApiError(err)))
-      .finally(() => setLoading(false));
-  }, [profileCacheKey, user.email, user.name]);
+    if (!profileData || formDirtyRef.current) return;
+    sessionStorage.setItem(profileCacheKey, JSON.stringify(profileData));
+    setForm(profileData);
+  }, [profileCacheKey, profileData]);
 
-  const onChange = (event) => setForm({ ...form, [event.target.name]: event.target.value });
+  const onChange = (event) => {
+    formDirtyRef.current = true;
+    setForm({ ...form, [event.target.name]: event.target.value });
+  };
 
   const onSubmit = async (event) => {
     event.preventDefault();
@@ -71,15 +88,12 @@ export default function ProfilePage() {
         skills: form.skills.split(',').map((skill) => skill.trim()).filter(Boolean),
       };
       const response = await client.put('/student/profile', payload);
-      const profile = response.data.data || {};
-      const cachedProfile = {
-        ...EMPTY_PROFILE,
-        ...profile,
-        name: profile.name ?? payload.name,
-        email: profile.email ?? user.email ?? '',
-        skills: (profile.skills || []).join(', '),
-      };
+      const cachedProfile = formatProfile(response.data.data || {}, {
+        ...user,
+        name: payload.name,
+      });
       sessionStorage.setItem(profileCacheKey, JSON.stringify(cachedProfile));
+      formDirtyRef.current = false;
       setForm(cachedProfile);
       updateUser({ name: cachedProfile.name });
       setNotice('Student profile updated.');
@@ -96,7 +110,7 @@ export default function ProfilePage() {
     <>
       <PageHeader title="My Profile" />
       <Alert type="success">{notice}</Alert>
-      <Alert>{error.message}</Alert>
+      <Alert>{error.message || (queryError ? parseApiError(queryError).message : '')}</Alert>
       <Card>
         {loading ? <div className="empty-state">Loading...</div> : (
           <form onSubmit={onSubmit}>
