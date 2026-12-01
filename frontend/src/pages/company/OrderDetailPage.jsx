@@ -133,7 +133,7 @@ export default function OrderDetailPage() {
                 <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
                     <Badge status={safeString(order.status, 'unknown')} size="md"/>
                     {canEdit && (
-                        <Button variant="secondary" size="sm" onClick={() => navigate(`/company/orders/${id}/edit`)}>
+                        <Button variant="secondary" size="sm" onClick={() => navigate(`/company/orders/${id}/edit`, {state: {order}})}>
                             <span style={{display: 'inline-flex', alignItems: 'center', gap: 6}}>
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <path d="M12 20h9" />
