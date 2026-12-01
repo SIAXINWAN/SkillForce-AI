@@ -1,9 +1,11 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
+import {collectSuggestions} from '../../utils/suggestions';
 import {
-    Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
+    Alert, Badge, Card, PageHeader, Pagination, Table, TableFilterBar,
 } from '../../components/ui';
 
 const STATUS_OPTIONS = [
@@ -18,52 +20,49 @@ const STATUS_OPTIONS = [
 
 export default function ReviewQueuePage() {
     const navigate = useNavigate();
-    const [rows, setRows] = useState([]);
-    const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [notice] = useState('');
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
+    const [knownRows, setKnownRows] = useState([]);
 
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/company/reviews', {
-                params: {page, search: searchText, status: statusFilter},
-            });
-            setRows(res.data.data.items);
-            setPagination(res.data.data.pagination);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page, searchText, statusFilter]);
+    const {data, isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['/company/reviews', {page, search: searchText, status: statusFilter}],
+        queryFn: async () => (await client.get('/company/reviews', {
+            params: {page, search: searchText, status: statusFilter},
+        })).data.data,
+        staleTime: 3 * 60 * 1000,
+        placeholderData: (previous) => previous,
+    });
+    const rows = data?.items || [];
+    const pagination = data?.pagination || null;
+    const error = queryError ? parseApiError(queryError).message : '';
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
+        if (rows.length > 0) {
+            setKnownRows((prev) => {
+                const map = new Map(prev.map((r) => [r.id, r]));
+                rows.forEach((r) => map.set(r.id, r));
+                return Array.from(map.values());
+            });
+        }
+    }, [rows]);
 
-    const applyFilters = () => {
-        setPage(1);
-        setLoading(true);
-        load();
-    };
+    const taskSuggestions = useMemo(
+        () => collectSuggestions(knownRows, [(r) => r.title, (r) => r.order?.client_name]),
+        [knownRows]
+    );
 
     const changePage = (p) => {
-        setLoading(true);
         setPage(p);
     };
 
     const columns = [
-        {key: 'id', header: 'ID'},
-        {key: 'title', header: 'Task Name'},
-        {key: 'client', header: 'Client', render: (r) => r.order?.client_name ?? '-'},
-        {key: 'status', header: 'Status', render: (r) => <Badge status={r.status}/>},
-        {key: 'progress_percent', header: 'Progress', render: (r) => `${r.progress_percent}%`},
+        {key: 'id', header: 'ID', sortType: 'number'},
+        {key: 'title', header: 'Task Name', sortType: 'string'},
+        {key: 'client', header: 'Client', sortType: 'string', sortValue: (r) => r.order?.client_name, render: (r) => r.order?.client_name ?? '-'},
+        {key: 'status', header: 'Status', sortType: 'string', render: (r) => <Badge status={r.status}/>},
+        {key: 'progress_percent', header: 'Progress', sortType: 'number', render: (r) => `${r.progress_percent}%`},
     ];
 
     return (
@@ -73,26 +72,23 @@ export default function ReviewQueuePage() {
             <Alert>{error}</Alert>
 
             <Card>
-                <form className="filter-bar" onSubmit={(e) => {
-                    e.preventDefault();
-                    applyFilters();
-                }}>
-                    <Input name="search" placeholder="Search by task title" value={searchText}
-                           onChange={(e) => setSearchText(e.target.value)}/>
-                    <Select name="status" value={statusFilter}
-                            options={STATUS_OPTIONS}
-                            onChange={(e) => setStatusFilter(e.target.value)}/>
-                    <Button type="submit">Filter</Button>
-                </form>
+                <TableFilterBar
+                    searchValue={searchText}
+                    searchPlaceholder="Search task reviews or clients"
+                    searchSuggestions={taskSuggestions}
+                    onSearchChange={(value) => { setPage(1); setSearchText(value); }}
+                    onSelectSuggestion={(value) => { setPage(1); setSearchText(value); }}
+                    filters={[{ name: 'status', value: statusFilter, options: STATUS_OPTIONS, placeholder: 'Task status', onChange: (value) => { setPage(1); setStatusFilter(value); } }]}
+                />
 
                 {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (
                     <Table columns={columns} rows={rows}
                            emptyText="No tasks found."
-                           onRowClick={(r) => navigate(`/company/assignments/${r.id}`)}/>
+                           onRowClick={(r) => navigate(`/company/assignments/${r.id}`, { state: { from: 'reviews' } })}/>
                 )}
-                <Pagination pagination={pagination} onPageChange={changePage}/>
+                <Pagination pagination={pagination} onPageChange={changePage} label="tasks"/>
             </Card>
         </>
     );

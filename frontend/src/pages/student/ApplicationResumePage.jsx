@@ -3,24 +3,27 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import client from "../../api/client";
 import { parseApiError } from "../../utils/apiError";
 import { ResumeUpload } from "../../components/resume";
-import { Alert, Badge, Button, Card, PageHeader } from "../../components/ui";
+import { Alert, Badge, Button, Card, DetailPageShell, PageHeader } from "../../components/ui";
 
 export default function ApplicationResumePage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data: application, isLoading: loading, error: queryError } = useQuery({
+  const { data: application, isLoading: loading, error: queryError, refetch } = useQuery({
     queryKey: ["student-application", id],
     queryFn: async () => (await client.get(`/student/applications/${id}`)).data.data,
   });
   const queryClient = useQueryClient();
   const error = queryError ? parseApiError(queryError).message : "";
 
-  if (loading) return <div className="empty-state">Loading...</div>;
+  if (loading || queryError || !application) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !application)} error={error || 'Application not found.'} onRetry={refetch} />;
 
   if (!application) {
     return (
       <>
-        <PageHeader title="Resume" />
+        <PageHeader
+          title="Resume"
+          breadcrumbs={[{ label: 'My Applications', to: '/student/applications' }, { label: 'Resume' }]}
+        />
         <Alert>{error}</Alert>
       </>
     );
@@ -30,7 +33,11 @@ export default function ApplicationResumePage() {
     <>
       <PageHeader
         title="Resume"
-        action={<Button onClick={() => navigate(-1)}>Back</Button>}
+        breadcrumbs={[
+          { label: 'My Applications', to: '/student/applications' },
+          { label: application.job?.title || 'Application', to: `/student/applications/${application.id}` },
+          { label: 'Resume' },
+        ]}
       />
       <Card title={application.job.title}>
         <p className="text-muted">

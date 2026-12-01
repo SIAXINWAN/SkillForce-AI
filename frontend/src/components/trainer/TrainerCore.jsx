@@ -20,7 +20,10 @@ const MAX_CLASSES = 8;
 const TOTAL_EPOCHS = 50;
 const BASE_MODEL_URL = '/base-models/mobilenet_v1_0.25_224/model.json';
 
-const emptyClass = () => ({ name: '', images: [], embeddings: [], countdownDelay: 3 });
+const emptyClass = () => ({ name: '', images: [], embeddings: [], embeddingArrays: [], countdownDelay: 3 });
+
+// Persist trainer drafts across sidebar/tab switches without WebGL tensor leaks
+const trainerDraftStore = {};
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 function TableLikeMetrics({ history }) {
@@ -252,18 +255,32 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const trainedLabelsRef = useRef([]);
   const unmountedRef    = useRef(false);
 
-  const [classes,       setClasses]       = useState([emptyClass(), emptyClass()]);
+  const savedDraft = trainerDraftStore[saveEndpoint] || null;
+  if (savedDraft?.exportedArtifacts && !exportedRef.current) {
+    exportedRef.current = savedDraft.exportedArtifacts;
+  }
+  if (savedDraft?.trainedLabels?.length && trainedLabelsRef.current.length === 0) {
+    trainedLabelsRef.current = savedDraft.trainedLabels;
+  }
+
+  const [classes,       setClasses]       = useState(() =>
+    savedDraft?.classes?.length
+      ? savedDraft.classes.map((c) => ({ ...c, embeddings: [], embeddingArrays: c.embeddingArrays || [] }))
+      : [emptyClass(), emptyClass()]
+  );
   const [phase,         setPhase]         = useState('loading'); // loading|ready|capture|tested|error
-  const [isTrained,     setIsTrained]     = useState(false);
+  const [videoDevices,  setVideoDevices]  = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const [isTrained,     setIsTrained]     = useState(() => Boolean(savedDraft?.isTrained && savedDraft?.exportedArtifacts));
   const [busy,          setBusy]          = useState(false);
   const [error,         setError]         = useState('');
   const [classErrors,   setClassErrors]   = useState({}); // index -> error message
   const [status,        setStatus]        = useState('Loading base model…');
   const [captureState,  setCaptureState]  = useState({ active: false, classIndex: null, countdown: 0 });
   const [showGuideModal, setShowGuideModal] = useState(false);
-  const [modelType,     setModelType]     = useState('single_action'); // 'single_action' | 'sop_sequence'
-  const [targetLabel,   setTargetLabel]   = useState('');
-  const [customModelName, setCustomModelName] = useState('');
+  const [modelType,     setModelType]     = useState(() => savedDraft?.modelType || 'single_action'); // 'single_action' | 'sop_sequence'
+  const [targetLabel,   setTargetLabel]   = useState(() => savedDraft?.targetLabel || '');
+  const [customModelName, setCustomModelName] = useState(() => savedDraft?.customModelName || '');
   const [saved,         setSaved]         = useState(false);
   const [savedModel,    setSavedModel]    = useState(null);
   const [liveTest,      setLiveTest]      = useState({ active: false, label: '', confidence: 0, frames: 0 });
@@ -271,11 +288,35 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   // Training & Saving progress state
   const [trainingProgress, setTrainingProgress] = useState({ active: false, epoch: 0, total: TOTAL_EPOCHS, acc: 0, valAcc: 0, text: '' });
   const [savingProgress, setSavingProgress] = useState({ active: false, progress: 0, text: '' });
-  const [metrics,       setMetrics]       = useState({
-    validationAccuracy: 0, trainingSeconds: 0, tensorsBefore: 0, tensorsAfter: 0, history: [],
-  });
+  const [metrics,       setMetrics]       = useState(() =>
+    savedDraft?.metrics || {
+      validationAccuracy: 0, trainingSeconds: 0, tensorsBefore: 0, tensorsAfter: 0, history: [],
+    }
+  );
 
   useEffect(() => { classesRef.current = classes; }, [classes]);
+
+  useEffect(() => {
+    if (saved) {
+      delete trainerDraftStore[saveEndpoint];
+      return;
+    }
+    trainerDraftStore[saveEndpoint] = {
+      classes: classes.map((c) => ({
+        name: c.name,
+        images: c.images,
+        embeddingArrays: c.embeddingArrays || [],
+        countdownDelay: c.countdownDelay,
+      })),
+      modelType,
+      targetLabel,
+      customModelName,
+      isTrained,
+      metrics,
+      exportedArtifacts: exportedRef.current,
+      trainedLabels: trainedLabelsRef.current,
+    };
+  }, [classes, modelType, targetLabel, customModelName, isTrained, metrics, saved, saveEndpoint]);
 
   const ensureBaseModel = async () => {
     if (baseRef.current && !baseRef.current.isDisposed) return baseRef.current;
@@ -426,12 +467,37 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     setSaved(false);
   };
 
-  // ── camera: start & stop ──────────────────────────────────────────────────
-  const startCamera = async () => {
+  // ── camera: enumerate, start & stop ───────────────────────────────────────
+  const refreshVideoDevices = async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter((d) => d.kind === 'videoinput');
+      setVideoDevices(cams);
+      if (cams.length > 0) {
+        setSelectedDeviceId((prev) => (prev && cams.some((c) => c.deviceId === prev) ? prev : cams[0].deviceId));
+      }
+    } catch {
+      // Ignore enumerateDevices failures on restricted contexts
+    }
+  };
+
+  useEffect(() => {
+    refreshVideoDevices();
+  }, []);
+
+  const startCamera = async (deviceIdOverride = null) => {
     setError('');
     try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      const targetDeviceId = typeof deviceIdOverride === 'string' ? deviceIdOverride : selectedDeviceId;
       streamRef.current = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 } },
+        video: targetDeviceId
+          ? { deviceId: { exact: targetDeviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+          : { width: { ideal: 640 }, height: { ideal: 480 } },
       });
       videoRef.current.srcObject = streamRef.current;
       try {
@@ -441,10 +507,18 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
           throw playErr;
         }
       }
+      await refreshVideoDevices();
       setPhase('capture');
       setStatus('Camera active. Capture training samples below.');
     } catch (err) {
       setError(`Camera could not start: ${err.message}`);
+    }
+  };
+
+  const handleCameraSwitch = async (nextDeviceId) => {
+    setSelectedDeviceId(nextDeviceId);
+    if (streamRef.current) {
+      await startCamera(nextDeviceId);
     }
   };
 
@@ -507,9 +581,15 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
         const input = preprocessFrame(videoRef.current, IMAGE_SIZE);
         return baseRef.current.predict(input).flatten().clone();
       });
+      const rawEmbedding = new Float32Array(await embedding.data());
       setClasses((cur) => cur.map((entry, i) =>
         i === index
-          ? { ...entry, images: [...entry.images, true], embeddings: [...entry.embeddings, embedding] }
+          ? {
+              ...entry,
+              images: [...entry.images, true],
+              embeddings: [...entry.embeddings, embedding],
+              embeddingArrays: [...(entry.embeddingArrays || []), rawEmbedding],
+            }
           : entry
       ));
       if (!silent) setStatus(`${item.name}: ${item.images.length + 1} captured.`);
@@ -612,10 +692,17 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
 
   const removeLastImage = (index) => {
     setClasses((cur) => cur.map((item, i) => {
-      if (i !== index || item.embeddings.length === 0) return item;
+      if (i !== index || item.images.length === 0) return item;
       const embeddings = [...item.embeddings];
-      embeddings.pop()?.dispose();
-      return { ...item, images: item.images.slice(0, -1), embeddings };
+      if (embeddings.length >= item.images.length) {
+        embeddings.pop()?.dispose();
+      }
+      return {
+        ...item,
+        images: item.images.slice(0, -1),
+        embeddings,
+        embeddingArrays: (item.embeddingArrays || []).slice(0, -1),
+      };
     }));
     setSaved(false);
   };
@@ -625,7 +712,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     setClasses((cur) => cur.map((item, i) => {
       if (i !== index) return item;
       item.embeddings.forEach((e) => e.dispose());
-      return { ...item, images: [], embeddings: [] };
+      return { ...item, images: [], embeddings: [], embeddingArrays: [] };
     }));
     setSaved(false);
   };
@@ -646,9 +733,9 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       return;
     }
     
-    const insufficient = activeClasses.filter((c) => c.embeddings.length < MIN_IMAGES);
+    const insufficient = activeClasses.filter((c) => c.images.length < MIN_IMAGES);
     if (insufficient.length > 0) {
-      const details = insufficient.map((c) => `"${c.name}" has ${c.embeddings.length}/${MIN_IMAGES}`).join(', ');
+      const details = insufficient.map((c) => `"${c.name}" has ${c.images.length}/${MIN_IMAGES}`).join(', ');
       setError(`Each class must have at least ${MIN_IMAGES} images to train. (${details})`);
       return;
     }
@@ -657,6 +744,34 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     setError('');
     setStatus('Preparing neural network and dataset tensors…');
     setTrainingProgress({ active: true, epoch: 0, total: TOTAL_EPOCHS, acc: 0, valAcc: 0 });
+
+    // Recompute embeddings for any restored draft samples that don't have live tensors yet
+    const baseModel = await ensureBaseModel();
+    for (const cls of activeClasses) {
+      if (cls.embeddings.length < cls.images.length) {
+        cls.embeddings.forEach((e) => { try { if (e && !e.isDisposed) e.dispose(); } catch {} });
+        const rebuilt = [];
+        for (let i = 0; i < cls.images.length; i += 1) {
+          const arr = cls.embeddingArrays?.[i];
+          if (arr) {
+            rebuilt.push(tf.tensor1d(arr));
+          } else if (typeof cls.images[i] === 'string') {
+            const imgEl = await new Promise((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => resolve(img);
+              img.onerror = reject;
+              img.src = cls.images[i];
+            });
+            const emb = tf.tidy(() => {
+              const tensor = preprocessFrame(imgEl, IMAGE_SIZE);
+              return baseModel.predict(tensor);
+            });
+            rebuilt.push(emb);
+          }
+        }
+        cls.embeddings = rebuilt;
+      }
+    }
     
     // Give browser a frame to render the loading state before heavy tensor ops
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -893,7 +1008,8 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
   const canTrain = isCameraOn && !isTrained;
   const showSplitMode = liveTest.active || (savingProgress.active && liveTest.frames > 0);
   
-  const hasMinImages = activeClasses.length >= 2 && activeClasses.every((c) => c.embeddings.length >= MIN_IMAGES);
+  const getSampleCount = (c) => Math.max(c.images?.length || 0, c.embeddings?.length || 0);
+  const hasMinImages = activeClasses.length >= 2 && activeClasses.every((c) => getSampleCount(c) >= MIN_IMAGES);
   const targetCheckRequired = modelType === 'single_action';
   const trainDisabled = busy || !canTrain || (targetCheckRequired && !targetLabel) || !hasMinImages || captureState.active;
 
@@ -902,9 +1018,9 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
     if (!isCameraOn) return 'Start camera and capture images first';
     if (activeClasses.length < 2) return 'At least 2 classes with unique names are required';
     if (!hasMinImages) {
-      const needy = activeClasses.filter((c) => c.embeddings.length < MIN_IMAGES);
+      const needy = activeClasses.filter((c) => getSampleCount(c) < MIN_IMAGES);
       if (needy.length > 0) {
-        return `Need at least ${MIN_IMAGES} images per class (${needy.map((c) => `${c.name}: ${c.embeddings.length}/${MIN_IMAGES}`).join(', ')})`;
+        return `Need at least ${MIN_IMAGES} images per class (${needy.map((c) => `${c.name}: ${getSampleCount(c)}/${MIN_IMAGES}`).join(', ')})`;
       }
       return `Each class must have at least ${MIN_IMAGES} images`;
     }
@@ -1026,18 +1142,81 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
               )}
             </div>
 
-            <div className="trainer-camera-toolbar">
-              <span className="trainer-status-text">{status}</span>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div
+              className="trainer-camera-toolbar"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                width: '100%',
+                marginTop: 10,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  width: '100%',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 200px', minWidth: 0 }}>
+                  <select
+                    aria-label="Camera source"
+                    value={selectedDeviceId}
+                    onChange={(e) => handleCameraSwitch(e.target.value)}
+                    disabled={busy || phase === 'loading'}
+                    style={{
+                      height: 34,
+                      flex: 1,
+                      minWidth: 150,
+                      maxWidth: 260,
+                      padding: '0 10px',
+                      borderRadius: 8,
+                      border: '1px solid #cbd5e1',
+                      fontSize: '12.5px',
+                      background: '#ffffff',
+                      color: '#0f172a',
+                    }}
+                  >
+                    {videoDevices.length === 0 ? (
+                      <option value="">Default Camera</option>
+                    ) : (
+                      videoDevices.map((cam, idx) => (
+                        <option key={cam.deviceId || idx} value={cam.deviceId}>
+                          {cam.label || `Camera ${idx + 1}`}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={refreshVideoDevices}
+                    disabled={busy}
+                    title="Refresh connected cameras (USB / Phone / Webcam)"
+                    style={{ height: 34, padding: '0 10px' }}
+                  >
+                    ↻
+                  </Button>
+                </div>
+
                 {!isCameraOn ? (
-                  <Button variant="primary" size="sm" onClick={startCamera} disabled={busy || phase === 'loading'}>
+                  <Button variant="primary" size="sm" onClick={() => startCamera()} disabled={busy || phase === 'loading'} style={{ height: 34 }}>
                     ▶ Start camera
                   </Button>
                 ) : (
-                  <Button variant="danger" size="sm" onClick={stopCamera} disabled={busy}>
+                  <Button variant="danger" size="sm" onClick={stopCamera} disabled={busy} style={{ height: 34 }}>
                     ⏹ Stop camera
                   </Button>
                 )}
+              </div>
+
+              <div className="trainer-status-text" style={{ fontSize: '12.5px', color: '#64748b', textAlign: 'left' }}>
+                {status}
               </div>
             </div>
           </div>

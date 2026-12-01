@@ -63,6 +63,8 @@ class AssignmentController extends Controller
             'progress_percent' => 0,
         ]);
 
+        \App\Services\NotificationService::notifyWorkerTaskAssigned($assignment);
+
         return $this->success($this->transform($assignment), 'Assignment created', 201);
     }
 

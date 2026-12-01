@@ -21,6 +21,14 @@ class JobVacancyRequest extends FormRequest
             'location' => ['nullable', 'string', 'max:255'],
             'employment_type' => ['required', 'in:part_time,contract,full_time'],
             'contract_duration' => ['nullable', 'required_if:employment_type,contract', 'integer', 'min:1', 'max:120'],
+            'salary_min' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'salary_max' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:9999999',
+                Rule::when(filled($this->input('salary_min')), ['gte:salary_min']),
+            ],
             'status' => ['required', 'in:draft,open,closed'],
             'closing_date' => ['required', 'date', 'after:today'],
 

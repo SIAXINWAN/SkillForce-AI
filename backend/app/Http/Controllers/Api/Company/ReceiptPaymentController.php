@@ -60,6 +60,7 @@ class ReceiptPaymentController extends Controller
                 'status' => 'paid',
                 'payment_id' => $payment->id,
             ]);
+            \App\Services\NotificationService::notifyWorkerReceiptUpdated($receipt, 'paid');
         });
 
         return $this->success([

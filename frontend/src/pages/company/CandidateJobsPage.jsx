@@ -1,48 +1,102 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import client from '../../api/client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { preloadCompanyRoute } from '../../routes/companyRoutes';
+import {
+  companyApplicationQuery,
+  companyCandidatesQuery,
+  companyJobsQuery,
+} from '../../queries/navigationQueries';
 import { parseApiError } from '../../utils/apiError';
-import { Alert, Badge, Button, Card, Input, PageHeader, Select, Table } from '../../components/ui';
+import { collectSuggestions } from '../../utils/suggestions';
+import { formatDate } from '../../utils/format';
+import { Alert, Badge, Button, Card, PageHeader, Table, TableFilterBar } from '../../components/ui';
+
+const STAGE_SUMMARY_LABELS = {
+  hired: 'Hired',
+  interviewing: 'Interviewing',
+  shortlisted: 'Shortlisted',
+  pending: 'Pending',
+  hold_kiv: 'KIV',
+  rejected: 'Rejected',
+};
+
+function summarizeStages(items) {
+  const counts = {};
+  items.forEach((item) => {
+    const key = item.status || 'pending';
+    counts[key] = (counts[key] || 0) + 1;
+  });
+  return Object.entries(counts)
+    .map(([key, count]) => `${count} ${STAGE_SUMMARY_LABELS[key] || key}`)
+    .join(', ');
+}
 
 export default function CandidateJobsPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [selectedJob, setSelectedJob] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const [groupByPosition, setGroupByPosition] = useState(true);
+  const [collapsedGroups, setCollapsedGroups] = useState({});
 
   // Cached company jobs for dropdown
   const { data: jobs = [] } = useQuery({
-    queryKey: ['company-jobs-dropdown'],
-    queryFn: async () => {
-      const res = await client.get('/company/jobs');
-      return res.data.data.items || [];
-    },
+    ...companyJobsQuery,
   });
 
   // Cached candidates query with SWR
   const {
     data: candidates = [],
     isLoading: loading,
+    isFetching,
     error: queryError,
     refetch,
-  } = useQuery({
-    queryKey: ['company-candidates', selectedJob, status, appliedSearch],
-    queryFn: async () => {
-      const params = {};
-      if (selectedJob) params.job_id = selectedJob;
-      if (status) params.status = status;
-      if (appliedSearch.trim()) params.search = appliedSearch.trim();
-      const res = await client.get('/company/applications', { params });
-      return res.data.data.items || [];
-    },
-  });
+  } = useQuery(companyCandidatesQuery(selectedJob, status, search));
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    setAppliedSearch(search);
+  const suggestions = useMemo(
+    () => collectSuggestions(candidates, [
+      (r) => r.student?.name,
+      (r) => r.student?.email,
+      (r) => r.student?.institution,
+      (r) => r.job?.title,
+    ]),
+    [candidates],
+  );
+
+  const groupedJobs = useMemo(() => {
+    const map = new Map();
+    candidates.forEach((r) => {
+      const jobId = String(r.job?.id ?? 'unknown');
+      if (!map.has(jobId)) {
+        map.set(jobId, {
+          jobId,
+          title: r.job?.title || 'Unknown Job',
+          employmentType: r.job?.employment_type ? r.job.employment_type.replace('_', ' ') : 'Job',
+          items: [],
+        });
+      }
+      map.get(jobId).items.push(r);
+    });
+    return Array.from(map.values());
+  }, [candidates]);
+
+  const toggleGroup = (jobId) => {
+    setCollapsedGroups((prev) => ({ ...prev, [jobId]: !prev[jobId] }));
   };
+
+  const prefetchApplicant = (row) => {
+    Promise.all([
+      preloadCompanyRoute('/company/applications/:id'),
+      queryClient.prefetchQuery(companyApplicationQuery(row.id)),
+    ]).catch((prefetchError) => {
+      console.error(`Applicant prefetch failed for ${row.id}`, prefetchError);
+    });
+  };
+  const openApplicant = (row) => navigate(`/company/applications/${row.id}`, {
+    state: { application: row },
+  });
 
   const jobOptions = [
     { value: '', label: 'All Job Vacancies' },
@@ -59,154 +113,248 @@ export default function CandidateJobsPage() {
     { value: 'rejected', label: 'Rejected' },
   ];
 
-  const columns = [
-    {
-      key: 'candidate',
-      header: 'Candidate',
-      render: (r) => (
-        <div>
-          <strong style={{ fontSize: '14px', color: '#0f172a' }}>{r.student?.name || 'Applicant'}</strong>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>
-            {r.student?.email} {r.student?.phone ? `• ${r.student.phone}` : ''}
-          </div>
-          {r.student?.programme && (
-            <div style={{ fontSize: '11px', color: '#94a3b8' }}>
-              {r.student.institution ? `${r.student.institution} · ` : ''}{r.student.programme}
+  const buildColumns = (includeJobColumn) => {
+    const cols = [
+      {
+        key: 'candidate',
+        header: 'Candidate',
+        sortType: 'string', sortValue: (r) => r.student?.name,
+        width: includeJobColumn ? '30%' : '40%',
+        render: (r) => (
+          <div>
+            <strong style={{ fontSize: '14px', color: '#0f172a' }}>{r.student?.name || 'Applicant'}</strong>
+            <div style={{ fontSize: '12px', color: '#64748b' }}>
+              {r.student?.email} {r.student?.phone ? `• ${r.student.phone}` : ''}
             </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'job_title',
-      header: 'Applied Job Vacancy',
-      render: (r) => (
-        <div>
-          <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>{r.job?.title || 'Unknown Job'}</strong>
-          <div style={{ fontSize: '11.5px', color: '#64748b', textTransform: 'capitalize' }}>
-            {r.job?.employment_type ? r.job.employment_type.replace('_', ' ') : 'Job'}
+            {r.student?.programme && (
+              <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                {r.student.institution ? `${r.student.institution} · ` : ''}{r.student.programme}
+              </div>
+            )}
           </div>
-        </div>
-      ),
-    },
-    {
-      key: 'job_match',
-      header: 'Visual Match',
-      render: (r) => {
-        const hasAssessments = r.job?.has_assessment_modules ?? ((r.job?.assessment_modules_count ?? 0) > 0);
-        if (!hasAssessments) {
-          return (
-            <span style={{ fontSize: '12px', color: '#94a3b8' }}>
-              None
-            </span>
-          );
-        }
-        return (
-          <span
-            style={{
-              fontSize: '13px',
-              fontWeight: 700,
-              color: r.job_match_percent !== null && r.job_match_percent >= 70 ? '#16a34a' : '#d97706',
-            }}
-          >
-            {r.job_match_percent !== null ? `${r.job_match_percent}%` : 'Pending'}
-          </span>
-        );
+        ),
       },
-    },
-    {
-      key: 'status',
-      header: 'Stage',
-      render: (r) => <Badge status={r.status} />,
-    },
-    {
-      key: 'applied_at',
-      header: 'Applied Date',
-      render: (r) => (
-        <span style={{ fontSize: '12.5px', color: '#64748b' }}>
-          {r.created_at ? new Date(r.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
-        </span>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Action',
-      render: (r) => (
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() => navigate(`/company/applications/${r.id}`)}
-          style={{ fontWeight: 600, padding: '5px 12px' }}
-        >
-          Review Candidate →
-        </Button>
-      ),
-    },
-  ];
+    ];
+
+    if (includeJobColumn) {
+      cols.push({
+        key: 'job_title',
+        header: 'Applied Job Vacancy',
+        width: '22%',
+        render: (r) => (
+          <div>
+            <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>{r.job?.title || 'Unknown Job'}</strong>
+            <div style={{ fontSize: '11.5px', color: '#64748b', textTransform: 'capitalize' }}>
+              {r.job?.employment_type ? r.job.employment_type.replace('_', ' ') : 'Job'}
+            </div>
+          </div>
+        ),
+      });
+    }
+
+    cols.push(
+      {
+        key: 'job_match',
+        header: 'Visual Match',
+        sortType: 'number', sortValue: (r) => r.job_match_percent,
+        width: '14%',
+        render: (r) => {
+          const hasAssessments = r.job?.has_assessment_modules ?? ((r.job?.assessment_modules_count ?? 0) > 0);
+          if (!hasAssessments) {
+            return <span style={{ fontSize: '12px', color: '#94a3b8' }}>None</span>;
+          }
+          const isDraft = !r.assessments_submitted_at && !['interviewing', 'hired', 'rejected'].includes(r.status);
+          return (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  color: r.job_match_percent !== null && r.job_match_percent >= 70 ? '#16a34a' : '#d97706',
+                }}
+              >
+                {r.job_match_percent !== null ? `${r.job_match_percent}%` : 'Pending'}
+              </span>
+              {r.job_match_percent !== null && isDraft && (
+                <span
+                  title="Candidate has not finalized assessment submission yet"
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: 600,
+                    padding: '1px 6px',
+                    borderRadius: 999,
+                    background: '#fef3c7',
+                    color: '#b45309',
+                  }}
+                >
+                  Draft
+                </span>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        key: 'status',
+        header: 'Stage',
+        width: '14%',
+        render: (r) => <Badge status={r.status} />,
+      },
+      {
+        key: 'applied_at',
+        header: 'Applied Date',
+        sortType: 'date', sortValue: (r) => r.created_at,
+        width: '16%',
+        render: (r) => (
+          <span style={{ fontSize: '12.5px', color: '#64748b', whiteSpace: 'nowrap' }}>
+            {formatDate(r.created_at)}
+          </span>
+        ),
+      },
+      {
+        key: 'actions',
+        header: 'Action',
+        width: '16%',
+        render: (r) => (
+          <button
+            type="button"
+            className="btn btn-sm btn-soft"
+            onClick={(e) => {
+              e.stopPropagation();
+              openApplicant(r);
+            }}
+            style={{ padding: '4px 12px', whiteSpace: 'nowrap' }}
+          >
+            Review →
+          </button>
+        ),
+      },
+    );
+
+    return cols;
+  };
+
+  const groupedColumns = useMemo(() => buildColumns(false), []);
+  const flatColumns = useMemo(() => buildColumns(true), []);
 
   const error = queryError ? parseApiError(queryError).message : '';
+  const showGroupedView = groupByPosition && !selectedJob;
 
   return (
     <>
       <PageHeader
         title="Candidate Talent Pool"
         action={
-          <Button size="sm" onClick={() => refetch()}>
-            🔄 Refresh List
-          </Button>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Button
+              size="sm"
+              variant={groupByPosition ? 'primary' : 'secondary'}
+              onClick={() => setGroupByPosition((prev) => !prev)}
+            >
+              {groupByPosition ? 'Grouped by Position' : 'Flat Timeline'}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => refetch()}>
+              {isFetching ? 'Refreshing...' : 'Refresh List'}
+            </Button>
+          </div>
         }
       />
 
-      <Card>
-        {/* Filter Bar */}
-        <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div style={{ flex: '1 1 200px' }}>
-            <Select
-              label="Filter by Job Vacancy"
-              value={selectedJob}
-              onChange={(e) => setSelectedJob(e.target.value)}
-              options={jobOptions}
-            />
-          </div>
+      {/* Filter Card */}
+      <Card style={{ marginBottom: 'var(--space-4)' }}>
+        <TableFilterBar
+          searchValue={search}
+          searchPlaceholder="Search candidates by name or email"
+          searchSuggestions={suggestions}
+          onSearchChange={setSearch}
+          onSelectSuggestion={setSearch}
+          filters={[
+            { name: 'job', value: selectedJob, options: jobOptions, placeholder: 'Job vacancy', onChange: setSelectedJob },
+            { name: 'status', value: status, options: statusOptions, placeholder: 'Application stage', onChange: setStatus },
+          ]}
+        />
+      </Card>
 
-          <div style={{ flex: '1 1 160px' }}>
-            <Select
-              label="Filter by Stage"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              options={statusOptions}
-            />
-          </div>
+      {error && <Alert>{error}</Alert>}
 
-          <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: 8, flex: '1 1 240px' }}>
-            <div style={{ flex: 1 }}>
-              <Input
-                label="Search Candidate"
-                placeholder="Name, email, institution..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <Button type="submit" style={{ padding: '8px 14px' }}>
-                Search
-              </Button>
-            </div>
-          </form>
-        </div>
-
-        {error && <Alert>{error}</Alert>}
-
-        {loading ? (
+      {loading ? (
+        <Card>
           <div className="empty-state">Loading candidate talent pool...</div>
-        ) : (
+        </Card>
+      ) : candidates.length === 0 ? (
+        <Card>
+          <div className="empty-state">No candidates matched the current filter criteria.</div>
+        </Card>
+      ) : showGroupedView ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {groupedJobs.map((group) => {
+            // Auto-expand when user is actively searching so matches are never hidden
+            const isExpanded = search.trim() ? true : !collapsedGroups[group.jobId];
+            return (
+              <Card key={group.jobId} style={{ padding: 0, overflow: 'hidden', borderRadius: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.jobId)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    padding: '14px 18px',
+                    background: '#f8fafc',
+                    border: 0,
+                    borderBottom: isExpanded ? '1px solid var(--color-border)' : 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <span style={{ fontSize: 12, color: '#64748b', width: 14, flexShrink: 0 }}>
+                      {isExpanded ? '▼' : '▶'}
+                    </span>
+                    <strong style={{ fontSize: 15, color: '#0f172a' }}>{group.title}</strong>
+                    <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>
+                      {group.employmentType}
+                    </span>
+                  </div>
+
+                  <div style={{ fontSize: 12.5, color: '#475569', fontWeight: 500 }}>
+                    <strong>{group.items.length}</strong> {group.items.length === 1 ? 'Candidate' : 'Candidates'}
+                    {' · '}
+                    <span style={{ color: '#64748b' }}>{summarizeStages(group.items)}</span>
+                  </div>
+                </button>
+
+                {isExpanded && (
+                  <div style={{ padding: '4px 12px 12px' }}>
+                    <Table
+                      fixedLayout
+                      minWidth={680}
+                      columns={groupedColumns}
+                      rows={group.items}
+                      onRowMouseEnter={prefetchApplicant}
+                      onRowClick={openApplicant}
+                      emptyText="No candidates in this position."
+                    />
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        <Card>
           <Table
-            columns={columns}
+            columns={flatColumns}
             rows={candidates}
+            onRowMouseEnter={prefetchApplicant}
+            onRowClick={openApplicant}
             emptyText="No candidates matched the current filter criteria."
           />
-        )}
-      </Card>
+        </Card>
+      )}
     </>
   );
 }

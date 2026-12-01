@@ -5,7 +5,7 @@ import usePagedList from '../../hooks/usePagedList';
 import { useNotifications } from '../../context/NotificationContext';
 import { parseApiError } from '../../utils/apiError';
 import { formatDateTime } from '../../utils/format';
-import { Alert, Button, Card, EmptyState, PageHeader, Pagination, Select } from '../../components/ui';
+import { Alert, Button, Card, EmptyState, PageHeader, Pagination, TableFilterBar } from '../../components/ui';
 
 const FILTER_OPTIONS = [
   { value: '', label: 'All notifications' },
@@ -18,7 +18,7 @@ export default function CompanyNotificationsPage() {
   const list = usePagedList('/company/notifications', { unread: '' });
   const [error, setError] = useState('');
 
-  // Mark as read, then open the related applicant details
+  // Mark as read, then route to the relevant workspace page based on notification type
   const open = async (n) => {
     if (!n.read) {
       try {
@@ -27,6 +27,15 @@ export default function CompanyNotificationsPage() {
       } catch {
         /* proceed to navigate anyway */
       }
+    }
+    const type = n.type || '';
+    if (type.startsWith('task_')) {
+      navigate('/company/reviews');
+      return;
+    }
+    if (type.startsWith('receipt_')) {
+      navigate('/company/receipts');
+      return;
     }
     if (n.application_id) {
       navigate(`/company/applications/${n.application_id}`);
@@ -81,14 +90,7 @@ export default function CompanyNotificationsPage() {
       <Alert>{error || list.error}</Alert>
 
       <Card>
-        <div style={{ maxWidth: 220, marginBottom: 12 }}>
-          <Select
-            name="unread"
-            value={list.filters.unread}
-            options={FILTER_OPTIONS}
-            onChange={(e) => list.updateFilters({ unread: e.target.value })}
-          />
-        </div>
+        <TableFilterBar filters={[{ name: 'unread', value: list.filters.unread, options: FILTER_OPTIONS, placeholder: 'Notification status', onChange: (value) => list.updateFilters({ unread: value }) }]} />
         {content}
         <Pagination pagination={list.pagination} onPageChange={list.changePage} />
       </Card>

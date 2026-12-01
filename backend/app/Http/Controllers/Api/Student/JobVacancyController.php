@@ -22,6 +22,33 @@ class JobVacancyController extends Controller
         if ($type = $request->query('employment_type')) {
             $query->where('employment_type', $type);
         }
+        if ($location = $request->query('location')) {
+            $query->where('location', 'like', "%{$location}%");
+        }
+        if ($request->boolean('hide_applied')) {
+            $studentId = $request->user()->id;
+            $query->whereDoesntHave('applications', fn ($q) => $q->where('student_id', $studentId));
+        }
+        $minSalary = $request->query('min_salary');
+        if ($minSalary !== null && $minSalary !== '' && is_numeric($minSalary)) {
+            $threshold = (float) $minSalary;
+            $query->where(function ($q) use ($threshold) {
+                $q->where('salary_max', '>=', $threshold)
+                  ->orWhere(function ($sub) use ($threshold) {
+                      $sub->whereNull('salary_max')->where('salary_min', '>=', $threshold);
+                  });
+            });
+        }
+        $maxSalary = $request->query('max_salary');
+        if ($maxSalary !== null && $maxSalary !== '' && is_numeric($maxSalary)) {
+            $ceiling = (float) $maxSalary;
+            $query->where(function ($q) use ($ceiling) {
+                $q->where('salary_min', '<=', $ceiling)
+                  ->orWhere(function ($sub) use ($ceiling) {
+                      $sub->whereNull('salary_min')->where('salary_max', '<=', $ceiling);
+                  });
+            });
+        }
 
         return $this->paginated($query->latest('id')->paginate(15), JobVacancyResource::class);
     }
@@ -38,7 +65,11 @@ class JobVacancyController extends Controller
         $studentId = $request->user()->id;
 
         return JobVacancy::open()
-            ->with(['company.companyProfile', 'assessmentModules'])
+            ->with([
+                'company.companyProfile',
+                'assessmentModules',
+                'applications' => fn($q) => $q->where('student_id', $studentId)->select(['id', 'job_vacancy_id', 'student_id', 'status']),
+            ])
             ->withExists(['applications as has_applied' => fn($q) => $q->where('student_id', $studentId)]);
     }
 }

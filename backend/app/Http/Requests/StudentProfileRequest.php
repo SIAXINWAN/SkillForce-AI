@@ -14,9 +14,10 @@ class StudentProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'phone' => ['nullable', 'string', 'max:255'],
-            'institution' => ['nullable', 'string', 'max:255'],
-            'programme' => ['nullable', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:255'],
+            'institution' => ['required', 'string', 'max:255'],
+            'programme' => ['required', 'string', 'max:255'],
             'graduation_year' => ['nullable', 'integer', 'min:1900', 'max:2200'],
             'bio' => ['nullable', 'string'],
             'skills' => ['nullable', 'array'],

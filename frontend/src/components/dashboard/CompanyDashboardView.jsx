@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MetricCard, FunnelBarChart, DonutProgressChart } from './DashboardCharts';
-import { Button, Card } from '../ui';
+import { Button, Card, Modal } from '../ui';
 
-export default function CompanyDashboardView({ data }) {
+export default function CompanyDashboardView({ data, showGuide = false, onCloseGuide = () => {} }) {
   const navigate = useNavigate();
   const [analyticsMode, setAnalyticsMode] = useState('before_hired'); // 'before_hired' | 'after_hired'
   const { overview = {}, cards = [], charts = {}, recent_applications = [] } = data;
@@ -19,140 +19,133 @@ export default function CompanyDashboardView({ data }) {
     receipt_distribution: [],
   };
 
+  const goFromGuide = (path) => {
+    onCloseGuide();
+    navigate(path);
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      {/* 3-Step Guided Workflow Banner for New or Growing Companies */}
-      <Card>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: '16px' }}>⚡</span>
-              <strong style={{ fontSize: '15px', color: '#0f172a' }}>
-                SkillCam Practical AI Recruitment Engine
-              </strong>
-              {isNewCompany && (
-                <span className="badge badge-yellow" style={{ fontSize: '11px' }}>
-                  Quick Start Recommended
-                </span>
-              )}
-            </div>
-            <p className="text-muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
-              From AI visual skill training to hiring verified TVET candidates in 3 structured phases:
-            </p>
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: 14,
-          }}
+      {showGuide && (
+        <Modal
+          title="SkillCam Practical AI Recruitment Handbook"
+          size="xl"
+          onClose={onCloseGuide}
         >
-          {/* STEP 1 */}
+          <p className="text-muted" style={{ margin: '0 0 16px', fontSize: '13.5px' }}>
+            Follow these 3 structured phases to go from AI visual skill training to hiring verified TVET candidates:
+          </p>
           <div
             style={{
-              padding: '16px',
-              borderRadius: 10,
-              background: isNewCompany ? '#eff6ff' : '#f8fafc',
-              border: isNewCompany ? '1.5px solid #3b82f6' : '1px solid #e2e8f0',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 12,
-              boxShadow: isNewCompany ? '0 2px 8px rgba(59, 130, 246, 0.15)' : 'none',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: 14,
             }}
           >
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span className="badge badge-blue" style={{ fontSize: '11px' }}>
-                  Step 1 · AI Vision
-                </span>
-                {isNewCompany && (
-                  <span className="badge badge-green" style={{ fontSize: '10px', fontWeight: 700 }}>
-                    Start Here
+            {/* STEP 1 */}
+            <div
+              style={{
+                padding: '16px',
+                borderRadius: 10,
+                background: isNewCompany ? '#eff6ff' : '#f8fafc',
+                border: isNewCompany ? '1.5px solid #3b82f6' : '1px solid #e2e8f0',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <span className="badge badge-blue" style={{ fontSize: '11px' }}>
+                    Step 1 · AI Vision
                   </span>
-                )}
+                  {isNewCompany && (
+                    <span className="badge badge-green" style={{ fontSize: '10px', fontWeight: 700 }}>
+                      Start Here
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#1e293b' }}>
+                  Train Custom AI Model
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: 4, lineHeight: 1.5 }}>
+                  Record webcam samples to teach AI your workshop tools, safety PPE, or hand gestures.
+                </div>
               </div>
-              <div style={{ fontWeight: 700, fontSize: '14px', color: '#1e293b' }}>
-                Train Custom AI Model
-              </div>
-              <div style={{ fontSize: '12px', color: '#64748b', marginTop: 4, lineHeight: 1.5 }}>
-                Record webcam samples to teach AI your workshop tools, safety PPE, or hand gestures.
-              </div>
+              <Button
+                size="sm"
+                variant={isNewCompany ? 'primary' : 'secondary'}
+                onClick={() => goFromGuide('/company/ai-models/train')}
+              >
+                Train Model →
+              </Button>
             </div>
-            <Button
-              size="sm"
-              variant={isNewCompany ? 'primary' : 'secondary'}
-              onClick={() => navigate('/company/ai-models/train')}
-            >
-              Train Model →
-            </Button>
-          </div>
 
-          {/* STEP 2 */}
-          <div
-            style={{
-              padding: '16px',
-              borderRadius: 10,
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 12,
-            }}
-          >
-            <div>
-              <span className="badge badge-purple" style={{ fontSize: '11px', marginBottom: 8, display: 'inline-block' }}>
-                Step 2 · Standards
-              </span>
-              <div style={{ fontWeight: 700, fontSize: '14px', color: '#1e293b' }}>
-                Create Assessment Module
-              </div>
-              <div style={{ fontSize: '12px', color: '#64748b', marginTop: 4, lineHeight: 1.5 }}>
-                Configure candidate instructions, duration, pass threshold, and SOP sequence rubrics.
-              </div>
-            </div>
-            <Button size="sm" onClick={() => navigate('/company/assessment-modules/new')}>
-              Create Module →
-            </Button>
-          </div>
-
-          {/* STEP 3 */}
-          <div
-            style={{
-              padding: '16px',
-              borderRadius: 10,
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 12,
-            }}
-          >
-            <div>
-              <span className="badge badge-green" style={{ fontSize: '11px', marginBottom: 8, display: 'inline-block' }}>
-                Step 3 · Recruitment
-              </span>
-              <div style={{ fontWeight: 700, fontSize: '14px', color: '#1e293b' }}>
-                Publish Job Vacancy
-              </div>
-              <div style={{ fontSize: '12px', color: '#64748b', marginTop: 4, lineHeight: 1.5 }}>
-                Bind assessment modules. Candidates perform live in SkillCam before you interview and hire.
-              </div>
-            </div>
-            <Button
-              size="sm"
-              variant={isNewCompany ? 'secondary' : 'primary'}
-              onClick={() => navigate('/company/jobs/new')}
+            {/* STEP 2 */}
+            <div
+              style={{
+                padding: '16px',
+                borderRadius: 10,
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
             >
-              Post Job Vacancy →
-            </Button>
+              <div>
+                <span className="badge badge-purple" style={{ fontSize: '11px', marginBottom: 8, display: 'inline-block' }}>
+                  Step 2 · Standards
+                </span>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#1e293b' }}>
+                  Create Assessment Module
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: 4, lineHeight: 1.5 }}>
+                  Configure candidate instructions, duration, pass threshold, and SOP sequence rubrics.
+                </div>
+              </div>
+              <Button size="sm" onClick={() => goFromGuide('/company/assessment-modules/new')}>
+                Create Module →
+              </Button>
+            </div>
+
+            {/* STEP 3 */}
+            <div
+              style={{
+                padding: '16px',
+                borderRadius: 10,
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div>
+                <span className="badge badge-green" style={{ fontSize: '11px', marginBottom: 8, display: 'inline-block' }}>
+                  Step 3 · Recruitment
+                </span>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#1e293b' }}>
+                  Publish Job Vacancy
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: 4, lineHeight: 1.5 }}>
+                  Bind assessment modules. Candidates perform live in SkillCam before you interview and hire.
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant={isNewCompany ? 'secondary' : 'primary'}
+                onClick={() => goFromGuide('/company/jobs/new')}
+              >
+                Post Job Vacancy →
+              </Button>
+            </div>
           </div>
-        </div>
-      </Card>
+        </Modal>
+      )}
 
       {/* Metric Cards with Direct Detail Links */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>

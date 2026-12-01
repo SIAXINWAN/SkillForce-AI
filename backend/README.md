@@ -21,6 +21,12 @@ Laravel is a web application framework with expressive, elegant syntax. We belie
 
 Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
+## SkillCam inference runtime
+
+Install the server-side inference dependencies with `cd skillcam-inference && npm ci`. The PHP queue worker must be running, and `SKILLCAM_NODE_BINARY` can be set when Node.js is not available as `node` on the worker's PATH.
+
+New video and proof media are stored on the private disk and served through temporary signed URLs. Before deploying this change, inspect legacy files with `php artisan skillcam:migrate-public-media --dry-run`, then run `php artisan skillcam:migrate-public-media` to move them out of public storage. Run the inference runtime tests with `cd skillcam-inference && npm test`.
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.

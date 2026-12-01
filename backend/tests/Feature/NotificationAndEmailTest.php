@@ -92,7 +92,7 @@ class NotificationAndEmailTest extends TestCase
         ]);
 
         // Check email sent to company
-        Mail::assertSent(NewApplicationReceivedMail::class, function ($mail) {
+        Mail::assertQueued(NewApplicationReceivedMail::class, function ($mail) {
             return $mail->hasTo('fightillendx7@gmail.com');
         });
     }
@@ -148,7 +148,7 @@ class NotificationAndEmailTest extends TestCase
             'notify_company' => true,
         ]);
 
-        Mail::assertSent(CandidateAssessmentCompletedMail::class, function ($mail) {
+        Mail::assertQueued(CandidateAssessmentCompletedMail::class, function ($mail) {
             return $mail->hasTo('fightillendx7@gmail.com');
         });
     }
@@ -167,7 +167,7 @@ class NotificationAndEmailTest extends TestCase
 
         $response->assertOk();
 
-        Mail::assertSent(ApplicationStatusUpdatedMail::class, function ($mail) {
+        Mail::assertQueued(ApplicationStatusUpdatedMail::class, function ($mail) {
             return $mail->hasTo('happysia7@gmail.com');
         });
     }
@@ -190,7 +190,7 @@ class NotificationAndEmailTest extends TestCase
 
         $response->assertOk();
 
-        Mail::assertSent(InterviewScheduledMail::class, function ($mail) {
+        Mail::assertQueued(InterviewScheduledMail::class, function ($mail) {
             return $mail->hasTo('happysia7@gmail.com');
         });
     }
@@ -218,7 +218,7 @@ class NotificationAndEmailTest extends TestCase
             'notify_student' => true,
         ]);
 
-        Mail::assertSent(JobVacancyUpdatedMail::class, function ($mail) {
+        Mail::assertQueued(JobVacancyUpdatedMail::class, function ($mail) {
             return $mail->hasTo('happysia7@gmail.com');
         });
     }
@@ -247,7 +247,7 @@ class NotificationAndEmailTest extends TestCase
             'notify_company' => true,
         ]);
 
-        Mail::assertSent(CandidateResumeUploadedMail::class, function ($mail) {
+        Mail::assertQueued(CandidateResumeUploadedMail::class, function ($mail) {
             return $mail->hasTo('fightillendx7@gmail.com');
         });
     }

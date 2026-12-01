@@ -4,7 +4,7 @@ import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { ACTIVE_STATUSES } from '../../utils/options';
 import {
-  Alert, Button, Card, Input, Modal, PageHeader, Select, Textarea,
+  Alert, Button, Card, InfoButton, Input, Modal, PageHeader, Select, Textarea,
 } from '../../components/ui';
 
 const DEFAULT_SINGLE_ACTION_RUBRICS = [
@@ -56,6 +56,7 @@ const EMPTY_FORM = {
   evaluation_scope: '',
   ai_model_id: '',
   assessment_type: 'single_action', // 'single_action' | 'sop_sequence'
+  evaluation_engine: 'teachable_machine', // 'teachable_machine' | 'video_vlm'
   duration_seconds: 10,
   pass_threshold: 70,
   status: 'active',
@@ -70,8 +71,17 @@ export default function CompanyAssessmentModuleFormPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const defaultModelId = searchParams.get('model_id');
+  const draftStorageKey = 'company_assessment_module_draft';
 
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => {
+    if (isEdit) return EMPTY_FORM;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftStorageKey) || 'null');
+      return saved?.form ? { ...EMPTY_FORM, ...saved.form } : EMPTY_FORM;
+    } catch {
+      return EMPTY_FORM;
+    }
+  });
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -81,10 +91,27 @@ export default function CompanyAssessmentModuleFormPage() {
   const [activeTooltip, setActiveTooltip] = useState(null);
   const [modelFilter, setModelFilter] = useState('all'); // 'all' | 'private' | 'public'
   const [reviewingRubrics, setReviewingRubrics] = useState(false);
-  const [rubricAiReview, setRubricAiReview] = useState(null);
+  const [rubricAiReview, setRubricAiReview] = useState(() => {
+    if (isEdit) return null;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftStorageKey) || 'null');
+      return saved?.rubricAiReview || null;
+    } catch {
+      return null;
+    }
+  });
   const [rubricReviewError, setRubricReviewError] = useState('');
   const [rubricCardError, setRubricCardError] = useState('');
   const isApplyingSuggestionRef = useRef(false);
+
+  useEffect(() => {
+    if (isEdit || createdModule) return;
+    try {
+      sessionStorage.setItem(draftStorageKey, JSON.stringify({ form, rubricAiReview }));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [isEdit, createdModule, form, rubricAiReview]);
 
   useEffect(() => {
     const requests = [client.get('/company/ai-models', { params: { include_global: 1 } })];
@@ -105,18 +132,21 @@ export default function CompanyAssessmentModuleFormPage() {
             evaluation_scope: m.evaluation_scope || '',
             ai_model_id: String(m.ai_model?.id ?? ''),
             assessment_type: detectedType,
+            evaluation_engine: m.evaluation_engine || 'teachable_machine',
             duration_seconds: m.duration_seconds,
             pass_threshold: m.pass_threshold,
             status: m.status,
             target_label: m.target_label || m.ai_model?.target_label || '',
-            sop_sequence_text: Array.isArray(m.sop_sequence) ? m.sop_sequence.join(', ') : '',
+            sop_sequence_text: Array.isArray(m.sop_sequence)
+              ? m.sop_sequence.join(m.evaluation_engine === 'video_vlm' ? '\n' : ', ')
+              : '',
             scoring_rubrics: Array.isArray(m.scoring_rubrics) ? m.scoring_rubrics : [],
           });
         } else if (items.length > 0) {
           const matched = defaultModelId && items.find((it) => String(it.id) === String(defaultModelId));
           setForm((f) => ({
             ...f,
-            ai_model_id: matched ? String(matched.id) : String(items[0].id),
+            ai_model_id: matched ? String(matched.id) : (f.ai_model_id || String(items[0].id)),
           }));
         }
       })
@@ -228,6 +258,7 @@ export default function CompanyAssessmentModuleFormPage() {
       });
       setRubricAiReview(res.data.data);
       setRubricCardError('');
+      setError({ message: '', errors: {} });
     } catch (err) {
       setRubricReviewError(err.response?.data?.message || 'Failed to review rubrics with AI.');
     } finally {
@@ -263,7 +294,8 @@ export default function CompanyAssessmentModuleFormPage() {
     return () => clearTimeout(timer);
   }, [form.scoring_rubrics, form.assessment_type, form.target_label]);
 
-  const applySingleAiSuggestion = (index) => {
+  const applySingleAiSuggestion = (event) => {
+    const index = Number(event.currentTarget.dataset.rubricIndex);
     const item = rubricAiReview?.items?.find((it) => it.index === index);
     if (!item?.suggestion) return;
     isApplyingSuggestionRef.current = true;
@@ -349,14 +381,18 @@ export default function CompanyAssessmentModuleFormPage() {
 
     let sopArray = null;
     if (form.assessment_type === 'sop_sequence') {
+      const isVideoVlm = form.evaluation_engine === 'video_vlm';
       sopArray = form.sop_sequence_text
-        .split(/[,，\n]/)
+        .split(isVideoVlm ? /\r?\n/ : /[,，\n]/)
         .map((s) => s.trim())
         .filter(Boolean);
 
-      if (sopArray.length < 2) {
+      const minSteps = isVideoVlm ? 1 : 2;
+      if (sopArray.length < minSteps) {
         setError({
-          message: 'SOP Sequence assessment requires at least 2 sequential steps.',
+          message: isVideoVlm
+            ? 'Please enter at least one sequential workflow step or paragraph.'
+            : 'SOP Sequence assessment requires at least 2 sequential steps.',
           errors: {},
         });
         setSaving(false);
@@ -403,7 +439,7 @@ export default function CompanyAssessmentModuleFormPage() {
       // Ensure all custom or edited rubrics have been reviewed
       const allStandard = form.scoring_rubrics.every((r) => r.is_standard);
       if (!allStandard && !rubricAiReview) {
-        const msg = 'Custom or modified rubrics must undergo AI Visual Audit before saving. Please wait a moment or click "Re-audit Now".';
+        const msg = 'Custom or modified rubrics must be checked before saving. Please wait a moment or click "Check Clarity".';
         setError({ message: msg, errors: {} });
         setRubricCardError(msg);
         setSaving(false);
@@ -414,8 +450,12 @@ export default function CompanyAssessmentModuleFormPage() {
       }
 
       // Check if AI review flagged non-visual / placeholder / gibberish items
-      if (!allStandard && rubricAiReview && !rubricAiReview.is_ready) {
-        const msg = 'All rubric criteria must pass AI Visual Audit. Please resolve the flagged non-visual items or click "Apply All AI Suggestions" before saving.';
+      const auditPassed = Boolean(rubricAiReview?.is_ready) && (
+        !Array.isArray(rubricAiReview?.items) ||
+        rubricAiReview.items.every((item) => item.status === 'pass' || item.is_standard)
+      );
+      if (!allStandard && rubricAiReview && !auditPassed) {
+        const msg = 'All rubric criteria must pass visual verification. Please edit the flagged items or click "Apply Suggestions" before saving.';
         setError({ message: msg, errors: {} });
         setRubricCardError(msg);
         setSaving(false);
@@ -431,14 +471,17 @@ export default function CompanyAssessmentModuleFormPage() {
       description: form.description || null,
       instruction: form.instruction,
       evaluation_scope: form.evaluation_scope || null,
-      ai_model_id: Number(form.ai_model_id),
+      ai_model_id: form.evaluation_engine === 'video_vlm' ? null : Number(form.ai_model_id),
       assessment_type: form.assessment_type,
+      evaluation_engine: form.evaluation_engine,
       duration_seconds: Number(form.duration_seconds),
       pass_threshold: Number(form.pass_threshold),
       status: form.status,
-      target_label: form.assessment_type === 'single_action'
-        ? (form.target_label || selectedModel?.target_label || (modelLabels[0] ?? null))
-        : null,
+      target_label: form.evaluation_engine === 'video_vlm'
+        ? null
+        : (form.assessment_type === 'single_action'
+          ? (form.target_label || selectedModel?.target_label || (modelLabels[0] ?? null))
+          : null),
       sop_sequence: sopArray,
       scoring_rubrics: form.scoring_rubrics.length > 0 ? form.scoring_rubrics : null,
     };
@@ -449,6 +492,7 @@ export default function CompanyAssessmentModuleFormPage() {
         navigate('/company/assessment-modules');
       } else {
         const res = await client.post('/company/owned-assessment-modules', payload);
+        sessionStorage.removeItem(draftStorageKey);
         setCreatedModule(res.data.data);
         setShowCreatedModal(true);
       }
@@ -481,6 +525,9 @@ export default function CompanyAssessmentModuleFormPage() {
     label: `${m.name} (${m.labels?.length || 0} classes)`,
   }));
 
+  const [showGuide, setShowGuide] = useState(false);
+  const [guideScenario, setGuideScenario] = useState('ppe');
+
   const toggleTooltip = (name) => {
     setActiveTooltip((prev) => (prev === name ? null : name));
   };
@@ -489,8 +536,110 @@ export default function CompanyAssessmentModuleFormPage() {
     <>
       <PageHeader
         title={isEdit ? `Edit Assessment Module: ${form.name}` : 'Create Assessment Module'}
-        action={<Button onClick={() => navigate('/company/assessment-modules')}>Cancel</Button>}
+        breadcrumbs={[
+          { label: 'Assessment Modules', to: '/company/assessment-modules' },
+          { label: isEdit ? (form.name || 'Edit Module') : 'Create Module' },
+        ]}
+        action={
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button variant="secondary" onClick={() => setShowGuide(true)}>📘 Module Handbook</Button>
+            <Button onClick={() => navigate('/company/assessment-modules')}>Cancel</Button>
+          </div>
+        }
       />
+
+      {showGuide && (
+        <Modal
+          title="Assessment Module Handbook"
+          size="xl"
+          onClose={() => setShowGuide(false)}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {/* 3-Step Visual Journey */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase' }}>Step 1 · Configure</div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginTop: 2 }}>Pick Engine &amp; Mode</div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: 4 }}>Choose live vision model or criteria-based video grading.</div>
+              </div>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#15803d', textTransform: 'uppercase' }}>Step 2 · Standards</div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginTop: 2 }}>Set Rubrics &amp; Pass %</div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: 4 }}>Write clear rules totaling 100% weight and set pass score.</div>
+              </div>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#fff7ed', border: '1px solid #fed7aa' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#c2410c', textTransform: 'uppercase' }}>Step 3 · Recruit</div>
+                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginTop: 2 }}>Attach to Job Vacancy</div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: 4 }}>Candidates take SkillCam automatically after applying.</div>
+              </div>
+            </div>
+
+            {/* Interactive Scenario Picker */}
+            <div style={{ padding: '14px 16px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+              <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a', marginBottom: 8 }}>
+                Which setup fits your test? Click a scenario:
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                {[
+                  { id: 'ppe', label: 'Single Action (e.g., PPE / Posture)' },
+                  { id: 'sop', label: 'Sequential Steps (e.g., Wiring / Assembly)' },
+                  { id: 'nomodel', label: 'No Trained Model Yet' },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setGuideScenario(item.id)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      border: '1px solid',
+                      borderColor: guideScenario === item.id ? '#2563eb' : '#cbd5e1',
+                      background: guideScenario === item.id ? '#2563eb' : '#ffffff',
+                      color: guideScenario === item.id ? '#ffffff' : '#334155',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '13px', color: '#334155', lineHeight: 1.5 }}>
+                {guideScenario === 'ppe' && (
+                  <>
+                    <strong>Recommended:</strong> <span className="badge badge-blue">Trained Vision Model</span> + <span className="badge badge-blue">Single Action</span>
+                    <div style={{ marginTop: 4, color: '#64748b' }}>
+                      Example: Candidate puts on safety goggles and holds posture for 10 seconds while live confidence is tracked.
+                    </div>
+                  </>
+                )}
+                {guideScenario === 'sop' && (
+                  <>
+                    <strong>Recommended:</strong> <span className="badge badge-blue">Video Criteria</span> or <span className="badge badge-blue">Trained Vision Model</span> + <span className="badge badge-green">Sequential SOP</span>
+                    <div style={{ marginTop: 4, color: '#64748b' }}>
+                      Example: Step 1 (Strip wire) → Step 2 (Connect terminal) → Step 3 (Verify multimeter reading).
+                    </div>
+                  </>
+                )}
+                {guideScenario === 'nomodel' && (
+                  <>
+                    <strong>Recommended:</strong> <span className="badge badge-blue">Video Criteria</span> + <span className="badge badge-green">Single Action / SOP</span>
+                    <div style={{ marginTop: 4, color: '#64748b' }}>
+                      Fastest way to start! Just write clear instructions &amp; rubrics — candidates can record live or upload a phone video.
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Quick Pro Tip */}
+            <div style={{ fontSize: '12.5px', color: '#475569', background: '#f1f5f9', padding: '10px 12px', borderRadius: 8 }}>
+              <strong>Pro Tip:</strong> Want to train with an external USB or phone camera? Open <strong>Train AI Model</strong> and pick your camera from the source dropdown next to <strong>Start camera</strong>.
+            </div>
+          </div>
+        </Modal>
+      )}
 
       <Card>
         {loading ? (
@@ -499,72 +648,59 @@ export default function CompanyAssessmentModuleFormPage() {
           <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {error.message && <Alert>{error.message}</Alert>}
 
-            {/* Assessment Type Selector */}
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8, display: 'block' }}>
-                Assessment Mode <span style={{ color: 'var(--color-danger)' }}>*</span>
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                <div
-                  onClick={() => handleTypeSelect('single_action')}
-                  style={{
-                    border: '2px solid',
-                    borderColor: form.assessment_type === 'single_action' ? '#2563eb' : '#e2e8f0',
-                    background: form.assessment_type === 'single_action' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 10,
-                    padding: '14px 16px',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '20px' }}>🎯</span>
-                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'single_action' ? '#1d4ed8' : '#0f172a' }}>
-                        Single Action Holding
-                      </strong>
-                    </div>
-                    <input
-                      type="radio"
-                      name="assessment_type"
-                      checked={form.assessment_type === 'single_action'}
-                      onChange={() => handleTypeSelect('single_action')}
-                    />
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
-                    Candidate holds a single standard posture, tool grip, or safety equipment. Evaluated on sustained stability and confidence over time.
-                  </div>
+            {/* Compact Evaluation Engine & Assessment Mode Selectors */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 6, display: 'block' }}>
+                  Evaluation Engine <span style={{ color: 'var(--color-danger)' }}>*</span>
+                </label>
+                <div className="auth-segmented-control" style={{ marginBottom: 6 }}>
+                  <button
+                    type="button"
+                    className={`auth-segment-btn${form.evaluation_engine === 'teachable_machine' ? ' active' : ''}`}
+                    onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'teachable_machine' }))}
+                  >
+                    Trained Vision Model
+                  </button>
+                  <button
+                    type="button"
+                    className={`auth-segment-btn${form.evaluation_engine === 'video_vlm' ? ' active' : ''}`}
+                    onClick={() => setForm((prev) => ({ ...prev, evaluation_engine: 'video_vlm' }))}
+                  >
+                    Video Criteria
+                  </button>
                 </div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                  {form.evaluation_engine === 'teachable_machine'
+                    ? 'Uses a trained vision model for real-time frame detection.'
+                    : 'No model training needed. Evaluates full video against written criteria.'}
+                </div>
+              </div>
 
-                <div
-                  onClick={() => handleTypeSelect('sop_sequence')}
-                  style={{
-                    border: '2px solid',
-                    borderColor: form.assessment_type === 'sop_sequence' ? '#2563eb' : '#e2e8f0',
-                    background: form.assessment_type === 'sop_sequence' ? '#eff6ff' : '#ffffff',
-                    borderRadius: 10,
-                    padding: '14px 16px',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '20px' }}>🔄</span>
-                      <strong style={{ fontSize: '14.5px', color: form.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#0f172a' }}>
-                        Sequential SOP Workflow
-                      </strong>
-                    </div>
-                    <input
-                      type="radio"
-                      name="assessment_type"
-                      checked={form.assessment_type === 'sop_sequence'}
-                      onChange={() => handleTypeSelect('sop_sequence')}
-                    />
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748b', lineHeight: 1.5 }}>
-                    Candidate performs a multi-step procedure in order (Step 1 ➔ Step 2 ➔ Step 3). Tracks state transitions dynamically without fixed target label.
-                  </div>
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 6, display: 'block' }}>
+                  Assessment Mode <span style={{ color: 'var(--color-danger)' }}>*</span>
+                </label>
+                <div className="auth-segmented-control" style={{ marginBottom: 6 }}>
+                  <button
+                    type="button"
+                    className={`auth-segment-btn${form.assessment_type === 'single_action' ? ' active' : ''}`}
+                    onClick={() => handleTypeSelect('single_action')}
+                  >
+                    Single Action
+                  </button>
+                  <button
+                    type="button"
+                    className={`auth-segment-btn${form.assessment_type === 'sop_sequence' ? ' active' : ''}`}
+                    onClick={() => handleTypeSelect('sop_sequence')}
+                  >
+                    Sequential SOP
+                  </button>
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                  {form.assessment_type === 'single_action'
+                    ? 'Candidate holds a single posture, grip, or safety PPE steadily.'
+                    : 'Candidate completes a multi-step procedure in sequence (Step 1 → 2 → 3).'}
                 </div>
               </div>
             </div>
@@ -579,6 +715,11 @@ export default function CompanyAssessmentModuleFormPage() {
               error={error.errors?.name?.[0]}
             />
 
+            {form.evaluation_engine === 'video_vlm' ? (
+              <div style={{ padding: '12px 14px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: '13px', color: '#334155', lineHeight: 1.5 }}>
+                <strong>Video Criteria Mode:</strong> No trained vision model is required. Describe the candidate instructions, optional SOP steps, and scoring rubrics below.
+              </div>
+            ) : (
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
                 <label htmlFor="ai_model_id" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
@@ -632,9 +773,10 @@ export default function CompanyAssessmentModuleFormPage() {
                 error={error.errors?.ai_model_id?.[0]}
               />
             </div>
+            )}
 
-            {/* Target Skill Action Selection for Single Action Mode */}
-            {form.assessment_type === 'single_action' && (
+            {/* Target Skill Action Selection for Single Action Mode (Teachable Machine only) */}
+            {form.evaluation_engine !== 'video_vlm' && form.assessment_type === 'single_action' && (
               <div>
                 <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
                   Target Skill Action to Detect & Maintain <span style={{ color: 'var(--color-danger)' }}>*</span>
@@ -707,40 +849,53 @@ export default function CompanyAssessmentModuleFormPage() {
             {/* SOP Sequence Configuration (Only shown in SOP Workflow mode) */}
             {form.assessment_type === 'sop_sequence' && (
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
                     SOP Sequential Workflow Steps <span style={{ color: 'var(--color-danger)' }}>*</span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => toggleTooltip('sop')}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#2563eb',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      padding: '0 4px',
-                    }}
-                    title="Click to view explanation"
-                  >
-                    ⓘ
-                  </button>
+                  <InfoButton title="SOP Sequential Workflow Guide" label="Example">
+                    <p style={{ margin: '0 0 8px' }}>
+                      Describe the ordered steps the candidate must perform from start to finish.
+                    </p>
+                    {form.evaluation_engine === 'video_vlm' ? (
+                      <div style={{ background: '#f8fafc', padding: '8px 10px', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                        <strong>Example (one step per line or full paragraph):</strong>
+                        <div style={{ marginTop: 4, color: '#475569' }}>
+                          Step 1: Stand upright so full upper body is visible.<br />
+                          Step 2: Put on safety gear or show fingers 1 to 10 in sequence.
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ background: '#f8fafc', padding: '8px 10px', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                        <strong>Example (comma-separated trained classes):</strong>
+                        <div style={{ marginTop: 4, color: '#475569' }}>
+                          Bare hands ready, Put on safety goggles, Grip tool properly
+                        </div>
+                      </div>
+                    )}
+                  </InfoButton>
                 </div>
-                {activeTooltip === 'sop' && (
-                  <div style={{ marginBottom: 6, padding: '8px 12px', background: '#eff6ff', borderRadius: 6, fontSize: '12px', color: '#1e40af', border: '1px solid #bfdbfe' }}>
-                    In Sequential SOP mode, candidates must complete each step in order. The SkillCam dynamically shifts target from Step 1 to Step 2 to Step 3. No static target label is required.
-                  </div>
-                )}
-                <Input
-                  name="sop_sequence_text"
-                  value={form.sop_sequence_text}
-                  placeholder="e.g. Bare hands ready, Put on safety goggles, Grip tool properly (comma-separated)"
-                  onChange={onChange}
-                  required
-                />
 
-                {modelLabels.length > 0 && (
+                {form.evaluation_engine === 'video_vlm' ? (
+                  <Textarea
+                    name="sop_sequence_text"
+                    rows={4}
+                    value={form.sop_sequence_text}
+                    placeholder={'Describe the ordered steps (one step per line or a full paragraph).\nExample:\nStep 1: Stand upright in front of the camera.\nStep 2: Perform each required action in sequence.'}
+                    onChange={onChange}
+                    required
+                  />
+                ) : (
+                  <Input
+                    name="sop_sequence_text"
+                    value={form.sop_sequence_text}
+                    placeholder="e.g. Bare hands ready, Put on safety goggles, Grip tool properly (comma-separated)"
+                    onChange={onChange}
+                    required
+                  />
+                )}
+
+                {form.evaluation_engine !== 'video_vlm' && modelLabels.length > 0 && (
                   <div style={{ marginTop: 8, padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
                     <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: 8 }}>
                       Available Trained Classes (Click to append into SOP Sequence):
@@ -806,18 +961,24 @@ export default function CompanyAssessmentModuleFormPage() {
               error={error.errors?.instruction?.[0]}
             />
 
-            {/* Custom Quality Rubrics (Gemini AI Evaluation) */}
+            {/* Custom Quality Rubrics */}
             <div id="scoring-rubrics-card" style={{ padding: '16px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: '16px' }}>✨</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <label style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                      Company Quality Standards & Scoring Rubrics (Gemini VLM)
+                      Quality Standards &amp; Scoring Rubrics
                     </label>
+                    <InfoButton title="Quality Standards & Scoring Rubrics" label="Guide">
+                      <ul style={{ margin: 0, paddingLeft: 16 }}>
+                        <li><strong>100% Weight:</strong> All rubric weights must add up to 100%.</li>
+                        <li><strong>Load Standard TVET Rubrics:</strong> Quickly fills pre-approved industry criteria.</li>
+                        <li><strong>Check Clarity:</strong> Reviews custom criteria for clarity before saving.</li>
+                      </ul>
+                    </InfoButton>
                   </div>
                   <div style={{ fontSize: '12px', color: '#64748b', marginTop: 2 }}>
-                    Define specific evaluation criteria for Google Gemini AI to grade candidate keyframe snapshots.
+                    Define specific evaluation criteria used to grade candidate performance.
                   </div>
                 </div>
 
@@ -833,18 +994,12 @@ export default function CompanyAssessmentModuleFormPage() {
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={reviewRubricsWithAi}
                     disabled={reviewingRubrics || form.scoring_rubrics.length === 0}
-                    style={{
-                      fontSize: '11.5px',
-                      borderColor: '#8b5cf6',
-                      color: '#6d28d9',
-                      fontWeight: 600,
-                      background: '#f5f3ff',
-                    }}
+                    style={{ fontSize: '11.5px' }}
                   >
-                    {reviewingRubrics ? '⏳ AI Auditing Rubrics…' : '✨ Re-audit Now ("Do you mean this?")'}
+                    {reviewingRubrics ? 'Checking Rubrics…' : 'Check Clarity'}
                   </Button>
                   <Button
                     type="button"
@@ -980,25 +1135,49 @@ export default function CompanyAssessmentModuleFormPage() {
                 </div>
               )}
 
+              {reviewingRubrics && (
+                <div style={{
+                  marginTop: 12,
+                  padding: '10px 14px',
+                  borderRadius: 8,
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  color: '#1d4ed8',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                }}>
+                  <span className="inline-spin" aria-hidden="true" />
+                  <span>Review is in progress — checking rubric clarity and visual alignment...</span>
+                </div>
+              )}
+
               {/* Interactive AI Rubric Audit & Alignment Card */}
-              {rubricAiReview && (
+              {!reviewingRubrics && rubricAiReview && (() => {
+                const isAuditReady = Boolean(rubricAiReview.is_ready) && (
+                  !Array.isArray(rubricAiReview.items) ||
+                  rubricAiReview.items.every((item) => item.status === 'pass' || item.is_standard)
+                );
+                return (
                 <div
                   style={{
                     marginTop: 14,
                     padding: '16px',
                     borderRadius: 8,
-                    background: rubricAiReview.is_ready ? '#f0fdf4' : '#fffbeb',
-                    border: rubricAiReview.is_ready ? '1.5px solid #86efac' : '1.5px solid #fde68a',
+                    background: isAuditReady ? '#f0fdf4' : '#fffbeb',
+                    border: isAuditReady ? '1.5px solid #86efac' : '1.5px solid #fde68a',
                     boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '18px' }}>{rubricAiReview.is_ready ? '🟢' : '⚠️'}</span>
-                      <strong style={{ fontSize: '14px', color: rubricAiReview.is_ready ? '#166534' : '#92400e' }}>
-                        {rubricAiReview.is_ready
-                          ? '100% AI Visual Alignment Verified (VLM-Ready)'
-                          : 'AI Rubric Audit: Visual Clarification Recommended'}
+                      <span style={{ fontSize: '18px' }}>{isAuditReady ? '🟢' : '⚠️'}</span>
+                      <strong style={{ fontSize: '14px', color: isAuditReady ? '#166534' : '#92400e' }}>
+                        {isAuditReady
+                          ? '100% Visual Alignment Verified (Ready to Save)'
+                          : 'Action Required: Refine Flagged Rubrics Before Saving'}
                       </strong>
                     </div>
 
@@ -1010,7 +1189,7 @@ export default function CompanyAssessmentModuleFormPage() {
                         onClick={applyAllAiSuggestions}
                         style={{ fontSize: '11.5px', background: '#0284c7', borderColor: '#0284c7' }}
                       >
-                        ✨ Apply All AI Suggestions
+                        Apply Suggestions
                       </Button>
                       <button
                         type="button"
@@ -1029,8 +1208,13 @@ export default function CompanyAssessmentModuleFormPage() {
                     </div>
                   </div>
 
-                  <p style={{ margin: '8px 0 12px', fontSize: '13px', color: rubricAiReview.is_ready ? '#15803d' : '#78350f', lineHeight: 1.5 }}>
+                  <p style={{ margin: '8px 0 12px', fontSize: '13px', color: isAuditReady ? '#15803d' : '#78350f', lineHeight: 1.5 }}>
                     {rubricAiReview.overall_feedback}
+                    {!isAuditReady && (
+                      <span style={{ display: 'block', marginTop: 4, fontWeight: 600 }}>
+                        Please edit the flagged criteria below or click &quot;Apply Suggestions&quot; — saving is blocked until all items pass.
+                      </span>
+                    )}
                   </p>
 
                   {Array.isArray(rubricAiReview.items) && rubricAiReview.items.length > 0 && (
@@ -1050,7 +1234,7 @@ export default function CompanyAssessmentModuleFormPage() {
                           >
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                               <span style={{ fontWeight: 700, color: '#1e293b' }}>
-                                #{i + 1} {item.title} ({item.weight}%)
+                                #{i + 1} {form.scoring_rubrics[i]?.title || item.title} ({form.scoring_rubrics[i]?.weight ?? item.weight}%)
                               </span>
                               <span
                                 style={{
@@ -1100,8 +1284,10 @@ export default function CompanyAssessmentModuleFormPage() {
                                 <Button
                                   type="button"
                                   size="sm"
-                                  onClick={() => applySingleAiSuggestion(item.index)}
-                                  style={{ fontSize: '11px', padding: '2px 8px', height: '24px', flexShrink: 0 }}
+                                  variant="primary"
+                                  data-rubric-index={item.index}
+                                  onClick={applySingleAiSuggestion}
+                                  style={{ fontSize: '11.5px', padding: '4px 12px', height: '28px', flexShrink: 0 }}
                                 >
                                   Apply
                                 </Button>
@@ -1113,7 +1299,8 @@ export default function CompanyAssessmentModuleFormPage() {
                     </div>
                   )}
                 </div>
-              )}
+                );
+              })()}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
@@ -1177,8 +1364,14 @@ export default function CompanyAssessmentModuleFormPage() {
             )}
 
             <div className="form-actions" style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-              <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? 'Saving...' : isEdit ? 'Update Module' : 'Create Module'}
+              <Button type="submit" variant="primary" disabled={saving || reviewingRubrics}>
+                {saving
+                  ? 'Saving...'
+                  : reviewingRubrics
+                  ? 'Review in progress...'
+                  : isEdit
+                  ? 'Update Module'
+                  : 'Create Module'}
               </Button>
               <Button type="button" onClick={() => navigate('/company/assessment-modules')}>
                 Cancel

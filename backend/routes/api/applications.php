@@ -25,6 +25,7 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
     Route::get('applications/{id}', [CompanyApplicationController::class, 'show']);
     Route::get('applications/{id}/resume', [CompanyApplicationController::class, 'resume']);
     Route::patch('applications/{id}/status', [CompanyApplicationController::class, 'updateStatus']);
+    Route::patch('applications/{id}/assessment-results/{resultId}/review', [CompanyApplicationController::class, 'reviewAssessment']);
 
     Route::get('notifications', [CompanyNotificationController::class, 'index']);
     Route::get('notifications/unread-count', [CompanyNotificationController::class, 'unreadCount']);

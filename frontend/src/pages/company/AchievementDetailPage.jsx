@@ -1,36 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import {
-    Alert, Badge, Button, Card, PageHeader,
+    Alert, Badge, Button, Card, DetailPageShell, PageHeader,
 } from '../../components/ui';
 
 export default function AchievementDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
-    const [achievement, setAchievement] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const { data: achievement, isLoading, isError, error: queryError, refetch } = useQuery({
+        queryKey: ['company-achievement', id],
+        queryFn: async () => (await client.get(`/company/badges/${id}`)).data.data,
+    });
     const [error, setError] = useState('');
-
-    useEffect(() => {
-        let isMounted = true;
-        const loadAchievement = async () => {
-            try {
-                const res = await client.get(`/company/badges/${id}`);
-                if (isMounted) {
-                    setAchievement(res.data.data);
-                    setError('');
-                }
-            } catch (err) {
-                if (isMounted) setError(parseApiError(err).message);
-            } finally {
-                if (isMounted) setLoading(false);
-            }
-        };
-        loadAchievement();
-        return () => { isMounted = false; };
-    }, [id]);
 
     const imageUrl = (filePath) => {
         if (!filePath) return null;
@@ -66,15 +51,16 @@ export default function AchievementDetailPage() {
         }
     };
 
-    if (loading) return <div className="empty-state">Loading...</div>;
-    if (error) return <div className="empty-state">{error}</div>;
-    if (!achievement) return <div className="empty-state">Achievement not found.</div>;
+    if (isLoading || isError || !achievement) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !achievement)} error={isError ? parseApiError(queryError).message : 'Achievement not found.'} onRetry={refetch} />;
 
     return (
         <>
             <PageHeader
                 title="Achievement Detail"
-                action={<Button onClick={() => navigate('/company/badges')} variant="secondary">Back</Button>}
+                breadcrumbs={[
+                    { label: 'Badges', to: '/company/badges' },
+                    { label: achievement.title || 'Achievement Detail' },
+                ]}
             />
             <Alert>{error}</Alert>
 
@@ -90,14 +76,14 @@ export default function AchievementDetailPage() {
                 {achievement.assignment && (
                     <p><strong>Assignment:</strong> {achievement.assignment.title}</p>
                 )}
-                <p><strong>Issued At:</strong> {achievement.issued_at ? achievement.issued_at.slice(0, 10) : '-'}</p>
+                <p><strong>Issued At:</strong> {formatDate(achievement.issued_at)}</p>
                 <p><strong>Verification Hash:</strong> {achievement.verification_hash}</p>
 
                 {achievement.file_path && (
                     <div style={{ marginTop: 16 }}>
                         {achievement.file_type === 'image' && (
                             <img
-                                src={imageUrl(achievement.file_path)}
+                                src={achievement.file_url || imageUrl(achievement.file_path)}
                                 alt="Achievement"
                                 style={{ width: '100%', maxWidth: 400, height: 'auto', border: '1px solid #ddd', borderRadius: 8, display: 'block', margin: '0 auto' }}
                             />

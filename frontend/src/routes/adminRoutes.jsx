@@ -1,13 +1,24 @@
-/* eslint-disable react-refresh/only-export-components */
-import { lazy } from 'react';
+import lazyRoute from '../utils/lazyRoute';
 import { Route } from 'react-router-dom';
-import DashboardPage from '../pages/common/DashboardPage';
-import AiModelListPage from '../pages/admin/AiModelListPage';
-import AiModelFormPage from '../pages/admin/AiModelFormPage';
-import AssessmentModuleListPage from '../pages/admin/AssessmentModuleListPage';
-import AssessmentModuleFormPage from '../pages/admin/AssessmentModuleFormPage';
-import UserListPage from '../pages/admin/UserListPage';
-const TrainerPage = lazy(() => import('../pages/trainer/TrainerPage'));
+const TrainerPage = lazyRoute(() => import('../pages/trainer/TrainerPage'));
+const DashboardPage = lazyRoute(() => import('../pages/common/DashboardPage'));
+const AiModelListPage = lazyRoute(() => import('../pages/admin/AiModelListPage'));
+const AiModelFormPage = lazyRoute(() => import('../pages/admin/AiModelFormPage'));
+const AssessmentModuleListPage = lazyRoute(() => import('../pages/admin/AssessmentModuleListPage'));
+const AssessmentModuleFormPage = lazyRoute(() => import('../pages/admin/AssessmentModuleFormPage'));
+const UserListPage = lazyRoute(() => import('../pages/admin/UserListPage'));
+
+export function preloadAdminRoute(path) {
+  const routes = {
+    '/admin': DashboardPage,
+    '/admin/users': UserListPage,
+    '/admin/ai-models/train': TrainerPage,
+    '/admin/ai-models': AiModelListPage,
+    '/admin/assessment-modules': AssessmentModuleListPage,
+  };
+  const route = routes[path];
+  return route ? route.preload() : Promise.resolve();
+}
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,

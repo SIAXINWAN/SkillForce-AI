@@ -122,16 +122,24 @@ export default function AiModelFormPage() {
   if (loadError) {
     return (
       <>
-        <PageHeader title="Edit AI Model" />
+        <PageHeader
+          title="Edit AI Model"
+          breadcrumbs={[{ label: 'AI Models', to: '/admin/ai-models' }, { label: 'Edit AI Model' }]}
+        />
         <Alert>{error.message}</Alert>
-        <Button onClick={() => navigate('/admin/ai-models')}>Back to AI Models</Button>
       </>
     );
   }
 
   return (
     <>
-      <PageHeader title={isEdit ? 'Edit AI Model' : 'New AI Model'} />
+      <PageHeader
+        title={isEdit ? 'Edit AI Model' : 'New AI Model'}
+        breadcrumbs={[
+          { label: 'AI Models', to: '/admin/ai-models' },
+          { label: isEdit ? (form.name || 'Edit AI Model') : 'New AI Model' },
+        ]}
+      />
       <Alert>{error.message}</Alert>
 
       <Card>

@@ -17,6 +17,8 @@ class JobVacancyResource extends JsonResource
             'location' => $this->location,
             'employment_type' => $this->employment_type,
             'contract_duration' => $this->contract_duration ? (int) $this->contract_duration : null,
+            'salary_min' => $this->salary_min !== null ? (float) $this->salary_min : null,
+            'salary_max' => $this->salary_max !== null ? (float) $this->salary_max : null,
             'status' => $this->status,
             'closing_date' => $this->closing_date?->format('Y-m-d'),
             'company' => $this->whenLoaded('company', fn() => [
@@ -29,6 +31,8 @@ class JobVacancyResource extends JsonResource
                 $this->assessmentModules->map(fn($m) => [
                     'id' => $m->id,
                     'name' => $m->name,
+                    'description' => $m->description,
+                    'evaluation_engine' => $m->evaluation_engine ?? 'teachable_machine',
                     'weight' => (int) $m->pivot->weight,
                     'is_required' => (bool) $m->pivot->is_required,
                     'attempt_limit' => $m->pivot->attempt_limit ?? 'one',
@@ -38,6 +42,15 @@ class JobVacancyResource extends JsonResource
             ),
             'applications_count' => $this->whenCounted('applications'),
             'has_applied' => $this->when(isset($this->has_applied), fn() => (bool) $this->has_applied),
+            'my_application_id' => $this->whenLoaded('applications', fn() => $this->applications->first()?->id),
+            'my_application_status' => $this->whenLoaded('applications', function () {
+                $status = $this->applications->first()?->status;
+                if (!$status) {
+                    return null;
+                }
+                // "hold_kiv" is internal: students always see it as pending
+                return $status === 'hold_kiv' ? 'pending' : $status;
+            }),
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

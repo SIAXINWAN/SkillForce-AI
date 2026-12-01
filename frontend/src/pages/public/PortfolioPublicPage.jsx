@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import { Alert, Badge, PageHeader } from '../../components/ui';
 
 export default function PortfolioPublicPage() {
@@ -104,7 +105,7 @@ export default function PortfolioPublicPage() {
                                     <span style={{ fontSize: 12, color: '#666' }}>{b.file_type?.toUpperCase()}</span>
                                 </div>
                                 <div style={{ fontSize: 13, color: '#666', marginTop: 4 }}>
-                                    {b.company?.name ?? 'Issuer'} · {b.issued_at ? b.issued_at.slice(0, 10) : '-'}
+                                    {b.company?.name ?? 'Issuer'} · {formatDate(b.issued_at)}
                                 </div>
                             </div>
                         ))}

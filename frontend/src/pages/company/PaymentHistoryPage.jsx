@@ -1,44 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
     Alert, Badge, Button, Card, PageHeader, Pagination, Table,
 } from '../../components/ui';
-import { formatDateTime } from '../../utils/format';
+import { formatDate, formatDateTime } from '../../utils/format';
 
 export default function PaymentHistoryPage() {
     const navigate = useNavigate();
-    const [rows, setRows] = useState([]);
-    const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [expandedPayment, setExpandedPayment] = useState(null);
-
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/company/receipts/payment-history', {
-                params: { page },
-            });
-            setRows(res.data.data.items || []);
-            setPagination(res.data.data.pagination);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
+    const {data, isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['/company/receipts/payment-history', page],
+        queryFn: async () => (await client.get('/company/receipts/payment-history', {params: {page}})).data.data,
+        staleTime: 3 * 60 * 1000,
+        placeholderData: (previous) => previous,
+    });
+    const rows = data?.items || [];
+    const pagination = data?.pagination || null;
+    const displayedError = error || (queryError ? parseApiError(queryError).message : '');
 
     const changePage = (p) => {
         setPage(p);
-        setLoading(true);
     };
 
     const togglePayment = (id) => {
@@ -74,7 +60,7 @@ export default function PaymentHistoryPage() {
     return (
         <>
             <PageHeader title="Payment History" />
-            <Alert>{error}</Alert>
+            <Alert>{displayedError}</Alert>
             <Card>
                 {loading ? (
                     <div className="empty-state">Loading...</div>
@@ -84,22 +70,15 @@ export default function PaymentHistoryPage() {
                     <>
                         <Table
                             columns={[
-                                { key: 'id', header: 'Payment #' },
-                                { key: 'amount', header: 'Amount', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
-                                { key: 'paid_at', header: 'Paid At', render: (r) => formatDateTime(r.paid_at) ?? '-' },
-                                { key: 'receipt_count', header: 'Receipts', render: (r) => r.receipts?.length ?? 0 },
+                                { key: 'id', header: 'Payment', sortType: 'number' },
+                                { key: 'amount', header: 'Amount', sortType: 'number', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
+                                { key: 'paid_at', header: 'Paid At', sortType: 'date', render: (r) => formatDateTime(r.paid_at) ?? '-' },
+                                { key: 'receipt_count', header: 'Receipt', sortType: 'number', sortValue: (r) => r.receipts?.length ?? 0, render: (r) => r.receipts?.length ?? 0 },
                                 {
                                     key: 'actions',
                                     header: 'Actions',
                                     render: (r) => (
                                         <div style={{ display: 'flex', gap: 4 }}>
-                                            <Button
-                                                size="sm"
-                                                variant="secondary"
-                                                onClick={() => togglePayment(r.id)}
-                                            >
-                                                {isExpanded(r.id) ? 'Hide Details' : 'Show Details'}
-                                            </Button>
                                             {r.payment_proof_file && (
                                                 <Button
                                                     size="sm"
@@ -118,6 +97,7 @@ export default function PaymentHistoryPage() {
                             ]}
                             rows={rows}
                             emptyText="No payment history yet."
+                            onRowClick={(r) => togglePayment(r.id)}
                         />
                         {rows.map((r) => (
                             isExpanded(r.id) && (
@@ -138,6 +118,7 @@ export default function PaymentHistoryPage() {
                                         {r.receipts?.map((receipt) => (
                                             <div
                                                 key={receipt.id}
+                                                onClick={() => navigate(`/company/receipts/${receipt.id}`)}
                                                 style={{
                                                     display: 'flex',
                                                     alignItems: 'center',
@@ -146,6 +127,7 @@ export default function PaymentHistoryPage() {
                                                     border: '1px solid #ddd',
                                                     borderRadius: 4,
                                                     background: '#fff',
+                                                    cursor: 'pointer',
                                                 }}
                                             >
                                                 <div style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
@@ -153,7 +135,7 @@ export default function PaymentHistoryPage() {
                                                         #{receipt.id} - {receipt.title ?? 'No title'}
                                                     </p>
                                                     <p style={{ margin: 2, fontSize: '0.85em', color: '#6B7280' }}>
-                                                        {receipt.student_name ?? '-'} • RM {Number(receipt.amount || 0).toFixed(2)} • {receipt.expense_date ?? '-'}
+                                                        {receipt.student_name ?? '-'} • RM {Number(receipt.amount || 0).toFixed(2)} • {formatDate(receipt.expense_date)}
                                                     </p>
                                                 </div>
                                                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -175,11 +157,11 @@ export default function PaymentHistoryPage() {
                                         ))}
                                     </div>
                                 </div>
-                            ))
-                        )}
+                            )
+                        ))}
                     </>
                 )}
-                <Pagination pagination={pagination} onPageChange={changePage} />
+                <Pagination pagination={pagination} onPageChange={changePage} label="payments" />
             </Card>
         </>
     );

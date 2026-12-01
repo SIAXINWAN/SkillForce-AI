@@ -88,15 +88,38 @@
 }
 
 .landing-nav-links a {
+  position: relative;
   text-decoration: none;
   color: #475569;
   font-size: 14px;
-  font-weight: 500;
-  transition: color 0.15s;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 8px;
+  transition: color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+}
+
+.landing-nav-links a::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2563eb, #06b6d4);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .landing-nav-links a:hover {
-  color: #2563eb;
+  color: #1d4ed8;
+  background: #eff6ff;
+  transform: translateY(-1px);
+}
+
+.landing-nav-links a:hover::after {
+  transform: scaleX(1);
 }
 
 .landing-nav-actions {
@@ -1479,5 +1502,622 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* =====================================================================
+   26 Micro-Interactions, Colorful Accents & Bulletproof Responsiveness
+   ===================================================================== */
+
+/* 1. Cursor-Reactive Hero & CTA Spotlight */
+.landing-hero {
+  position: relative;
+  background:
+    radial-gradient(560px circle at var(--mx, 80%) var(--my, 25%), rgba(37, 99, 235, 0.13), transparent 55%),
+    radial-gradient(460px circle at 15% 85%, rgba(16, 185, 129, 0.11), transparent 55%),
+    radial-gradient(380px circle at 55% 10%, rgba(124, 58, 237, 0.08), transparent 50%),
+    #f8fafc;
+}
+
+.landing-cta-banner {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(540px circle at var(--mx, 50%) var(--my, 50%), rgba(59, 130, 246, 0.34), transparent 55%),
+    radial-gradient(420px circle at 15% 20%, rgba(124, 58, 237, 0.25), transparent 55%),
+    linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0f172a 100%);
+}
+
+/* 2. Magnetic Buttons & Click Ripple */
+.landing-magnetic-btn {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s, box-shadow 0.18s;
+  will-change: transform;
+}
+
+.landing-ripple-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.38) 10%, transparent 10.5%);
+  transform: scale(10);
+  opacity: 0;
+  transition: transform 0.55s, opacity 0.7s;
+  pointer-events: none;
+}
+
+.landing-ripple-btn:active::after {
+  transform: scale(0);
+  opacity: 0.45;
+  transition: 0s;
+}
+
+.landing-pulse-spark {
+  display: inline-block;
+  animation: sparkPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes sparkPulse {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.2) rotate(12deg); }
+}
+
+/* 3. Tooltip Bubbles on Hero Chips */
+.landing-tooltip-chip {
+  position: relative;
+  cursor: default;
+  transition: color 0.15s;
+}
+
+.landing-tooltip-chip:hover {
+  color: #1d4ed8;
+}
+
+.landing-tooltip-chip::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 40;
+}
+
+.landing-tooltip-chip:hover::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 4. SkillCam Live Scan Line */
+.skillcam-camera-stage {
+  position: relative;
+}
+
+.skillcam-scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #38bdf8, #818cf8, transparent);
+  box-shadow: 0 0 12px #38bdf8;
+  animation: scanSweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+@keyframes scanSweep {
+  0%, 100% { top: 12%; opacity: 0.4; }
+  50% { top: 82%; opacity: 0.95; }
+}
+
+.skillcam-passed-pill {
+  background: linear-gradient(135deg, #16a34a, #059669);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 13px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35);
+}
+
+/* 5. Colorful Stats Strip */
+.landing-stat-item {
+  border-radius: 14px;
+  padding: 18px 16px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.landing-stat-item:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.12);
+}
+
+.landing-stat-item.stat-blue { background: linear-gradient(160deg, #eff6ff 0%, #ffffff 75%); border-color: #bfdbfe; }
+.landing-stat-item.stat-blue .landing-stat-num { color: #2563eb; }
+.landing-stat-item.stat-violet { background: linear-gradient(160deg, #f5f3ff 0%, #ffffff 75%); border-color: #ddd6fe; }
+.landing-stat-item.stat-violet .landing-stat-num { color: #7c3aed; }
+.landing-stat-item.stat-emerald { background: linear-gradient(160deg, #ecfdf5 0%, #ffffff 75%); border-color: #a7f3d0; }
+.landing-stat-item.stat-emerald .landing-stat-num { color: #059669; }
+.landing-stat-item.stat-amber { background: linear-gradient(160deg, #fffbeb 0%, #ffffff 75%); border-color: #fde68a; }
+.landing-stat-item.stat-amber .landing-stat-num { color: #d97706; }
+
+/* 6. Pipeline Banner & Comparison Cards */
+.landing-pipeline-banner {
+  background: linear-gradient(95deg, #eff6ff 0%, #f5f3ff 50%, #ecfdf5 100%);
+  border: 1px solid #dbeafe;
+  border-radius: 18px;
+  padding: 22px 26px;
+  margin-bottom: 28px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 18px;
+  align-items: center;
+}
+
+.landing-pipeline-step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.landing-compare-card {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.landing-compare-card.legacy {
+  background: linear-gradient(165deg, #fff1f2 0%, #ffffff 60%);
+  border-color: #fecdd3;
+}
+
+.landing-compare-card.solution {
+  background: linear-gradient(165deg, #eff6ff 0%, #f0fdf4 100%);
+  border-color: #93c5fd;
+}
+
+/* 7. Passport Spotlight & 3D Tilt Spotlight Feature Cards */
+.landing-passport-spotlight {
+  margin-bottom: 24px;
+  background: linear-gradient(120deg, #ffffff 0%, #eff6ff 100%);
+  border: 1px solid #bfdbfe;
+  border-radius: 18px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  box-shadow: 0 12px 30px -12px rgba(37, 99, 235, 0.16);
+}
+
+.landing-passport-img {
+  width: 100%;
+  height: 240px;
+  object-fit: cover;
+  display: block;
+}
+
+.landing-passport-body {
+  padding: 26px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.landing-spotlight-card {
+  position: relative;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.2s;
+  will-change: transform;
+}
+
+.landing-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(280px circle at var(--cx, 50%) var(--cy, 50%), rgba(37, 99, 235, 0.08), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.landing-spotlight-card:hover::before {
+  opacity: 1;
+}
+
+.landing-spotlight-card:hover {
+  border-color: var(--card-border, #93c5fd);
+  box-shadow: 0 18px 36px -14px rgba(15, 23, 42, 0.16);
+}
+
+.landing-feature-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.landing-feature-top-row .landing-feature-badge {
+  margin-bottom: 0;
+}
+
+.landing-feature-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+}
+
+.landing-feature-reveal {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  opacity: 0.72;
+  transform: translateX(0);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.landing-spotlight-card:hover .landing-feature-reveal {
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+/* 8. Shared Element Transition Modal */
+.landing-shared-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: backdropFadeIn 0.22s ease forwards;
+}
+
+@keyframes backdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.landing-shared-sheet {
+  width: 100%;
+  max-width: 620px;
+  background: #ffffff;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 28px 70px -15px rgba(15, 23, 42, 0.35);
+  animation: sharedFlyIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sharedFlyIn {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--origin-x, 0px) * 0.45), calc(var(--origin-y, 0px) * 0.45)) scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+.landing-shared-hero {
+  padding: 24px 28px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.landing-shared-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
+}
+
+.landing-shared-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.85);
+  color: #334155;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease, background 0.15s;
+}
+
+.landing-shared-close:hover {
+  background: #ffffff;
+  transform: rotate(90deg);
+}
+
+.landing-shared-body {
+  padding: 24px 28px 26px;
+}
+
+.landing-shared-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.landing-shared-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  color: #1e293b;
+  background: #f8fafc;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+}
+
+/* 9. FAQ Accordion & Icon Morph */
+.landing-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.landing-faq-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.landing-faq-item.is-open {
+  border-color: #93c5fd;
+  box-shadow: 0 10px 25px -12px rgba(37, 99, 235, 0.18);
+}
+
+.landing-faq-trigger {
+  width: 100%;
+  padding: 18px 22px;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.landing-faq-icon {
+  font-size: 20px;
+  font-weight: 600;
+  color: #2563eb;
+  line-height: 1;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  flex-shrink: 0;
+}
+
+.landing-faq-item.is-open .landing-faq-icon {
+  transform: rotate(45deg);
+}
+
+.landing-faq-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-faq-item.is-open .landing-faq-panel {
+  grid-template-rows: 1fr;
+}
+
+.landing-faq-panel-inner {
+  overflow: hidden;
+  padding: 0 22px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #475569;
+  transition: padding-bottom 0.28s ease;
+}
+
+.landing-faq-item.is-open .landing-faq-panel-inner {
+  padding-bottom: 18px;
+}
+
+/* 10. Mobile Hamburger & Responsive Drawer (Fixes Tablet & Mobile Wrapping / Double Logo) */
+.landing-mobile-toggle {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4.5px;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.landing-mobile-toggle span {
+  display: block;
+  width: 18px;
+  height: 2px;
+  background: #0f172a;
+  border-radius: 2px;
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.landing-mobile-toggle.is-open span:nth-child(1) {
+  transform: translateY(6.5px) rotate(45deg);
+}
+.landing-mobile-toggle.is-open span:nth-child(2) {
+  opacity: 0;
+}
+.landing-mobile-toggle.is-open span:nth-child(3) {
+  transform: translateY(-6.5px) rotate(-45deg);
+}
+
+.landing-mobile-drawer {
+  display: none;
+}
+
+.landing-nav-links a,
+.landing-btn-ghost,
+.landing-btn-primary {
+  white-space: nowrap;
+}
+
+@media (max-width: 1080px) {
+  .landing-brand {
+    min-width: auto;
+  }
+
+  .landing-brand.is-hidden-top {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  .landing-nav::after {
+    left: 0;
+    background: #e2e8f0;
+  }
+
+  .landing-hero-logo-wrap {
+    display: none;
+  }
+
+  .landing-nav-links {
+    display: none;
+  }
+
+  .landing-mobile-toggle {
+    display: inline-flex;
+  }
+
+  .landing-mobile-drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    background: #ffffff;
+    border-bottom: 0 solid #e2e8f0;
+    transition: grid-template-rows 0.25s ease, border-width 0.2s ease;
+  }
+
+  .landing-mobile-drawer-inner {
+    overflow: hidden;
+    padding: 0 24px;
+  }
+
+  .landing-mobile-drawer.is-open {
+    grid-template-rows: 1fr;
+    border-bottom-width: 1px;
+  }
+
+  .landing-mobile-drawer.is-open .landing-mobile-drawer-inner {
+    padding: 8px 24px 16px;
+  }
+
+  .landing-mobile-drawer a {
+    display: block;
+    padding: 11px 12px;
+    text-decoration: none;
+    color: #334155;
+    font-weight: 600;
+    font-size: 14.5px;
+    border-radius: 8px;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.16s ease, color 0.16s ease, padding-left 0.16s ease;
+  }
+
+  .landing-mobile-drawer a:hover,
+  .landing-mobile-drawer a:active {
+    background: #eff6ff;
+    color: #1d4ed8;
+    padding-left: 18px;
+  }
+
+  .landing-mobile-drawer a:last-child {
+    border-bottom: none;
+  }
+
+  .landing-hero {
+    padding: 24px 0 48px;
+  }
+}
+
+@media (max-width: 900px) {
+  .landing-passport-spotlight {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-passport-img {
+    height: 200px;
+  }
+}
+
+@media (max-width: 520px) {
+  .landing-nav-inner {
+    gap: 8px;
+    padding: 0 14px;
+  }
+
+  .landing-brand img.brand-icon {
+    height: 30px;
+    width: 30px;
+  }
+
+  .landing-brand img.brand-wordmark {
+    height: 20px;
+  }
+
+  .landing-btn-ghost {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+
+  .landing-nav-actions .landing-btn-primary {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .landing-tooltip-chip::after {
+    display: none;
   }
 }

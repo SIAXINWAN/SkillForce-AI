@@ -1,5 +1,6 @@
-import {useCallback, useEffect, useState} from 'react';
-import {useNavigate, useParams} from 'react-router-dom';
+import {useEffect, useRef, useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
+import {useLocation, useNavigate, useParams} from 'react-router-dom';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
@@ -16,8 +17,15 @@ const safeString = (val, fallback = '-') => {
 export default function OrderFormPage() {
     const {id} = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const isEdit = !!id;
-    const [order, setOrder] = useState(null);
+    const initialOrder = location.state?.order;
+    const {data: order, isLoading: orderLoading, error: orderError} = useQuery({
+        queryKey: ['/company/orders/edit', id],
+        queryFn: async () => (await client.get(`/company/orders/${id}/edit`)).data.data,
+        enabled: isEdit,
+        initialData: initialOrder,
+    });
     const [form, setForm] = useState({
         client_name: '',
         client_contact: '',
@@ -27,43 +35,31 @@ export default function OrderFormPage() {
         scheduled_date: '',
         deadline: '',
     });
-    const [loading, setLoading] = useState(true);
+    const formDirtyRef = useRef(false);
+    const formOrderIdRef = useRef(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
 
-    const load = useCallback(async () => {
-        if (!isEdit) {
-            setLoading(false);
-            return;
-        }
-        try {
-            const res = await client.get(`/company/orders/${id}`);
-            const o = res.data.data;
-            setOrder(o);
-            setForm({
-                client_name: o.client_name ?? '',
-                client_contact: o.client_contact ?? '',
-                title: o.title ?? '',
-                description: o.description ?? '',
-                location: o.location ?? '',
-                scheduled_date: o.scheduled_date ?? '',
-                deadline: o.deadline ?? '',
-            });
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [isEdit, id]);
-
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
+        if (!order) return;
+        if (formOrderIdRef.current !== order.id || !formDirtyRef.current) {
+            formOrderIdRef.current = order.id;
+            formDirtyRef.current = false;
+            setForm({
+                client_name: order.client_name ?? '',
+                client_contact: order.client_contact ?? '',
+                title: order.title ?? '',
+                description: order.description ?? '',
+                location: order.location ?? '',
+                scheduled_date: order.scheduled_date ?? '',
+                deadline: order.deadline ?? '',
+            });
+        }
+    }, [order]);
 
     const onChange = (e) => {
+        formDirtyRef.current = true;
         setForm({...form, [e.target.name]: e.target.value});
     };
 
@@ -99,17 +95,27 @@ export default function OrderFormPage() {
         }
     };
 
-    if (loading) return <div style={{padding: 20}}>Loading...</div>;
-    if (error) return <div style={{padding: 20, color: '#dc2626'}}>Error: {error}</div>;
+    if (isEdit && orderLoading) return <div className="empty-state">Loading...</div>;
 
     return (
-        <div style={{padding: 20, maxWidth: 600, margin: '0 auto'}}>
+        <>
             <PageHeader
                 title={isEdit ? `Edit Order - ${order.id}: ${order.title}` : 'Create Order'}
-                action={<Button variant="secondary" size="sm" onClick={() => navigate(isEdit ? `/company/orders/${id}` : '/company/orders')}>Back</Button>}
+                breadcrumbs={
+                    isEdit
+                        ? [
+                            { label: 'Client Orders', to: '/company/orders' },
+                            { label: order.title || `Order #${order.id}`, to: `/company/orders/${id}` },
+                            { label: 'Edit Order' },
+                        ]
+                        : [
+                            { label: 'Client Orders', to: '/company/orders' },
+                            { label: 'Create Order' },
+                        ]
+                }
             />
             <Alert type="success">{notice}</Alert>
-            <Alert>{error}</Alert>
+            <Alert>{error || (orderError ? parseApiError(orderError).message : '')}</Alert>
 
             <Card title={isEdit ? 'Edit Order Details' : 'Create New Order'}>
                 <form onSubmit={handleSubmit}>
@@ -209,6 +215,6 @@ export default function OrderFormPage() {
                     </Card>
                 </div>
             )}
-        </div>
+        </>
     );
 }

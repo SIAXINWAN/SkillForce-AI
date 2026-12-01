@@ -1,7 +1,10 @@
+/* eslint-disable react-refresh/only-export-components */
 import { Route } from 'react-router-dom';
-import PortfolioPublicPage from '../pages/public/PortfolioPublicPage.jsx';
-import PortfolioBadgeDetailPage from '../pages/public/PortfolioBadgeDetailPage.jsx';
-import VerifyPage from '../pages/public/VerifyPage.jsx';
+import { lazy } from 'react';
+
+const PortfolioPublicPage = lazy(() => import('../pages/public/PortfolioPublicPage.jsx'));
+const PortfolioBadgeDetailPage = lazy(() => import('../pages/public/PortfolioBadgeDetailPage.jsx'));
+const VerifyPage = lazy(() => import('../pages/public/VerifyPage.jsx'));
 
 export default [
     <Route key="portfolio-public" path="portfolio/:student_id" element={<PortfolioPublicPage />} />,

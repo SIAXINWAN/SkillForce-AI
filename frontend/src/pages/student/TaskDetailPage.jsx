@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
-    Alert, Badge, Button, Card,
+    Alert, Badge, Breadcrumbs, Button, Card, DetailPageShell,
 } from '../../components/ui';
 import ProgressLogList from './ProgressLogList';
-import { formatDateTime } from '../../utils/format';
+import { formatDate, formatDateTime } from '../../utils/format';
 import ProgressLogPopup from "./ProgressLogPopup.jsx";
+import { studentTaskDetailQuery } from '../../queries/navigationQueries';
 
 export default function TaskDetailPage() {
     const { id } = useParams();
@@ -18,37 +19,13 @@ export default function TaskDetailPage() {
     const [downloadError, setDownloadError] = useState('');
 
     const { data, isLoading: loading, error: queryError, refetch } = useQuery({
-        queryKey: ['student-task', id],
-        queryFn: async () => (await client.get(`/student/tasks/${id}`)).data.data,
+        ...studentTaskDetailQuery(id),
     });
     const error = (queryError ? parseApiError(queryError).message : '') || downloadError;
-
-    const [receipts, setReceipts] = useState([]);
-    const [receiptsLoading, setReceiptsLoading] = useState(false);
-
-    useEffect(() => {
-        let isMounted = true;
-
-        const loadReceipts = async () => {
-            setReceiptsLoading(true);
-            try {
-                const res = await client.get(`/student/tasks/${id}/receipts`);
-                if (isMounted) {
-                    setReceipts(res.data?.data?.items || []);
-                }
-            } catch {
-                if (isMounted) setReceipts([]);
-            } finally {
-                if (isMounted) setReceiptsLoading(false);
-            }
-        };
-
-        loadReceipts();
-
-        return () => {
-            isMounted = false;
-        };
-    }, [id]);
+    const {data: receipts = [], isLoading: receiptsLoading} = useQuery({
+        queryKey: ['student-task-receipts', id],
+        queryFn: async () => (await client.get(`/student/tasks/${id}/receipts`)).data?.data?.items || [],
+    });
 
     const handleLogCreated = () => {
         setPopupOpen(false);
@@ -75,8 +52,7 @@ export default function TaskDetailPage() {
         }
     };
 
-    if (loading) return <div className="empty-state">Loading...</div>;
-    if (!data) return <div className="empty-state">Task not found.</div>;
+    if (loading || queryError || !data) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !data)} error={(queryError ? parseApiError(queryError).message : '') || 'Task not found.'} onRetry={refetch} />;
 
     const isLocked = data?.status === 'submitted' || data?.status === 'approved';
     const isWorkerInactive = data?.worker?.status === 'inactive';
@@ -84,6 +60,12 @@ export default function TaskDetailPage() {
 
     return (
         <>
+            <Breadcrumbs
+                items={[
+                    { label: 'My Tasks', to: '/student/tasks' },
+                    { label: data.title || `Task #${data.id}` },
+                ]}
+            />
             <div style={{display: 'flex', alignItems: 'start', gap: 24, marginBottom: 16}}>
                 <div style={{flex: 1, minWidth: 0}}>
                     <h1 style={{margin: 0, fontSize: '1.5rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
@@ -101,71 +83,64 @@ export default function TaskDetailPage() {
                                 <div
                                     style={{
                                         height: '100%',
-                                        width: `${data.progress_percent}%`,
-                                        background: data.progress_percent >= 100 ? '#10b981' : '#3b82f6',
+                                        width: `${data.progress_percent ?? 0}%`,
+                                        background: (data.progress_percent ?? 0) >= 100 ? '#10b981' : '#3b82f6',
                                         transition: 'width 0.3s ease',
                                     }}
                                 />
                             </div>
-                            <span style={{fontSize: '0.85em', fontWeight: 600, minWidth: 30, textAlign: 'right'}}>{data.progress_percent}%</span>
+                            <span style={{fontSize: '0.85em', fontWeight: 600, minWidth: 30, textAlign: 'right'}}>{data.progress_percent ?? 0}%</span>
                         </div>
                     </div>
-                    <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>Back</Button>
                 </div>
             </div>
 
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
 
-            <div style={{display: 'flex', gap: 20, flexWrap: 'wrap'}}>
-                <div style={{width: '24%', minWidth: 200}}>
-                    <Card title="Dispatch Info">
-                        <p><strong>Dispatch Date:</strong> {data.dispatch_date ?? '-'}</p>
-                        <p style={{wordBreak: 'break-word'}}><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
-                    </Card>
-                </div>
+            <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, alignItems: 'stretch'}}>
+                <Card title="Dispatch Info">
+                    <p><strong>Dispatch Date:</strong> {data.dispatch_date ?? '-'}</p>
+                    <p style={{wordBreak: 'break-word', marginBottom: 0}}><strong>Dispatch Notes:</strong> {data.dispatch_notes ?? '-'}</p>
+                </Card>
 
-                <div style={{width: '24%', minWidth: 200}}>
-                    <Card title="Submit History">
-                        {data.submitted_at ? (
-                            <>
-                                <p><strong>Submit Date:</strong> {formatDateTime(data.submitted_at)}</p>
-                                <p style={{wordBreak: 'break-word'}}><strong>Student Notes:</strong> {data.student_notes ?? '-'}</p>
-                            </>
-                        ) : (
-                            <div className="empty-state">Not submitted yet.</div>
-                        )}
-                    </Card>
-                </div>
+                <Card title="Submit History">
+                    {data.submitted_at ? (
+                        <>
+                            <p><strong>Submit Date:</strong> {formatDateTime(data.submitted_at)}</p>
+                            <p style={{wordBreak: 'break-word', marginBottom: 0}}><strong>Student Notes:</strong> {data.student_notes ?? '-'}</p>
+                        </>
+                    ) : (
+                        <div className="empty-state">Not submitted yet.</div>
+                    )}
+                </Card>
 
-                <div style={{width: '48%', minWidth: 280}}>
-                    <Card title="Review History">
-                        {data.reviews && data.reviews.length > 0 ? (
-                            <table style={{width: '100%', borderCollapse: 'collapse'}}>
-                                <thead>
-                                <tr>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Decision</th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Feedback</th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Rating</th>
-                                    <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Reviewed At</th>
+                <Card title="Review History">
+                    {data.reviews && data.reviews.length > 0 ? (
+                        <table style={{width: '100%', borderCollapse: 'collapse'}}>
+                            <thead>
+                            <tr>
+                                <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Decision</th>
+                                <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Feedback</th>
+                                <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Rating</th>
+                                <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Reviewed At</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {data.reviews.map((r) => (
+                                <tr key={r.id}>
+                                    <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge status={r.decision}/></td>
+                                    <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.feedback}</td>
+                                    <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.rating ?? '-'}</td>
+                                    <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.reviewed_at ? formatDateTime(r.reviewed_at) : '-'}</td>
                                 </tr>
-                                </thead>
-                                <tbody>
-                                {data.reviews.map((r) => (
-                                    <tr key={r.id}>
-                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge status={r.decision}/></td>
-                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.feedback}</td>
-                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.rating ?? '-'}</td>
-                                        <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{r.reviewed_at ? formatDateTime(r.reviewed_at) : '-'}</td>
-                                    </tr>
-                                ))}
-                                </tbody>
-                            </table>
-                        ) : (
-                            <div className="empty-state">No reviews yet.</div>
-                        )}
-                    </Card>
-                </div>
+                            ))}
+                            </tbody>
+                        </table>
+                    ) : (
+                        <div className="empty-state">No reviews yet.</div>
+                    )}
+                </Card>
             </div>
 
             <div style={{height: 16}}/>
@@ -196,7 +171,7 @@ export default function TaskDetailPage() {
                                         {r.description ?? 'No description'}
                                     </p>
                                     <p style={{margin: 2, fontSize: '0.85em', color: '#6B7280'}}>
-                                        RM {Number(r.amount || 0).toFixed(2)} · {r.expense_date ?? '-'}
+                                        RM {Number(r.amount || 0).toFixed(2)} · {formatDate(r.expense_date)}
                                     </p>
                                 </div>
                                 <div style={{display: 'flex', gap: 6, alignItems: 'center'}}>
@@ -221,20 +196,24 @@ export default function TaskDetailPage() {
 
             <div style={{height: 16}}/>
 
-            <div style={{display: 'flex', gap: 24, flexWrap: 'wrap'}}>
-                <div style={{flex: canSubmitOrLog ? 1 : 1, minWidth: 280, width: canSubmitOrLog ? '50%' : '100%'}}>
+            <div style={{display: 'grid', gridTemplateColumns: canSubmitOrLog ? 'minmax(0, 1.8fr) minmax(240px, 1fr)' : '1fr', gap: 20, alignItems: 'start'}}>
+                <div>
                     <ProgressLogList assignmentId={id} isStudent/>
                 </div>
                 {canSubmitOrLog && (
-                    <div style={{flex: 0, minWidth: 200, maxWidth: 260}}>
+                    <div>
                         <Card title="Actions">
                             <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
-                                {!isWorkerInactive && (
-                                    <Button variant="secondary" onClick={() => navigate(`/student/tasks/${id}/submit`)}
-                                            disabled={isLocked}
-                                            title={isLocked ? 'Progress must be 100% to submit' : undefined}>
+                                {!isWorkerInactive && (data.progress_percent ?? 0) >= 100 && (
+                                    <Button variant="primary" onClick={() => navigate(`/student/tasks/${id}/submit`)}
+                                            disabled={isLocked}>
                                         Submit Work
                                     </Button>
+                                )}
+                                {!isWorkerInactive && (data.progress_percent ?? 0) < 100 && (
+                                    <div style={{fontSize: '12px', color: '#64748b', background: '#f8fafc', padding: '8px 10px', borderRadius: 6, border: '1px dashed #cbd5e1'}}>
+                                        Reach <strong>100%</strong> progress via Add Progress Logs to unlock <strong>Submit Work</strong>.
+                                    </div>
                                 )}
                                 {!isWorkerInactive && canSubmitOrLog && (
                                     <Button variant="secondary" onClick={() => navigate(`/student/tasks/${id}/receipts`)}
@@ -261,6 +240,8 @@ export default function TaskDetailPage() {
             {!isWorkerInactive && popupOpen && (
                 <ProgressLogPopup
                     assignmentId={id}
+                    currentProgress={data.progress_percent ?? 0}
+                    taskStatus={data.status}
                     isOpen={popupOpen}
                     onClose={() => setPopupOpen(false)}
                     onLogCreated={handleLogCreated}

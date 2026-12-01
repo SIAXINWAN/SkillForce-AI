@@ -15,7 +15,7 @@ class StoreExpenseReceiptRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'numeric', 'min:0'],
+            'amount' => ['required', 'numeric', 'gt:0'],
             'expense_date' => ['required', 'date'],
             'description' => ['required', 'string', 'max:1000'],
             'receipt_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],

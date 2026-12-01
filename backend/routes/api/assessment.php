@@ -26,4 +26,5 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:superadmin'])->group(f
 Route::prefix('student')->middleware(['auth:sanctum', 'role:student'])->group(function () {
     Route::get('applications/{id}/assessment', [StudentAssessmentController::class, 'show']);
     Route::post('applications/{id}/assessment-results', [StudentAssessmentController::class, 'storeResult']);
+    Route::post('applications/{id}/assessments/submit', [StudentAssessmentController::class, 'submitAll']);
 });

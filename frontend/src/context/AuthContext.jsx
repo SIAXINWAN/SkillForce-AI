@@ -1,52 +1,60 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import client, { clearGetCache } from '../api/client';
 
 const AuthContext = createContext(null);
 
-async function preloadDashboard(userId) {
-  try {
-    const response = await client.get('/dashboard');
-    sessionStorage.setItem(`dashboard-data-${userId}`, JSON.stringify(response.data.data));
-    return response.data.data;
-  } catch (error) {
-    console.error('Dashboard data could not be preloaded.', error);
-    return null;
-  }
-}
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(!!localStorage.getItem('token'));
+  const restoreRequestRef = useRef(null);
 
   useEffect(() => {
-    if (!localStorage.getItem('token')) {
-      return;
+    if (!localStorage.getItem('token')) return undefined;
+
+    let active = true;
+    if (!restoreRequestRef.current) {
+      restoreRequestRef.current = client
+        .get('/auth/me')
+        .then((res) => res.data.data)
+        .catch(() => {
+          localStorage.removeItem('token');
+          return null;
+        });
     }
-    
-    client
-      .get('/auth/me')
-      .then(async (res) => {
-        setUser(res.data.data);
-        await preloadDashboard(res.data.data.id);
-      })
-      .catch(() => localStorage.removeItem('token'))
-      .finally(() => setLoading(false));
+
+    restoreRequestRef.current.then((restoredUser) => {
+      if (!active) return;
+      if (restoredUser) setUser(restoredUser);
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const saveSession = async (data, onProgress) => {
+  const saveSession = async (data) => {
     localStorage.setItem('token', data.token);
+
     setUser(data.user);
-    if (onProgress) onProgress(70);
-    await preloadDashboard(data.user.id);
-    if (onProgress) onProgress(100);
+
+    // Prefetch dashboard data immediately upon login so dashboard renders instantly
+    try {
+      const res = await client.get('/dashboard');
+      if (res.data && res.data.data) {
+        const cacheKey = `dashboard-data-${data.user.id}`;
+        sessionStorage.setItem(cacheKey, JSON.stringify(res.data.data));
+      }
+    } catch {
+      // Ignore prefetch errors on login
+    }
+
     return data.user;
   };
 
-  const login = async (email, password, onProgress) => {
-    if (onProgress) onProgress(25);
+  const login = async (email, password) => {
     const res = await client.post('/auth/login', { email, password });
-    if (onProgress) onProgress(50);
-    return saveSession(res.data.data, onProgress);
+    return saveSession(res.data.data);
   };
 
   const register = async (payload) => {
@@ -70,8 +78,12 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const updateUser = (patch) => {
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, verifyRegistrationOtp, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, verifyRegistrationOtp, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

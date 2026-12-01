@@ -3,7 +3,7 @@ import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {Alert, Button, Input, Textarea} from '../../components/ui';
 
-export default function ProgressLogForm({assignmentId, isStudent, onLogCreated}) {
+export default function ProgressLogForm({assignmentId, currentProgress = 0, taskStatus = '', isStudent, onLogCreated}) {
     const [progress, setProgress] = useState('');
     const [minProgress, setMinProgress] = useState(0);
     const [lastProgress, setLastProgress] = useState(null);
@@ -16,32 +16,40 @@ export default function ProgressLogForm({assignmentId, isStudent, onLogCreated})
     const MAX_FILES = 5;
     const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-    // Fetch existing logs to set lower boundary and default progress
+    // Use the assignment's live currentProgress (which resets to 0 on correction!) as lower bound
     useEffect(() => {
+        const base = Number(currentProgress ?? 0);
+        if (taskStatus === 'needs_correction' && base === 0) {
+            setMinProgress(0);
+            setLastProgress(null);
+            setProgress('');
+            return undefined;
+        }
+
         let isMounted = true;
         const fetchLogs = async () => {
             try {
                 const res = await client.get(`/student/tasks/${assignmentId}/progress-log`);
                 const logs = res.data.data.items || [];
-                if (logs.length > 0) {
+                if (isMounted && logs.length > 0) {
                     const logsWithProgress = logs.filter((l) => l.progress_percent !== null);
                     if (logsWithProgress.length > 0) {
-                        // logs are ordered newest first, so [0] is the most recent
-                        const lastProgress = logsWithProgress[0].progress_percent;
-                        setLastProgress(lastProgress);
-                        setMinProgress(lastProgress);
-                        setProgress(String(lastProgress));
+                        const latest = logsWithProgress[0].progress_percent;
+                        const effectiveMin = Math.min(latest, base);
+                        setLastProgress(base);
+                        setMinProgress(effectiveMin);
+                        setProgress(String(base));
                     }
                 }
-        } catch {
-            // ignore — logs may not exist yet
-        }
+            } catch {
+                // ignore — logs may not exist yet
+            }
         };
-        if (isMounted) fetchLogs();
+        fetchLogs();
         return () => {
             isMounted = false;
         };
-    }, [assignmentId]);
+    }, [assignmentId, currentProgress, taskStatus]);
 
     const handleFiles = (e) => {
         const fileList = Array.from(e.target.files || []);
@@ -126,23 +134,38 @@ export default function ProgressLogForm({assignmentId, isStudent, onLogCreated})
                 <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
                     Progress (%) {minProgress > 0 ? `(min: ${minProgress}%)` : ''}
                 </label>
-                <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                <div style={{display: 'flex', alignItems: 'center', gap: 10}}>
                     <Input
                         name="progress"
                         type="number"
                         min={minProgress}
                         max={100}
+                        clearable={false}
                         value={progress}
                         onChange={(e) => setProgress(e.target.value)}
-                        style={{width: 80}}
+                        onBlur={() => {
+                            if (progress !== '' && Number(progress) < minProgress) {
+                                setProgress(String(minProgress));
+                            } else if (progress !== '' && Number(progress) > 100) {
+                                setProgress('100');
+                            }
+                        }}
+                        style={{width: 82, textAlign: 'center', fontWeight: 600}}
                     />
                     <input
                         type="range"
-                        min={minProgress}
+                        min={0}
                         max={100}
-                        value={progress || minProgress}
-                        onChange={(e) => setProgress(e.target.value)}
-                        style={{flex: 1}}
+                        value={Number(progress !== '' ? progress : minProgress)}
+                        onChange={(e) => {
+                            const val = Math.max(minProgress, Number(e.target.value));
+                            setProgress(String(val));
+                        }}
+                        style={{
+                            flex: 1,
+                            accentColor: '#2563eb',
+                            cursor: 'pointer',
+                        }}
                     />
                 </div>
                 {minProgress > 0 && (

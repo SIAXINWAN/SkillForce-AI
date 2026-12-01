@@ -190,6 +190,19 @@ class M7ExpenseReceiptAndPaymentTest extends TestCase
             ->assertJsonPath('data.id', $receipt->id);
     }
 
+    public function test_company_can_load_lightweight_order_edit_data_without_assignments(): void
+    {
+        Sanctum::actingAs($this->company);
+
+        $response = $this->getJson("/api/company/orders/{$this->order->id}/edit");
+
+        $response->assertOk()
+            ->assertJsonPath('data.id', $this->order->id)
+            ->assertJsonPath('data.title', 'Chassis Wiring & Sensor Inspection')
+            ->assertJsonPath('data.assignments_count', 1)
+            ->assertJsonMissingPath('data.assignments');
+    }
+
     public function test_05_company_cannot_access_other_companies_receipts(): void
     {
         $otherCompany = User::create([

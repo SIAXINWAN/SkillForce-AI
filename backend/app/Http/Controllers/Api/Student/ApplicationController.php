@@ -49,6 +49,16 @@ class ApplicationController extends Controller
     {
         $query = $request->user()->applications()->with(['jobVacancy.company.companyProfile']);
 
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->whereHas('jobVacancy', function ($jobQuery) use ($search) {
+                $jobQuery->where('title', 'like', "%{$search}%")
+                    ->orWhereHas('company', function ($companyQuery) use ($search) {
+                        $companyQuery->where('name', 'like', "%{$search}%")
+                            ->orWhereHas('companyProfile', fn ($profileQuery) => $profileQuery->where('company_name', 'like', "%{$search}%"));
+                    });
+            });
+        }
+
         if ($status = $request->query('status')) {
             // "hold_kiv" is internal: students see it as pending and cannot filter by it
             $statuses = match ($status) {

@@ -1,37 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDateTime } from '../../utils/format';
 import {
   Alert, Badge, Button, Card, Modal, PageHeader, Table,
 } from '../../components/ui';
 
 export default function CompanyAssessmentModuleListPage() {
   const navigate = useNavigate();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: items = [], isLoading: loading, error: queryError, refetch: loadModules } = useQuery({
+    queryKey: ['company-owned-assessment-modules'],
+    queryFn: async () => (await client.get('/company/owned-assessment-modules')).data.data || [],
+    staleTime: 3 * 60 * 1000,
+  });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [detailModule, setDetailModule] = useState(null);
-
-  const loadModules = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await client.get('/company/owned-assessment-modules');
-      setItems(res.data.data || []);
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadModules();
-  }, []);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
@@ -40,7 +29,7 @@ export default function CompanyAssessmentModuleListPage() {
       await client.delete(`/company/owned-assessment-modules/${toDelete.id}`);
       setNotice('Assessment module deleted.');
       setError('');
-      loadModules();
+      await queryClient.invalidateQueries({ queryKey: ['company-owned-assessment-modules'] });
     } catch (err) {
       setNotice('');
       setError(parseApiError(err).message);
@@ -54,6 +43,7 @@ export default function CompanyAssessmentModuleListPage() {
     {
       key: 'name',
       header: 'Module Name',
+      sortType: 'string',
       render: (r) => (
         <span style={{ fontWeight: 600, color: 'var(--color-primary)' }}>
           {r.name}
@@ -62,26 +52,33 @@ export default function CompanyAssessmentModuleListPage() {
     },
     {
       key: 'ai_model',
-      header: 'AI Model (Target)',
+      header: 'AI Engine / Model',
+      sortType: 'string', sortValue: (r) => r.ai_model?.name ?? (r.evaluation_engine === 'video_vlm' ? 'Zero-Training Video AI' : ''),
       render: (r) => (
-        <div>
-          <div>{r.ai_model?.name ?? '-'}</div>
-          {r.ai_model?.target_label && (
-            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-              Target: <code>{r.ai_model.target_label}</code>
-            </span>
-          )}
-        </div>
+        r.evaluation_engine === 'video_vlm' ? (
+          <Badge status="info">🎬 Zero-Training Video AI</Badge>
+        ) : (
+          <div>
+            <div>{r.ai_model?.name ?? '-'}</div>
+            {r.ai_model?.target_label && (
+              <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                Target: <code>{r.ai_model.target_label}</code>
+              </span>
+            )}
+          </div>
+        )
       ),
     },
     {
       key: 'duration_seconds',
       header: 'Duration',
+      sortType: 'number',
       render: (r) => `${r.duration_seconds}s`,
     },
     {
       key: 'pass_threshold',
       header: 'Pass Score',
+      sortType: 'number',
       render: (r) => `${r.pass_threshold}%`,
     },
     {
@@ -98,6 +95,7 @@ export default function CompanyAssessmentModuleListPage() {
     {
       key: 'status',
       header: 'Status',
+      sortType: 'string',
       render: (r) => <Badge status={r.status} />,
     },
     {
@@ -128,7 +126,7 @@ export default function CompanyAssessmentModuleListPage() {
       />
 
       <Alert type="success">{notice}</Alert>
-      <Alert>{error}</Alert>
+      <Alert>{error || (queryError ? parseApiError(queryError).message : '')}</Alert>
 
       <Card>
         <div style={{ marginBottom: 16 }}>
@@ -143,6 +141,7 @@ export default function CompanyAssessmentModuleListPage() {
           <Table
             columns={columns}
             rows={items}
+            paginate
             emptyText="No assessment modules created yet. Click '+ Create Assessment Module' to build one with your AI models!"
             onRowClick={(row) => setDetailModule(row)}
           />
@@ -205,7 +204,7 @@ export default function CompanyAssessmentModuleListPage() {
             </div>
             {detailModule.created_at && (
               <div>
-                <strong>Created At:</strong> {new Date(detailModule.created_at).toLocaleString('en-US')}
+                <strong>Created At:</strong> {formatDateTime(detailModule.created_at)}
               </div>
             )}
           </div>

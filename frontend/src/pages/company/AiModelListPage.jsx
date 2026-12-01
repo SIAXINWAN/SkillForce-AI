@@ -1,38 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDateTime } from '../../utils/format';
 import {
   Alert, Badge, Button, Card, Modal, PageHeader, Table,
 } from '../../components/ui';
 
 export default function CompanyAiModelListPage() {
   const navigate = useNavigate();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: items = [], isLoading: loading, error: queryError, refetch: loadModels } = useQuery({
+    queryKey: ['company-ai-models'],
+    queryFn: async () => (await client.get('/company/ai-models')).data.data || [],
+    staleTime: 3 * 60 * 1000,
+  });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
   const [detailModel, setDetailModel] = useState(null);
-
-  const loadModels = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await client.get('/company/ai-models');
-      setItems(res.data.data || []);
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadModels();
-  }, []);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
@@ -41,7 +30,7 @@ export default function CompanyAiModelListPage() {
       await client.delete(`/company/ai-models/${toDelete.id}`);
       setNotice('AI model deleted.');
       setError('');
-      loadModels();
+      await queryClient.invalidateQueries({ queryKey: ['company-ai-models'] });
     } catch (err) {
       setNotice('');
       setError(parseApiError(err).message);
@@ -71,6 +60,7 @@ export default function CompanyAiModelListPage() {
     {
       key: 'name',
       header: 'Name',
+      sortType: 'string',
       render: (r) => (
         <span style={{ fontWeight: 600, color: 'var(--color-primary)' }}>
           {r.name}
@@ -95,6 +85,7 @@ export default function CompanyAiModelListPage() {
     {
       key: 'assessment_modules_count',
       header: 'Assessment Modules',
+      sortType: 'number',
       render: (r) => r.assessment_modules_count ?? 0,
     },
     {
@@ -135,7 +126,7 @@ export default function CompanyAiModelListPage() {
       />
 
       <Alert type="success">{notice}</Alert>
-      <Alert>{error}</Alert>
+      <Alert>{error || (queryError ? parseApiError(queryError).message : '')}</Alert>
 
       <Card>
         <div style={{ marginBottom: 16 }}>
@@ -150,6 +141,7 @@ export default function CompanyAiModelListPage() {
           <Table
             columns={columns}
             rows={items}
+            paginate
             emptyText="No company AI models found. Click '+ Train New Model' to create one!"
             onRowClick={(row) => setDetailModel(row)}
           />
@@ -187,7 +179,7 @@ export default function CompanyAiModelListPage() {
             </div>
             {detailModel.created_at && (
               <div>
-                <strong>Created At:</strong> {new Date(detailModel.created_at).toLocaleString('en-US')}
+                <strong>Created At:</strong> {formatDateTime(detailModel.created_at)}
               </div>
             )}
           </div>

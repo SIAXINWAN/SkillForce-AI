@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 
 export default function Input({
   label,
@@ -8,12 +8,19 @@ export default function Input({
   clearable = true,
   onClear,
   suffix,
+  suggestions = [],
+  onSelectSuggestion,
   className = '',
   type = 'text',
   style,
+  onFocus,
+  onBlur,
+  onKeyDown,
   ...props
 }) {
   const [showPassword, setShowPassword] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef(null);
   const inputId = id || props.name;
   const cleanLabel = label ? label.replace(/\s*\*+$/, '') : '';
@@ -23,6 +30,50 @@ export default function Input({
   const hasValue = props.value !== undefined && props.value !== null && String(props.value).length > 0;
   const canClear = clearable && hasValue && !props.disabled && !props.readOnly;
   const showPasswordToggle = isPassword && !props.disabled;
+
+  const query = String(props.value ?? '').trim();
+  const filteredSuggestions = useMemo(() => {
+    if (!Array.isArray(suggestions) || suggestions.length === 0) return [];
+    const q = query.toLowerCase();
+    const list = q
+      ? suggestions.filter((s) => String(s).toLowerCase().includes(q) && String(s).toLowerCase() !== q)
+      : suggestions;
+    return list.slice(0, 7);
+  }, [suggestions, query]);
+
+  const showSuggestions = focused && !props.disabled && !props.readOnly && filteredSuggestions.length > 0;
+
+  const selectSuggestion = (text) => {
+    setFocused(false);
+    setActiveIndex(-1);
+    if (onSelectSuggestion) {
+      onSelectSuggestion(text);
+    } else if (props.onChange) {
+      props.onChange({
+        target: {
+          name: props.name || 'search',
+          value: text,
+        },
+      });
+    }
+  };
+
+  const renderHighlighted = (text) => {
+    const str = String(text);
+    if (!query) return str;
+    const idx = str.toLowerCase().indexOf(query.toLowerCase());
+    if (idx === -1) return str;
+    const before = str.slice(0, idx);
+    const match = str.slice(idx, idx + query.length);
+    const after = str.slice(idx + query.length);
+    return (
+      <>
+        {before}
+        <strong style={{ color: '#0f172a', fontWeight: 700 }}>{match}</strong>
+        {after}
+      </>
+    );
+  };
 
   const handleClear = (e) => {
     e.preventDefault();
@@ -63,12 +114,70 @@ export default function Input({
           className={`input ${className}`.trim()}
           required={required}
           type={effectiveType}
+          autoComplete={suggestions.length > 0 ? 'off' : props.autoComplete}
           style={{
             ...(style || {}),
             ...(rightPadding ? { paddingRight: `${rightPadding}px` } : {}),
           }}
+          onFocus={(e) => {
+            setFocused(true);
+            setActiveIndex(-1);
+            if (onFocus) onFocus(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            setActiveIndex(-1);
+            if (onBlur) onBlur(e);
+          }}
+          onKeyDown={(e) => {
+            if (showSuggestions) {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setActiveIndex((prev) => (prev + 1) % filteredSuggestions.length);
+                return;
+              }
+              if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActiveIndex((prev) => (prev <= 0 ? filteredSuggestions.length - 1 : prev - 1));
+                return;
+              }
+              if (e.key === 'Enter' && activeIndex >= 0 && filteredSuggestions[activeIndex]) {
+                e.preventDefault();
+                selectSuggestion(filteredSuggestions[activeIndex]);
+                return;
+              }
+              if (e.key === 'Escape') {
+                setFocused(false);
+                return;
+              }
+            }
+            if (onKeyDown) onKeyDown(e);
+          }}
           {...props}
         />
+        {showSuggestions && (
+          <div className="input-suggestions-dropdown" role="listbox">
+            {filteredSuggestions.map((item, idx) => (
+              <button
+                key={item}
+                type="button"
+                role="option"
+                aria-selected={idx === activeIndex}
+                className={`input-suggestion-item${idx === activeIndex ? ' active' : ''}`}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  selectSuggestion(item);
+                }}
+              >
+                <svg className="input-suggestion-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <span>{renderHighlighted(item)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {(canClear || showPasswordToggle || suffix) && (
           <div
             className="input-suffix-group"

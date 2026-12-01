@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import { Badge, Button, Card, PageHeader } from '../../components/ui';
 
 export default function VerifyPage() {
@@ -58,7 +59,18 @@ export default function VerifyPage() {
     return (
         <div style={{ padding: 24, maxWidth: 800, margin: '0 auto' }}>
             <div style={{ textAlign: 'center', marginBottom: 24 }}>
-                <PageHeader center title={badge.title} />
+                <PageHeader
+                    center
+                    title={badge.title}
+                    breadcrumbs={
+                        badge.worker?.student?.id
+                            ? [
+                                { label: 'Portfolio', to: `/portfolio/${badge.worker.student.id}` },
+                                { label: badge.title },
+                              ]
+                            : undefined
+                    }
+                />
                 <Badge status={badge.type} />
             </div>
 
@@ -75,7 +87,7 @@ export default function VerifyPage() {
                         <p><strong>Description:</strong> {badge.description}</p>
                         {badge.feedback && <p><strong>Feedback:</strong> {badge.feedback}</p>}
                         <p><strong>Issuer:</strong> {badge.company?.name ?? '-'}</p>
-                        <p><strong>Issued At:</strong> {badge.issued_at ? badge.issued_at.slice(0, 10) : '-'}</p>
+                        <p><strong>Issued At:</strong> {formatDate(badge.issued_at)}</p>
                         <p><strong>Verification Hash:</strong> {badge.verification_hash}</p>
                     </div>
                     <div>
@@ -100,10 +112,6 @@ export default function VerifyPage() {
                     </div>
                 </div>
             </Card>
-
-            <div style={{ marginTop: 20, textAlign: 'center' }}>
-                <Button variant="secondary" onClick={() => navigate(`/portfolio/${badge.worker?.student?.id ?? ''}`)}>Back to Portfolio</Button>
-            </div>
         </div>
     );
 }

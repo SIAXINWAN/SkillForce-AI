@@ -26,7 +26,27 @@ class Application extends Model
     }
     protected function casts(): array
     {
-        return ['interview_at' => 'datetime'];
+        return [
+            'interview_at' => 'datetime',
+            'assessments_submitted_at' => 'datetime',
+        ];
+    }
+
+    public function isClosingDatePassed(): bool
+    {
+        $closingDate = $this->jobVacancy?->closing_date;
+        return $closingDate ? $closingDate->copy()->endOfDay()->isPast() : false;
+    }
+
+    public function areAssessmentsLocked(): bool
+    {
+        if ($this->assessments_submitted_at !== null) {
+            return true;
+        }
+        if (in_array($this->status, ['interviewing', 'hired', 'rejected'], true)) {
+            return true;
+        }
+        return $this->isClosingDatePassed();
     }
 
     public function events()

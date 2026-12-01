@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { listVideoInputs, waitForCameraFrame } from '../../utils/cameraDevices';
 import { loadSkillCamModel, predictFrame, SAMPLE_INTERVAL_MS } from '../../utils/skillcam';
 import { Alert, Button, Card } from '../ui';
 
-const MIN_FRAMES = 5;
-const MAX_FRAMES = 600;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function getSupportedMimeType() {
+  const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+  return candidates.find((mime) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(mime)) || '';
+}
+
+function getVideoExtension(mimeType) {
+  return mimeType?.split(';')[0].toLowerCase() === 'video/mp4' ? 'mp4' : 'webm';
+}
 
 function friendlyError(err) {
   if (err?.name === 'NotAllowedError') {
@@ -24,23 +32,21 @@ export default function SkillCamRunner({
   onCompleted,
   onCancel,
 }) {
-  const cameraSupported = Boolean(navigator.mediaDevices?.getUserMedia);
+  const cameraSupported = Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined';
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const recorderRef = useRef(null);
+  const recordingChunksRef = useRef([]);
+  const cameraStartingRef = useRef(false);
+  const cameraRequestIdRef = useRef(0);
   const modelRef = useRef(null);
   const targetIndexRef = useRef(-1);
   const busyRef = useRef(false);
   const recordingRef = useRef(false);
   const recordStartRef = useRef(0);
-  const framesRef = useRef([]);
-  const timelineRef = useRef([]);
   const submitTimerRef = useRef(null);
   const mountedRef = useRef(false);
-  const peakConfidenceRef = useRef(-1);
-  const peakFrameRef = useRef(null);
-  const keyframesRef = useRef([]);
-  const capturedStagesRef = useRef({ start: false, middle: false, end: false });
   const smoothedConfidenceRef = useRef(null);
 
   const sopSteps = Array.isArray(assessment.sop_sequence) ? assessment.sop_sequence : [];
@@ -54,12 +60,13 @@ export default function SkillCamRunner({
   const sopViolationFramesRef = useRef(0);
 
   const [isCameraOn, setIsCameraOn] = useState(false);
+  const [isCameraStarting, setIsCameraStarting] = useState(false);
   // phase: loading | ready | countdown | recording | submitting
   const [phase, setPhase] = useState('loading');
   const [fatalError, setFatalError] = useState(
     cameraSupported
       ? ''
-      : 'Camera is not available. Open the system at http://localhost:5173 (or HTTPS) in a browser that supports the camera.'
+      : 'Camera video recording is not available. Open the system over HTTPS in a browser that supports camera recording.'
   );
   const [submitError, setSubmitError] = useState('');
   const [liveConfidence, setLiveConfidence] = useState(0);
@@ -67,68 +74,127 @@ export default function SkillCamRunner({
   const [countdown, setCountdown] = useState(0);
   const [remaining, setRemaining] = useState(assessment.duration_seconds);
   const [frameCount, setFrameCount] = useState(0);
+  const [recordedBlob, setRecordedBlob] = useState(null);
+  const [cameras, setCameras] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
 
-  const backupStorageKey = `skillforce_offline_backup_${applicationId}_${assessment.id}`;
-  const [cachedPayload, setCachedPayload] = useState(() => {
+  const refreshDevices = async (activeDeviceId = '') => {
     try {
-      const saved = sessionStorage.getItem(`skillforce_offline_backup_${applicationId}_${assessment.id}`);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  // Downsample & compress canvas images to prevent megabyte-heavy payloads on HD webcams
-  const captureFrame = (video, maxWidth = 640, quality = 0.72) => {
-    try {
-      if (!video) return null;
-      let width = video.videoWidth || 640;
-      let height = video.videoHeight || 480;
-
-      if (width > maxWidth) {
-        height = Math.round((height * maxWidth) / width);
-        width = maxWidth;
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, width, height);
-      return canvas.toDataURL('image/jpeg', quality);
-    } catch {
-      return null;
+      const videoInputs = await listVideoInputs();
+      setCameras(videoInputs);
+      setSelectedDeviceId((current) => {
+        if (activeDeviceId && videoInputs.some((device) => device.deviceId === activeDeviceId)) return activeDeviceId;
+        return videoInputs.some((device) => device.deviceId === current)
+          ? current
+          : videoInputs[0]?.deviceId || '';
+      });
+      return videoInputs;
+    } catch (err) {
+      console.warn('Could not enumerate cameras', err);
+      return [];
     }
   };
 
-  const startCamera = async () => {
+  const startCamera = async (deviceIdOverride = null) => {
+    if (cameraStartingRef.current) return false;
+    const requestId = cameraRequestIdRef.current + 1;
+    cameraRequestIdRef.current = requestId;
+    cameraStartingRef.current = true;
+    setIsCameraStarting(true);
+    const isCurrentRequest = () => (
+      mountedRef.current && cameraRequestIdRef.current === requestId
+    );
+
     try {
       setFatalError('');
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 480 },
-        audio: false,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      let videoInputs = cameras;
+      if (videoInputs.length === 0) {
         try {
-          await videoRef.current.play();
-        } catch (playErr) {
-          if (playErr.name !== 'AbortError') {
-            throw playErr;
-          }
+          videoInputs = await listVideoInputs();
+        } catch (err) {
+          console.warn('Could not enumerate cameras before startup', err);
         }
       }
-      setIsCameraOn(true);
-      return true;
+      if (!isCurrentRequest()) return false;
+      if (cameras.length === 0) setCameras(videoInputs);
+
+      const selectedAvailable = videoInputs.some((device) => device.deviceId === selectedDeviceId);
+      const targetDevice = deviceIdOverride
+        || (selectedAvailable ? selectedDeviceId : videoInputs[0]?.deviceId)
+        || null;
+      const candidateIds = [...new Set([
+        ...(targetDevice ? [targetDevice] : []),
+        ...videoInputs.map((device) => device.deviceId).filter(Boolean),
+      ])];
+      if (candidateIds.length === 0) candidateIds.push(null);
+
+      let lastError = null;
+      for (const candidateId of candidateIds) {
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              ...(candidateId ? { deviceId: { exact: candidateId } } : {}),
+              width: 640,
+              height: 480,
+            },
+            audio: false,
+          });
+          if (!isCurrentRequest()) {
+            stream.getTracks().forEach((track) => track.stop());
+            return false;
+          }
+          streamRef.current = stream;
+          if (!videoRef.current) throw new Error('Camera preview is not ready.');
+
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+          if (!isCurrentRequest()) return false;
+          await waitForCameraFrame(videoRef.current, stream);
+          if (!isCurrentRequest()) return false;
+
+          const activeDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId || candidateId || '';
+          setSelectedDeviceId(activeDeviceId);
+          setIsCameraOn(true);
+          void refreshDevices(activeDeviceId);
+          return true;
+        } catch (err) {
+          lastError = err;
+          if (stream) {
+            stream.getTracks().forEach((track) => track.stop());
+            if (streamRef.current === stream) streamRef.current = null;
+            if (videoRef.current?.srcObject === stream) videoRef.current.srcObject = null;
+          }
+          if (!isCurrentRequest()) return false;
+          if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') break;
+        }
+      }
+
+      if (!isCurrentRequest()) return false;
+      setFatalError(friendlyError(lastError || new Error('No camera could provide a live video feed.')));
+      setIsCameraOn(false);
+      return false;
     } catch (err) {
+      if (!isCurrentRequest()) return false;
       setFatalError(friendlyError(err));
       setIsCameraOn(false);
       return false;
+    } finally {
+      if (cameraRequestIdRef.current === requestId) {
+        cameraStartingRef.current = false;
+        if (mountedRef.current) setIsCameraStarting(false);
+      }
     }
   };
 
   const stopCamera = () => {
+    cameraRequestIdRef.current += 1;
+    cameraStartingRef.current = false;
+    if (mountedRef.current) setIsCameraStarting(false);
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -178,13 +244,7 @@ export default function SkillCamRunner({
         setLiveDetectedLabel(bestLabel);
 
         if (recordingRef.current) {
-          framesRef.current.push(confidence);
-          timelineRef.current.push({
-            t: Math.round((performance.now() - recordStartRef.current) / 100) / 10,
-            label: bestLabel,
-            confidence: Math.round(confidence * 10) / 10,
-          });
-          setFrameCount(framesRef.current.length);
+          setFrameCount((count) => count + 1);
           const left = durationMs - (performance.now() - recordStartRef.current);
           setRemaining(Math.max(0, Math.ceil(left / 1000)));
 
@@ -198,16 +258,6 @@ export default function SkillCamRunner({
                 const completedIdx = sopStepRef.current;
                 sopCompletedRef.current.push(completedIdx);
                 setCompletedSopSteps([...sopCompletedRef.current]);
-
-                // Keyframe Capture: capture crystal-clear image while student is demonstrating this exact SOP step!
-                const stepImg = captureFrame(video);
-                if (stepImg) {
-                  keyframesRef.current.push({
-                    stage: `Step ${completedIdx + 1} (${expectedLabel})`,
-                    time: Math.round(((performance.now() - recordStartRef.current) / 1000) * 10) / 10,
-                    image: stepImg,
-                  });
-                }
 
                 if (sopStepRef.current < sopSteps.length - 1) {
                   sopStepRef.current += 1;
@@ -230,49 +280,6 @@ export default function SkillCamRunner({
                 sopViolationFramesRef.current = 0;
               }
             }
-          } else {
-            // Single Action Mode (No SOP): Capture Beginning, Operation, and Ending stages
-            const elapsed = performance.now() - recordStartRef.current;
-            const progressPct = elapsed / durationMs;
-            if (!capturedStagesRef.current.start && progressPct >= 0.15) {
-              capturedStagesRef.current.start = true;
-              const img = captureFrame(video);
-              if (img) {
-                keyframesRef.current.push({
-                  stage: 'Beginning Stage',
-                  time: Math.round((elapsed / 1000) * 10) / 10,
-                  image: img,
-                });
-              }
-            }
-            if (!capturedStagesRef.current.middle && (confidence >= 75 || progressPct >= 0.5)) {
-              capturedStagesRef.current.middle = true;
-              const img = captureFrame(video);
-              if (img) {
-                keyframesRef.current.push({
-                  stage: 'Operation Stage',
-                  time: Math.round((elapsed / 1000) * 10) / 10,
-                  image: img,
-                });
-              }
-            }
-            if (!capturedStagesRef.current.end && progressPct >= 0.85) {
-              capturedStagesRef.current.end = true;
-              const img = captureFrame(video);
-              if (img) {
-                keyframesRef.current.push({
-                  stage: 'Ending Stage',
-                  time: Math.round((elapsed / 1000) * 10) / 10,
-                  image: img,
-                });
-              }
-            }
-          }
-
-          // Capture peak confidence frame as proof of work
-          if (confidence > peakConfidenceRef.current) {
-            peakConfidenceRef.current = confidence;
-            peakFrameRef.current = captureFrame(video);
           }
         }
       } catch (err) {
@@ -284,14 +291,20 @@ export default function SkillCamRunner({
 
     const init = async () => {
       try {
+        const modelPromise = loadSkillCamModel(
+          assessment.ai_model.model_url,
+          assessment.ai_model.metadata_url
+        ).then(
+          (model) => ({ status: 'success', model }),
+          (error) => ({ status: 'error', error })
+        );
         const ok = await startCamera();
         if (cancelled || !ok) return;
 
-        const loaded = await loadSkillCamModel(
-          assessment.ai_model.model_url,
-          assessment.ai_model.metadata_url
-        );
+        const modelResult = await modelPromise;
         if (cancelled) return;
+        if (modelResult.status === 'error') throw modelResult.error;
+        const loaded = modelResult.model;
 
         const effectiveTarget = assessment.target_label || assessment.ai_model?.target_label;
         let index = -1;
@@ -324,25 +337,25 @@ export default function SkillCamRunner({
       recordingRef.current = false;
       clearInterval(timer);
       clearTimeout(submitTimerRef.current);
+      if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
       stopCamera();
     };
   }, [assessment, cameraSupported]);
 
-  const submitWithPayload = async (payload) => {
+  const submitVideo = async (blob) => {
     setPhase('submitting');
     setSubmitError('');
+    const formData = new FormData();
+    formData.append('assessment_module_id', String(assessment.id));
+    formData.append('video', blob, `skillcam_${assessment.id}.${getVideoExtension(blob.type)}`);
+
     try {
       const res = await client.post(
         `/student/applications/${applicationId}/assessment-results`,
-        payload,
-        { timeout: 60000 }
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 90000 }
       );
-      try {
-        sessionStorage.removeItem(backupStorageKey);
-      } catch {
-        // ignore storage errors
-      }
-      setCachedPayload(null);
+      setRecordedBlob(null);
       onCompleted(res.data.data);
     } catch (err) {
       if (!mountedRef.current) return;
@@ -353,58 +366,22 @@ export default function SkillCamRunner({
 
   const submit = async () => {
     recordingRef.current = false;
-    const frames = framesRef.current
-      .slice(0, MAX_FRAMES)
-      .map((c) => Math.round(c * 100) / 100);
-
-    if (frames.length < MIN_FRAMES) {
-      setSubmitError('Too few frames were captured (the device may be too slow). Please try again.');
+    clearTimeout(submitTimerRef.current);
+    const recorder = recorderRef.current;
+    if (!recorder || recorder.state !== 'recording') {
+      setSubmitError('Video recording was interrupted. Please try recording again.');
       setPhase('ready');
       return;
     }
-
-    if (keyframesRef.current.length === 0 && videoRef.current) {
-      const fallbackImg = captureFrame(videoRef.current);
-      if (fallbackImg) {
-        keyframesRef.current.push({
-          stage: 'Completion Stage',
-          time: Math.round(((performance.now() - recordStartRef.current) / 1000) * 10) / 10,
-          image: fallbackImg,
-        });
-      }
-    }
-    const evidenceImage = peakFrameRef.current || captureFrame(videoRef.current);
-    const payload = {
-      assessment_module_id: assessment.id,
-      frame_confidences: frames,
-      evidence_image: evidenceImage,
-      timeline: timelineRef.current,
-      keyframes: keyframesRef.current,
-    };
-
-    try {
-      sessionStorage.setItem(backupStorageKey, JSON.stringify(payload));
-    } catch {
-      // ignore storage errors
-    }
-    setCachedPayload(payload);
-
-    await submitWithPayload(payload);
+    recorder.stop();
   };
 
   const retrySubmit = () => {
-    if (cachedPayload) {
-      submitWithPayload(cachedPayload);
-    }
+    if (recordedBlob) submitVideo(recordedBlob);
   };
 
   const discardBackup = () => {
-    try {
-      sessionStorage.removeItem(backupStorageKey);
-    } catch {
-      // ignore
-    }
-    setCachedPayload(null);
+    setRecordedBlob(null);
     setSubmitError('');
   };
 
@@ -423,12 +400,8 @@ export default function SkillCamRunner({
       if (!mountedRef.current) return;
     }
 
-    framesRef.current = [];
-    timelineRef.current = [];
-    keyframesRef.current = [];
-    capturedStagesRef.current = { start: false, middle: false, end: false };
-    peakConfidenceRef.current = -1;
-    peakFrameRef.current = null;
+    recordingChunksRef.current = [];
+    setRecordedBlob(null);
     sopStepRef.current = 0;
     sopCompletedRef.current = [];
     sopStepFramesRef.current = 0;
@@ -438,9 +411,35 @@ export default function SkillCamRunner({
     setFrameCount(0);
     setRemaining(assessment.duration_seconds);
     recordStartRef.current = performance.now();
-    recordingRef.current = true;
-    setPhase('recording');
-    submitTimerRef.current = setTimeout(submit, assessment.duration_seconds * 1000);
+    const mimeType = getSupportedMimeType();
+    try {
+      const recorder = new MediaRecorder(streamRef.current, {
+        ...(mimeType ? { mimeType } : {}),
+        videoBitsPerSecond: 500000,
+      });
+      recorderRef.current = recorder;
+      recorder.ondataavailable = (event) => {
+        if (event.data?.size > 0) recordingChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        if (!mountedRef.current) return;
+        const blob = new Blob(recordingChunksRef.current, { type: mimeType || 'video/webm' });
+        if (blob.size < 1024) {
+          setSubmitError('Recorded video was too short or empty. Please try again.');
+          setPhase('ready');
+          return;
+        }
+        setRecordedBlob(blob);
+        submitVideo(blob);
+      };
+      recorder.start(500);
+      recordingRef.current = true;
+      setPhase('recording');
+      submitTimerRef.current = setTimeout(submit, assessment.duration_seconds * 1000);
+    } catch (error) {
+      setSubmitError(friendlyError(error));
+      setPhase('ready');
+    }
   };
 
   const handleEarlyFinish = () => {
@@ -476,7 +475,7 @@ export default function SkillCamRunner({
             {!isCameraOn && (
               <div className="skillcam-camera-placeholder">
                 <div style={{ fontSize: '18px', fontWeight: 600, color: '#f8fafc', marginBottom: 6 }}>
-                  Camera Inactive
+                  {isCameraStarting ? 'Starting camera...' : 'Camera Inactive'}
                 </div>
                 <div style={{ fontSize: '13px', color: '#94a3b8' }}>
                   Click &quot;Start camera&quot; below to enable camera feed
@@ -545,19 +544,44 @@ export default function SkillCamRunner({
                 }}
               />
               <span style={{ fontSize: '13px', fontWeight: 500, color: '#475569' }}>
-                {isCameraOn ? 'Live Camera Feed Active' : 'Camera Inactive'}
+                {isCameraOn ? 'Live Camera Feed Active' : isCameraStarting ? 'Starting camera...' : 'Camera Inactive'}
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              {cameras.length > 0 && (
+                <select
+                  value={selectedDeviceId}
+                  onChange={(e) => {
+                    setSelectedDeviceId(e.target.value);
+                    if (isCameraOn) startCamera(e.target.value);
+                  }}
+                  disabled={isCameraStarting || phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
+                  title="Switch between built-in webcam, external USB, or phone camera"
+                  style={{
+                    padding: '5px 8px',
+                    borderRadius: 6,
+                    border: '1px solid #cbd5e1',
+                    fontSize: '12px',
+                    background: '#fff',
+                    maxWidth: 190,
+                  }}
+                >
+                  {cameras.map((cam, idx) => (
+                    <option key={cam.deviceId} value={cam.deviceId}>
+                      {cam.label || `Camera ${idx + 1}`}
+                    </option>
+                  ))}
+                </select>
+              )}
               {!isCameraOn ? (
                 <Button
                   size="sm"
                   variant="primary"
-                  onClick={startCamera}
-                  disabled={phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
+                  onClick={() => startCamera()}
+                  disabled={isCameraStarting || phase === 'countdown' || phase === 'recording' || phase === 'submitting'}
                 >
-                  ▶ Start camera
+                  {isCameraStarting ? 'Starting camera...' : '▶ Start camera'}
                 </Button>
               ) : (
                 <Button
@@ -661,7 +685,7 @@ export default function SkillCamRunner({
           {sopSteps.length > 0 && (
             <div className="skillcam-sop-card">
               <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: 6 }}>
-                Required SOP Sequence (State Machine):
+                Live SOP Preview (final verification runs on the server):
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {sopSteps.map((step, idx) => {
@@ -702,15 +726,14 @@ export default function SkillCamRunner({
             </div>
           )}
 
-          {phase === 'ready' && !cachedPayload && (
+          {phase === 'ready' && !recordedBlob && (
             <div style={{ fontSize: '13px', color: '#64748b', lineHeight: 1.5 }}>
               Position yourself in front of the camera, ensure good lighting, and click <strong>&quot;Start Assessment&quot;</strong>.
-              A 3-second countdown will start before the official recording begins.
+              A 3-second countdown will start before recording. Live confidence is a preview only; final scoring is performed securely on the server.
             </div>
           )}
 
-          {/* Offline Backup & Network Failure Recovery */}
-          {submitError && cachedPayload && phase !== 'recording' && (
+          {submitError && recordedBlob && phase !== 'recording' && (
             <div style={{
               padding: '12px 14px',
               background: '#fef2f2',
@@ -747,7 +770,7 @@ export default function SkillCamRunner({
             </div>
           )}
 
-          {submitError && !cachedPayload && <Alert>{submitError}</Alert>}
+          {submitError && !recordedBlob && <Alert>{submitError}</Alert>}
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', gap: 12, marginTop: 4 }}>
@@ -773,7 +796,7 @@ export default function SkillCamRunner({
                 variant="primary"
                 size="lg"
                 onClick={startRecording}
-                disabled={phase !== 'ready' || !isCameraOn}
+                disabled={phase !== 'ready' || !isCameraOn || Boolean(recordedBlob)}
                 style={{ flex: 2, justifyContent: 'center' }}
               >
                 ▶ Start Assessment

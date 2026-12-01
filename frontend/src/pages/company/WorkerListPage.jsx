@@ -1,9 +1,10 @@
-import {useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
-import client from '../../api/client';
+import {companyWorkersQuery} from '../../queries/navigationQueries';
 import {parseApiError} from '../../utils/apiError';
-import {Alert, Badge, Card, Input, PageHeader, Select} from '../../components/ui';
+import {collectSuggestions} from '../../utils/suggestions';
+import {Alert, Badge, Card, PageHeader, Table, TableFilterBar} from '../../components/ui';
 
 const STATUS_FILTER = [
     {value: '', label: 'All statuses'},
@@ -23,14 +24,28 @@ export default function WorkerListPage() {
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [availabilityFilter, setAvailabilityFilter] = useState('');
-    const {data, isLoading: loading, error: queryError} = useQuery({
-        queryKey: ['company-workers', searchText, statusFilter, availabilityFilter],
-        queryFn: async () => (await client.get('/company/workers', {
-            params: {page: 1, search: searchText, status: statusFilter, availability: availabilityFilter},
-        })).data.data,
-    });
+    const [page, setPage] = useState(1);
+    const [knownWorkers, setKnownWorkers] = useState([]);
+    const {data, isLoading: loading, error: queryError} = useQuery(
+        companyWorkersQuery(searchText, statusFilter, availabilityFilter, page)
+    );
     const workers = data?.items || [];
     const error = queryError ? parseApiError(queryError).message : '';
+
+    useEffect(() => {
+        if (workers.length > 0) {
+            setKnownWorkers((previous) => {
+                const byId = new Map(previous.map((worker) => [worker.id, worker]));
+                workers.forEach((worker) => byId.set(worker.id, worker));
+                return Array.from(byId.values());
+            });
+        }
+    }, [workers]);
+
+    const workerSuggestions = useMemo(
+        () => collectSuggestions(knownWorkers, [(worker) => worker.student?.name]),
+        [knownWorkers]
+    );
 
     return (
         <>
@@ -38,46 +53,27 @@ export default function WorkerListPage() {
             <Alert>{error}</Alert>
 
             <Card>
-                <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16}}>
-                    <Input name="search" placeholder="Search by student name" value={searchText}
-                           onChange={(e) => setSearchText(e.target.value)}
-                           style={{flex: 1, minWidth: 200}}/>
-                    <Select name="status" value={statusFilter}
-                            options={STATUS_FILTER}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                            style={{flex: 1, minWidth: 150}}/>
-                    <Select name="availability" value={availabilityFilter}
-                            options={AVAILABILITY_FILTER}
-                            onChange={(e) => setAvailabilityFilter(e.target.value)}
-                            style={{flex: 1, minWidth: 150}}/>
-                </div>
+                <TableFilterBar
+                    searchValue={searchText}
+                    searchPlaceholder="Search workers by student name"
+                    searchSuggestions={workerSuggestions}
+                    onSearchChange={(value) => { setPage(1); setSearchText(value); }}
+                    onSelectSuggestion={(value) => { setPage(1); setSearchText(value); }}
+                    filters={[
+                        { name: 'status', value: statusFilter, options: STATUS_FILTER, placeholder: 'Worker status', onChange: (value) => { setPage(1); setStatusFilter(value); } },
+                        { name: 'availability', value: availabilityFilter, options: AVAILABILITY_FILTER, placeholder: 'Availability', onChange: (value) => { setPage(1); setAvailabilityFilter(value); } },
+                    ]}
+                />
 
                 {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (
-                    <table style={{width: '100%', borderCollapse: 'collapse'}}>
-                        <thead>
-                        <tr>
-                            <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>ID</th>
-                            <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Student Name</th>
-                            <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Status</th>
-                            <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Availability</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        {workers.map((w) => (
-                            <tr key={w.id}
-                                style={{cursor: 'pointer'}}
-                                onClick={() => navigate(`/company/workers/${w.id}`)}
-                            >
-                                <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{w.id}</td>
-                                <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{w.student?.name ?? '-'}</td>
-                                <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge status={w.status ?? 'unknown'}/></td>
-                                <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge status={w.availability ?? 'unknown'}/></td>
-                            </tr>
-                        ))}
-                        </tbody>
-                    </table>
+                    <Table columns={[
+                        {key: 'id', header: 'ID', sortType: 'number'},
+                        {key: 'student_name', header: 'Student Name', sortType: 'string', sortValue: (w) => w.student?.name, render: (w) => w.student?.name ?? '-'},
+                        {key: 'status', header: 'Status', sortType: 'string', render: (w) => <Badge status={w.status ?? 'unknown'}/>},
+                        {key: 'availability', header: 'Availability', sortType: 'string', render: (w) => <Badge status={w.availability ?? 'unknown'}/>},
+                    ]} rows={workers} emptyText="No workers found" pagination={data?.pagination} onPageChange={setPage} recordLabel="workers" onRowClick={(w) => navigate(`/company/workers/${w.id}`)}/>
                 )}
             </Card>
         </>

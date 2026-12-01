@@ -53,7 +53,14 @@ export default function TaskSubmitPage() {
 
     return (
         <>
-            <PageHeader title="Submit Work" action={<Button onClick={goBack}>Back</Button>}/>
+            <PageHeader
+                title="Submit Work"
+                breadcrumbs={[
+                    { label: 'My Tasks', to: '/student/tasks' },
+                    { label: data.title || `Task #${data.id}`, to: `/student/tasks/${data.id}` },
+                    { label: 'Submit Work' },
+                ]}
+            />
             <Alert type="success">{notice}</Alert>
             <Alert>{resolvedError}</Alert>
 
@@ -118,9 +125,6 @@ export default function TaskSubmitPage() {
                     </div>
                 </Card>
             )}
-
-            <div style={{height: 16}}/>
-            <Button variant="secondary" onClick={goBack}>Back to Task Board</Button>
         </>
     );
 }

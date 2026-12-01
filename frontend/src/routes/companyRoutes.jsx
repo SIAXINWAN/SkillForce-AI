@@ -1,40 +1,64 @@
-/* eslint-disable react-refresh/only-export-components */
-import { lazy } from 'react';
+import lazyRoute from '../utils/lazyRoute';
 import { Route } from 'react-router-dom';
-import DashboardPage from '../pages/common/DashboardPage';
-import JobListPage from '../pages/company/JobListPage';
-import JobFormPage from '../pages/company/JobFormPage';
-import ApplicantListPage from '../pages/company/ApplicantListPage';
-import ApplicantDetailsPage from '../pages/company/ApplicantDetailsPage';
-import CandidateJobsPage from '../pages/company/CandidateJobsPage';
-import ProfilePage from '../pages/company/ProfilePage';
-import ReviewQueuePage from '../pages/company/ReviewQueuePage.jsx';
-const TrainerPage = lazy(() => import('../pages/company/TrainerPage'));
-import CompanyAiModelListPage from '../pages/company/AiModelListPage';
-import CompanyAssessmentModuleListPage from '../pages/company/AssessmentModuleListPage';
-import CompanyAssessmentModuleFormPage from '../pages/company/AssessmentModuleFormPage';
-import WorkerListPage from '../pages/company/WorkerListPage';
-import WorkerDetailPage from '../pages/company/WorkerDetailPage';
-import OrderDetailPage from '../pages/company/OrderDetailPage';
-import OrderListPage from '../pages/company/OrderListPage';
-import OrderFormPage from '../pages/company/OrderFormPage';
-import AssignmentDetailPage from '../pages/company/AssignmentDetailPage';
-import AssignmentCreatePage from '../pages/company/AssignmentCreatePage';
-import AssignmentUpdatePage from '../pages/company/AssignmentUpdatePage';
-import CandidateResumePage from '../pages/company/CandidateResumePage';
-import CompanyNotificationsPage from '../pages/company/CompanyNotificationsPage';
-import PaymentHistoryPage from '../pages/company/PaymentHistoryPage.jsx';
-import ReceiptListPage from '../pages/company/ReceiptListPage.jsx';
-import ReceiptDetailPage from '../pages/company/ReceiptDetailPage.jsx';
-import ReceiptPayPage from '../pages/company/ReceiptPayPage.jsx';
-import AchievementListPage from '../pages/company/AchievementListPage.jsx';
-import AchievementCreatePage from '../pages/company/AchievementCreatePage.jsx';
-import AchievementDetailPage from '../pages/company/AchievementDetailPage.jsx';
+const TrainerPage = lazyRoute(() => import('../pages/company/TrainerPage'));
+const DashboardPage = lazyRoute(() => import('../pages/common/DashboardPage'));
+const JobListPage = lazyRoute(() => import('../pages/company/JobListPage'));
+const JobDetailPage = lazyRoute(() => import('../pages/company/JobDetailPage'));
+const JobFormPage = lazyRoute(() => import('../pages/company/JobFormPage'));
+const ApplicantListPage = lazyRoute(() => import('../pages/company/ApplicantListPage'));
+const ApplicantDetailsPage = lazyRoute(() => import('../pages/company/ApplicantDetailsPage'));
+const CandidateJobsPage = lazyRoute(() => import('../pages/company/CandidateJobsPage'));
+const ProfilePage = lazyRoute(() => import('../pages/company/ProfilePage'));
+const ReviewQueuePage = lazyRoute(() => import('../pages/company/ReviewQueuePage.jsx'));
+const CompanyAiModelListPage = lazyRoute(() => import('../pages/company/AiModelListPage'));
+const CompanyAssessmentModuleListPage = lazyRoute(() => import('../pages/company/AssessmentModuleListPage'));
+const CompanyAssessmentModuleFormPage = lazyRoute(() => import('../pages/company/AssessmentModuleFormPage'));
+const WorkerListPage = lazyRoute(() => import('../pages/company/WorkerListPage'));
+const WorkerDetailPage = lazyRoute(() => import('../pages/company/WorkerDetailPage'));
+const OrderDetailPage = lazyRoute(() => import('../pages/company/OrderDetailPage'));
+const OrderListPage = lazyRoute(() => import('../pages/company/OrderListPage'));
+const OrderFormPage = lazyRoute(() => import('../pages/company/OrderFormPage'));
+const AssignmentDetailPage = lazyRoute(() => import('../pages/company/AssignmentDetailPage'));
+const AssignmentCreatePage = lazyRoute(() => import('../pages/company/AssignmentCreatePage'));
+const AssignmentUpdatePage = lazyRoute(() => import('../pages/company/AssignmentUpdatePage'));
+const CandidateResumePage = lazyRoute(() => import('../pages/company/CandidateResumePage'));
+const CompanyNotificationsPage = lazyRoute(() => import('../pages/company/CompanyNotificationsPage'));
+const PaymentHistoryPage = lazyRoute(() => import('../pages/company/PaymentHistoryPage.jsx'));
+const ReceiptListPage = lazyRoute(() => import('../pages/company/ReceiptListPage.jsx'));
+const ReceiptDetailPage = lazyRoute(() => import('../pages/company/ReceiptDetailPage.jsx'));
+const ReceiptPayPage = lazyRoute(() => import('../pages/company/ReceiptPayPage.jsx'));
+const AchievementListPage = lazyRoute(() => import('../pages/company/AchievementListPage.jsx'));
+const AchievementCreatePage = lazyRoute(() => import('../pages/company/AchievementCreatePage.jsx'));
+const AchievementDetailPage = lazyRoute(() => import('../pages/company/AchievementDetailPage.jsx'));
+
+export function preloadCompanyRoute(path) {
+  if (path === '/company/applications/:id') return ApplicantDetailsPage.preload();
+  if (path === '/company/jobs') {
+    return Promise.all([JobListPage.preload(), JobDetailPage.preload()]);
+  }
+  const routes = {
+    '/company': DashboardPage,
+    '/company/applications': CandidateJobsPage,
+    '/company/ai-models/train': TrainerPage,
+    '/company/ai-models': CompanyAiModelListPage,
+    '/company/assessment-modules': CompanyAssessmentModuleListPage,
+    '/company/workers': WorkerListPage,
+    '/company/orders': OrderListPage,
+    '/company/reviews': ReviewQueuePage,
+    '/company/receipts': ReceiptListPage,
+    '/company/receipts/payment-history': PaymentHistoryPage,
+    '/company/badges': AchievementListPage,
+    '/company/profile': ProfilePage,
+  };
+  const route = routes[path];
+  return route ? route.preload() : Promise.resolve();
+}
 
 export default [
   <Route key="dashboard" index element={<DashboardPage />} />,
   <Route key="jobs" path="jobs" element={<JobListPage />} />,
   <Route key="jobs-new" path="jobs/new" element={<JobFormPage />} />,
+  <Route key="jobs-detail" path="jobs/:id" element={<JobDetailPage />} />,
   <Route key="jobs-edit" path="jobs/:id/edit" element={<JobFormPage />} />,
   <Route key="applicants" path="jobs/:id/applications" element={<ApplicantListPage />} />,
   <Route key="applicant-details" path="applications/:id" element={<ApplicantDetailsPage />} />,

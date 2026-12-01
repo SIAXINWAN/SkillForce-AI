@@ -75,6 +75,8 @@ class ReceiptController extends Controller
             'status' => 'pending',
         ]);
 
+        \App\Services\NotificationService::notifyCompanyReceiptSubmitted($receipt);
+
         return $this->success(new ExpenseReceiptResource($receipt), 'Receipt submitted successfully.', 201);
     }
 

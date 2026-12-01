@@ -1,30 +1,38 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import client from '../../api/client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { parseApiError } from '../../utils/apiError';
+import { formatDateTime } from '../../utils/format';
 import { ResumeUpload } from '../../components/resume';
-import { Alert, Badge, Button, Card, PageHeader, Table } from '../../components/ui';
+import { Alert, Badge, Button, Card, DetailPageShell, PageHeader, Table } from '../../components/ui';
+import { studentApplicationQuery } from '../../queries/navigationQueries';
 
 export default function ApplicationDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [application, setApplication] = useState(null);
-  const [error, setError] = useState('');
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const cachedApplication = queryClient.getQueriesData({ queryKey: ['/student/applications'] })
+    .map(([, list]) => list?.items?.find((item) => String(item.id) === String(id)))
+    .find(Boolean);
+  const {
+    data: application,
+    isLoading: loading,
+    error: queryError,
+    refetch,
+  } = useQuery({
+    ...studentApplicationQuery(id),
+    placeholderData: location.state?.application || cachedApplication,
+  });
+  const error = queryError ? parseApiError(queryError).message : '';
 
-  useEffect(() => {
-    client.get(`/student/applications/${id}`)
-      .then((res) => setApplication(res.data.data))
-      .catch((err) => setError(parseApiError(err).message));
-  }, [id]);
-
-  if (!application) {
-    return (
-      <>
-        <PageHeader title="Application Details" />
-        <Alert>{error || 'Loading application details...'}</Alert>
-      </>
-    );
-  }
+  if (loading || queryError || !application) return (
+    <DetailPageShell
+      isLoading={loading}
+      isError={Boolean(queryError) || (!loading && !application)}
+      error={error || 'Application not found.'}
+      onRetry={refetch}
+    />
+  );
 
   const hasAssessmentResults = (application.assessment_results || []).length > 0;
   const requiresAssessment = Boolean(application.job?.has_assessment_modules) || hasAssessmentResults;
@@ -33,16 +41,7 @@ export default function ApplicationDetailsPage() {
   const formatInterviewDate = (isoStr) => {
     if (!isoStr) return '';
     try {
-      const d = new Date(isoStr);
-      return d.toLocaleString('en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      });
+      return formatDateTime(isoStr);
     } catch {
       return isoStr;
     }
@@ -52,7 +51,10 @@ export default function ApplicationDetailsPage() {
     <>
       <PageHeader
         title="Application Details"
-        action={<Button onClick={() => navigate('/student/applications')}>Back to Applications</Button>}
+        breadcrumbs={[
+          { label: 'My Applications', to: '/student/applications' },
+          { label: application.job?.title || `Application #${application.id}` },
+        ]}
       />
       <Alert>{error}</Alert>
 
@@ -215,7 +217,7 @@ export default function ApplicationDetailsPage() {
           applicationId={application.id}
           resume={application.resume}
           canChange={['pending', 'hold_kiv'].includes(application.status)}
-          onChanged={(updated) => setApplication(updated)}
+          onChanged={(updated) => queryClient.setQueryData(studentApplicationQuery(id).queryKey, updated)}
         />
       </Card>
 

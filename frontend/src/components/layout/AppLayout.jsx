@@ -1,8 +1,14 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useMemo, useState } from 'react';
+import DelayedRouteFallback from './DelayedRouteFallback';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
 import { MENUS } from '../../utils/roles';
+import { preloadAdminRoute } from '../../routes/adminRoutes';
+import { preloadCompanyRoute } from '../../routes/companyRoutes';
+import { preloadStudentRoute } from '../../routes/studentRoutes';
+import { prefetchNavigationQueries } from '../../utils/prefetchNavigation';
 import Modal from '../ui/Modal';
 import NotificationBell from './NotificationBell';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -181,6 +187,7 @@ function LogoutIcon({ className = 'sidebar-nav-svg' }) {
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const queryClient = useQueryClient();
   const location = useLocation();
   const isStudent = user.role === 'student';
   const drawerKey = `talentry-drawer-collapsed-${user.role}`;
@@ -195,6 +202,21 @@ export default function AppLayout() {
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const prefetchMenuRoute = (path) => {
+    const preloadRoute = {
+      superadmin: preloadAdminRoute,
+      company: preloadCompanyRoute,
+      student: preloadStudentRoute,
+    }[user.role];
+
+    Promise.all([
+      preloadRoute ? preloadRoute(path) : Promise.resolve(),
+      prefetchNavigationQueries(queryClient, path),
+    ]).catch((error) => {
+      console.error(`Navigation prefetch failed for ${path}`, error);
+    });
+  };
 
   const handleLogoutConfirm = async () => {
     setLoggingOut(true);
@@ -299,6 +321,21 @@ export default function AppLayout() {
                 (location.pathname.startsWith('/company/receipts') && !location.pathname.startsWith('/company/receipts/payment-history')) ||
                 location.pathname.startsWith('/student/receipts')
               );
+              const isFromReviews = location.pathname.startsWith('/company/assignments') && location.state?.from === 'reviews';
+              const isOrdersActive = m.label === 'Client Orders' && (
+                location.pathname.startsWith('/company/orders') ||
+                (location.pathname.startsWith('/company/assignments') && !isFromReviews)
+              );
+              const isReviewsActive = m.label === 'Task Reviews' && (
+                location.pathname.startsWith('/company/reviews') || isFromReviews
+              );
+              const isPortfolioActive = m.label === 'Digital Portfolio' && (
+                location.pathname.startsWith('/student/portfolio') ||
+                location.pathname.startsWith('/student/badges')
+              );
+              const isTasksActive = m.label === 'My Tasks' && (
+                location.pathname.startsWith('/student/tasks')
+              );
 
               return (
                 <NavLink
@@ -307,6 +344,7 @@ export default function AppLayout() {
                   end={m.end}
                   title={collapsed ? m.label : undefined}
                   aria-label={m.label}
+                  onMouseEnter={() => prefetchMenuRoute(m.to)}
                   className={({ isActive }) => {
                     let active = isActive;
                     if (m.label === 'Candidates' || m.label === 'My Applications') {
@@ -315,6 +353,14 @@ export default function AppLayout() {
                       active = isJobVacanciesActive;
                     } else if (m.label === 'Expense Receipts') {
                       active = isReceiptsActive;
+                    } else if (m.label === 'Client Orders') {
+                      active = isOrdersActive;
+                    } else if (m.label === 'Task Reviews') {
+                      active = isReviewsActive;
+                    } else if (m.label === 'Digital Portfolio') {
+                      active = isPortfolioActive;
+                    } else if (m.label === 'My Tasks') {
+                      active = isTasksActive;
                     }
                     return 'sidebar-link' + (active ? ' active' : '');
                   }}
@@ -350,7 +396,7 @@ export default function AppLayout() {
 
       <main className="content">
         <ErrorBoundary>
-          <Suspense fallback={<div className="empty-state" style={{ padding: '40px 0', textAlign: 'center' }}>Loading page...</div>}>
+          <Suspense fallback={<DelayedRouteFallback />}>
             <Outlet />
           </Suspense>
         </ErrorBoundary>

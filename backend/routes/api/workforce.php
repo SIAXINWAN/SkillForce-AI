@@ -15,6 +15,7 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
     Route::get('workers/{id}', [WorkerController::class, 'show']);
     Route::patch('workers/{id}', [WorkerController::class, 'update']);
 
+    Route::get('orders/{id}/edit', [ClientOrderController::class, 'edit']);
     Route::apiResource('orders', ClientOrderController::class);
     Route::post('orders/{id}/cancel', [ClientOrderController::class, 'cancel']);
     Route::post('orders/{id}/assignments', [AssignmentController::class, 'store']);

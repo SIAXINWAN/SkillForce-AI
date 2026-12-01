@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
+import { collectSuggestions } from '../../utils/suggestions';
 import {
-    Alert, Badge, Button, Card, Input, PageHeader, Pagination, Select, Table,
+    Alert, Badge, Button, Card, PageHeader, Pagination, Table, TableFilterBar,
 } from '../../components/ui';
 
 const STATUS_FILTER = [
@@ -16,46 +19,63 @@ const STATUS_FILTER = [
 
 export default function ReceiptListPage() {
     const navigate = useNavigate();
-    const [rows, setRows] = useState([]);
-    const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [searchText, setSearchText] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
+    const [knownRows, setKnownRows] = useState([]);
+    const [mutationError, setMutationError] = useState('');
+    const filters = {
+        page,
+        status: statusFilter,
+        search: searchText,
+        start_date: startDate,
+        end_date: endDate,
+    };
 
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/student/receipts', {
-                params: { page, status: statusFilter, search: searchText, start_date: startDate, end_date: endDate },
-            });
-            setRows(res.data.data.items || []);
-            setPagination(res.data.data.pagination);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page, statusFilter, searchText, startDate, endDate]);
+    const {
+        data,
+        isLoading: loading,
+        error: queryError,
+    } = useQuery({
+        queryKey: ['/student/receipts', filters],
+        queryFn: async () => {
+            const res = await client.get('/student/receipts', { params: filters });
+            return res.data.data;
+        },
+        staleTime: 3 * 60 * 1000,
+        placeholderData: (previous) => previous,
+    });
+
+    const rows = useMemo(() => data?.items || [], [data?.items]);
+    const pagination = data?.pagination || null;
+    const error = mutationError || (queryError ? parseApiError(queryError).message : '');
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
+        if (rows.length > 0) {
+            setKnownRows((prev) => {
+                const map = new Map(prev.map((r) => [r.id, r]));
+                rows.forEach((r) => map.set(r.id, r));
+                return Array.from(map.values());
+            });
+        }
+    }, [rows]);
+
+    const receiptSuggestions = useMemo(
+        () => collectSuggestions(knownRows, [(r) => r.title]),
+        [knownRows]
+    );
 
     const changePage = (p) => {
         setPage(p);
-        setLoading(true);
     };
 
     const columns = [
-        { key: 'id', header: 'Receipt #' },
-        { key: 'title', header: 'Task' },
-        { key: 'amount', header: 'Amount', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
-        { key: 'expense_date', header: 'Expense Date', render: (r) => r.expense_date ?? '-' },
+        { key: 'id', header: 'Receipt', sortType: 'number' },
+        { key: 'title', header: 'Task', sortType: 'string' },
+        { key: 'amount', header: 'Amount', sortType: 'number', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
+        { key: 'expense_date', header: 'Expense Date', sortType: 'date', render: (r) => formatDate(r.expense_date) },
         { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
         {
             key: 'actions',
@@ -92,9 +112,9 @@ export default function ReceiptListPage() {
         if (!window.confirm('Delete this receipt? This cannot be undone.')) return;
         try {
             await client.delete(`/student/receipts/${receiptId}`);
-            load();
+            setMutationError('');
         } catch (err) {
-            setError(parseApiError(err).message);
+            setMutationError(parseApiError(err).message);
         }
     };
 
@@ -118,7 +138,7 @@ export default function ReceiptListPage() {
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
         } catch (err) {
-            setError(parseApiError(err).message);
+            setMutationError(parseApiError(err).message);
         }
     };
 
@@ -127,38 +147,17 @@ export default function ReceiptListPage() {
             <PageHeader title="Expense Receipts" />
             <Alert>{error}</Alert>
             <Card>
-                <div className="filter-bar" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <Input
-                        name="search"
-                        placeholder="Search by assignment title"
-                        value={searchText}
-                        onChange={(e) => setSearchText(e.target.value)}
-                        style={{ flex: 1, minWidth: 200 }}
-                    />
-                    <Input
-                        name="start_date"
-                        type="date"
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                        placeholder="From"
-                        style={{ minWidth: 130 }}
-                    />
-                    <Input
-                        name="end_date"
-                        type="date"
-                        value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        placeholder="To"
-                        style={{ minWidth: 130 }}
-                    />
-                    <Select
-                        name="status"
-                        value={statusFilter}
-                        options={STATUS_FILTER}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        style={{ flex: 1, minWidth: 150 }}
-                    />
-                </div>
+                <TableFilterBar
+                    searchValue={searchText}
+                    searchPlaceholder="Search by task name"
+                    searchSuggestions={receiptSuggestions}
+                    onSearchChange={(value) => { setPage(1); setSearchText(value); }}
+                    filters={[
+                        { name: 'start_date', type: 'date', lang: 'en-US', value: startDate, placeholder: 'Expense date from', max: endDate || undefined, onChange: (value) => { setPage(1); setStartDate(value); } },
+                        { name: 'end_date', type: 'date', lang: 'en-US', value: endDate, placeholder: 'Expense date to', min: startDate || undefined, onChange: (value) => { setPage(1); setEndDate(value); } },
+                        { name: 'status', value: statusFilter, options: STATUS_FILTER, placeholder: 'Receipt status', onChange: (value) => { setPage(1); setStatusFilter(value); } },
+                    ]}
+                />
                 {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (
@@ -169,7 +168,7 @@ export default function ReceiptListPage() {
                         onRowClick={(r) => navigate(`/student/receipts/${r.id}`)}
                     />
                 )}
-                <Pagination pagination={pagination} onPageChange={changePage} />
+                <Pagination pagination={pagination} onPageChange={changePage} label="receipts" />
             </Card>
         </>
     );

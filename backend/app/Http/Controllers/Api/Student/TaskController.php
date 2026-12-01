@@ -109,6 +109,8 @@ class TaskController extends Controller
             'student_notes' => $data['student_notes'] ?? $assignment->student_notes,
         ]);
 
+        \App\Services\NotificationService::notifyCompanyTaskSubmitted($assignment);
+
         return $this->success(
             new TaskResource($assignment->load(['clientOrder', 'worker.student'])),
             'Task submitted'

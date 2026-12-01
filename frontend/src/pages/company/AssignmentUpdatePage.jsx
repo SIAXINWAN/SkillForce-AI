@@ -1,52 +1,32 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
 import client from '../../api/client';
 import {parseApiError} from '../../utils/apiError';
 import {
-    Alert, Button, Card, Input, PageHeader, Textarea,
+    Alert, Button, Card, DetailPageShell, Input, PageHeader, Textarea,
 } from '../../components/ui';
 
 export default function AssignmentUpdatePage() {
     const {id} = useParams();
     const navigate = useNavigate();
-    const [assignment, setAssignment] = useState(null);
-    const [form, setForm] = useState({
-        title: '',
-        details: '',
-        dispatch_date: '',
-        dispatch_notes: '',
+    const {data: assignment, isLoading, isError, error: queryError, refetch} = useQuery({
+        queryKey: ['company-assignment-detail', id],
+        queryFn: async () => (await client.get(`/company/assignments/${id}`)).data.data,
     });
-    const [loading, setLoading] = useState(true);
+    const [editedForm, setEditedForm] = useState(null);
+    const form = editedForm || {
+        title: assignment?.title ?? '',
+        details: assignment?.details ?? '',
+        dispatch_date: assignment?.dispatch_date ?? '',
+        dispatch_notes: assignment?.dispatch_notes ?? '',
+    };
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
 
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get(`/company/assignments/${id}`);
-            const a = res.data.data;
-            setAssignment(a);
-            setForm({
-                title: a.title ?? '',
-                details: a.details ?? '',
-                dispatch_date: a.dispatch_date ?? '',
-                dispatch_notes: a.dispatch_notes ?? '',
-            });
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [id]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
-
     const onChange = (e) => {
-        setForm({...form, [e.target.name]: e.target.value});
+        setEditedForm({...form, [e.target.name]: e.target.value});
     };
 
     const handleSubmit = async (e) => {
@@ -71,15 +51,16 @@ export default function AssignmentUpdatePage() {
         }
     };
 
-    if (loading) return <div style={{padding: 20}}>Loading assignment...</div>;
-    if (error) return <div style={{padding: 20, color: '#dc2626'}}>Error: {error}</div>;
-    if (!assignment) return <div style={{padding: 20}}>Assignment not found.</div>;
+    if (isLoading || isError || !assignment) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !assignment)} error={isError ? parseApiError(queryError).message : 'Assignment not found.'} onRetry={refetch} />;
 
     return (
         <div style={{padding: 20, maxWidth: 600, margin: '0 auto'}}>
             <PageHeader
                 title={`Edit Assignment - ${assignment.id}: ${assignment.title}`}
-                action={<Button variant="secondary" size="sm" onClick={() => navigate(`/company/assignments/${id}`)}>Back</Button>}
+                breadcrumbs={[
+                    { label: assignment.title || `Assignment #${assignment.id}`, to: `/company/assignments/${id}` },
+                    { label: 'Edit Assignment' },
+                ]}
             />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>

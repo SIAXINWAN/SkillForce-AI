@@ -101,15 +101,19 @@ export default function AssignmentCreatePage() {
         }
     };
 
-    if (loading) return <div style={{padding: 20}}>Loading order...</div>;
-    if (workersLoading) return <div style={{padding: 20}}>Loading workers...</div>;
-    if (!order) return <div style={{padding: 20}}>Order not found.</div>;
+    if (loading) return <div className="empty-state">Loading order...</div>;
+    if (workersLoading) return <div className="empty-state">Loading workers...</div>;
+    if (!order) return <div className="empty-state">Order not found.</div>;
 
     return (
-        <div style={{padding: 20, maxWidth: 600, margin: '0 auto'}}>
+        <>
             <PageHeader
                 title={`Create Assignment - Order ${order.id}: ${order.title}`}
-                action={<Button variant="secondary" size="sm" onClick={() => navigate(`/company/orders/${id}`)}>Back</Button>}
+                breadcrumbs={[
+                    { label: 'Client Orders', to: '/company/orders' },
+                    { label: order.title || `Order #${order.id}`, to: `/company/orders/${id}` },
+                    { label: 'Create Assignment' },
+                ]}
             />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
@@ -124,10 +128,14 @@ export default function AssignmentCreatePage() {
                             name="worker_id"
                             value={form.worker_id}
                             onChange={onChange}
-                            options={workers.map((w) => ({
-                                value: w.id,
-                                label: w.student?.name ?? w.student_name ?? '-',
-                            }))}
+                            required
+                            options={[
+                                { value: '', label: 'Select worker...' },
+                                ...workers.map((w) => ({
+                                    value: w.id,
+                                    label: w.student?.name ?? w.student_name ?? '-',
+                                })),
+                            ]}
                         />
                     </div>
                     <div style={{marginBottom: 12}}>
@@ -184,6 +192,6 @@ export default function AssignmentCreatePage() {
                     </div>
                 </form>
             </Card>
-        </div>
+        </>
     );
 }

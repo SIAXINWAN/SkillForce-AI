@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
 import { Alert, Badge, Button, Card, PageHeader } from '../../components/ui';
 
 export default function PortfolioBadgeDetailPage() {
@@ -71,9 +72,14 @@ export default function PortfolioBadgeDetailPage() {
     return (
         <>
             <div style={{ marginTop: 16 }}>
-                <PageHeader center title={badge.title} action={
-                    <Button variant="secondary" onClick={() => navigate(`/portfolio/${student_id}`)}>Back to Portfolio</Button>
-                } />
+                <PageHeader
+                    center
+                    title={badge.title}
+                    breadcrumbs={[
+                        { label: 'Portfolio', to: `/portfolio/${student_id}` },
+                        { label: badge.title },
+                    ]}
+                />
             </div>
             {error && <Alert>{error}</Alert>}
             <div style={{ padding: 16, maxWidth: 800, margin: '0 auto' }}>
@@ -87,7 +93,7 @@ export default function PortfolioBadgeDetailPage() {
                             <p><strong>Description:</strong> {badge.description}</p>
                             {badge.feedback && <p><strong>Feedback:</strong> {badge.feedback}</p>}
                             <p><strong>Issuer:</strong> {badge.company?.name ?? '-'}</p>
-                            <p><strong>Issued At:</strong> {badge.issued_at ? badge.issued_at.slice(0, 10) : '-'}</p>
+                            <p><strong>Issued At:</strong> {formatDate(badge.issued_at)}</p>
                             <p><strong>Verification Hash:</strong> {badge.verification_hash}</p>
                         </div>
                         <div>

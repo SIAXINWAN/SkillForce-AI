@@ -76,6 +76,11 @@ export default function SubmitReceiptPage() {
             setSaving(false);
             return;
         }
+        if (Number(amount) <= 0) {
+            setError('Amount must be greater than RM 0.00.');
+            setSaving(false);
+            return;
+        }
 
         const formData = new FormData();
         formData.append('amount', amount);
@@ -106,7 +111,11 @@ export default function SubmitReceiptPage() {
         <>
             <PageHeader
                 title="Submit Expense Receipt"
-                action={<Button onClick={() => navigate(`/student/tasks/${id}`)} variant="secondary">Back</Button>}
+                breadcrumbs={[
+                    { label: 'My Tasks', to: '/student/tasks' },
+                    { label: task.title || `Task #${id}`, to: `/student/tasks/${id}` },
+                    { label: 'Submit Expense Receipt' },
+                ]}
             />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>

@@ -17,9 +17,9 @@ export default function AchievementCreatePage() {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [feedback, setFeedback] = useState('');
-    const [type, setType] = useState('badge');
+    const [type, setType] = useState('');
     const [file_type, setFileType] = useState('image');
-    const [worker_id, setWorkerId] = useState('2');
+    const [worker_id, setWorkerId] = useState('');
     const [assignment_id, setAssignmentId] = useState('');
     const [file, setFile] = useState(null);
     const [previewUrl, setPreviewUrl] = useState(null);
@@ -30,7 +30,8 @@ export default function AchievementCreatePage() {
                 client.get('/company/workers'),
                 client.get('/company/assignments'),
             ]);
-            setWorkers(wRes.data.data.items || []);
+            const workerItems = wRes.data.data.items || [];
+            setWorkers(workerItems);
             setAssignments(aRes.data.data.items || []);
             setError('');
         } catch (err) {
@@ -98,6 +99,7 @@ export default function AchievementCreatePage() {
         const missing = [];
         if (!title) missing.push('Title');
         if (!description) missing.push('Description');
+        if (!type) missing.push('Type');
         if (!file) missing.push('Badge file');
         if (!worker_id) missing.push('Worker');
         if (missing.length > 0) {
@@ -133,9 +135,13 @@ export default function AchievementCreatePage() {
 
     return (
         <>
-            <PageHeader title="Issue Achievement" action={
-                <Button variant="secondary" onClick={() => navigate('/company/badges')}>Back</Button>
-            } />
+            <PageHeader
+                title="Issue Achievement"
+                breadcrumbs={[
+                    { label: 'Badges', to: '/company/badges' },
+                    { label: 'Issue Achievement' },
+                ]}
+            />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
             <Card title="Issue Achievement">
@@ -174,6 +180,7 @@ export default function AchievementCreatePage() {
                             onChange={(e) => setType(e.target.value)}
                             required
                             options={[
+                                { value: '', label: 'Select type...' },
                                 { value: 'badge', label: 'Badge' },
                                 { value: 'certificate', label: 'Certificate' },
                             ]}
@@ -189,10 +196,13 @@ export default function AchievementCreatePage() {
                             value={worker_id}
                             onChange={(e) => setWorkerId(e.target.value)}
                             required
-                            options={workers.map((w) => ({
-                                value: w.id,
-                                label: `${w.student?.name} (${w.student?.email})`,
-                            }))}
+                            options={[
+                                { value: '', label: 'Select worker...' },
+                                ...workers.map((w) => ({
+                                    value: w.id,
+                                    label: `${w.student?.name} (${w.student?.email})`,
+                                })),
+                            ]}
                         />
                     </div>
                     <div className="field">

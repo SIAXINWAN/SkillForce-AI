@@ -48,6 +48,16 @@ class ClientOrderController extends Controller
         return $this->success($this->transform($this->findOwned($request, $id)));
     }
 
+    public function edit(Request $request, string $id): JsonResponse
+    {
+        $order = ClientOrder::query()
+            ->where('company_id', $request->user()->id)
+            ->withCount('assignments')
+            ->findOrFail($id);
+
+        return $this->success((new ClientOrderResource($order))->resolve());
+    }
+
     public function update(ClientOrderRequest $request, string $id): JsonResponse
     {
         $order = $this->findOwned($request, $id);
