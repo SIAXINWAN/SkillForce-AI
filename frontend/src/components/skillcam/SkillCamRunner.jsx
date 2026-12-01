@@ -111,14 +111,7 @@ export default function SkillCamRunner({
         streamRef.current.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
       }
-      let videoInputs = [];
-      try {
-        videoInputs = await listVideoInputs();
-      } catch (err) {
-        console.warn('Could not enumerate cameras before startup', err);
-      }
-      if (!isCurrentRequest()) return false;
-
+      const videoInputs = cameras;
       const selectedAvailable = videoInputs.some((device) => device.deviceId === selectedDeviceId);
       const targetDevice = deviceIdOverride
         || (selectedAvailable ? selectedDeviceId : videoInputs[0]?.deviceId)
@@ -157,8 +150,7 @@ export default function SkillCamRunner({
           const activeDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId || candidateId || '';
           setSelectedDeviceId(activeDeviceId);
           setIsCameraOn(true);
-          await refreshDevices(activeDeviceId);
-          if (!isCurrentRequest()) return false;
+          void refreshDevices(activeDeviceId);
           return true;
         } catch (err) {
           lastError = err;
@@ -289,14 +281,20 @@ export default function SkillCamRunner({
 
     const init = async () => {
       try {
+        const modelPromise = loadSkillCamModel(
+          assessment.ai_model.model_url,
+          assessment.ai_model.metadata_url
+        ).then(
+          (model) => ({ status: 'success', model }),
+          (error) => ({ status: 'error', error })
+        );
         const ok = await startCamera();
         if (cancelled || !ok) return;
 
-        const loaded = await loadSkillCamModel(
-          assessment.ai_model.model_url,
-          assessment.ai_model.metadata_url
-        );
+        const modelResult = await modelPromise;
         if (cancelled) return;
+        if (modelResult.status === 'error') throw modelResult.error;
+        const loaded = modelResult.model;
 
         const effectiveTarget = assessment.target_label || assessment.ai_model?.target_label;
         let index = -1;

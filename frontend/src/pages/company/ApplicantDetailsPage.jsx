@@ -1718,6 +1718,7 @@ export default function ApplicantDetailsPage() {
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
                     gap: 12,
+                    alignItems: 'stretch',
                   }}
                 >
                   {timelineProofFrames.map((frame, index) => (
@@ -1736,21 +1737,33 @@ export default function ApplicantDetailsPage() {
                         cursor: 'pointer',
                         color: '#334155',
                         font: 'inherit',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'stretch',
                       }}
                     >
-                      <img
-                        src={frame.image}
-                        alt={`Proof at ${frame.timestamp}: ${frame.action}`}
+                      <div
                         style={{
                           width: '100%',
                           aspectRatio: '4 / 3',
-                          objectFit: 'contain',
-                          display: 'block',
                           background: '#0f172a',
                           borderRadius: 6,
+                          overflow: 'hidden',
                           border: '1px solid #cbd5e1',
+                          flexShrink: 0,
                         }}
-                      />
+                      >
+                        <img
+                          src={frame.image}
+                          alt={`Proof at ${frame.timestamp}: ${frame.action}`}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                            display: 'block',
+                          }}
+                        />
+                      </div>
                       <span style={{ display: 'block', marginTop: 6, fontSize: '11.5px', fontWeight: 700 }}>
                         {frame.timestamp}
                       </span>
