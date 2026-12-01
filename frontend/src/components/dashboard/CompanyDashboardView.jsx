@@ -232,7 +232,7 @@ export default function CompanyDashboardView({ data, showGuide = false, onCloseG
 
         {/* Dynamic Analytics Visuals */}
         {analyticsMode === 'before_hired' ? (
-          <div className="dashboard-chart-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 20 }}>
             <FunnelBarChart
               stages={beforeHired.hiring_funnel}
               title="Recruitment Pipeline Funnel"
@@ -248,7 +248,7 @@ export default function CompanyDashboardView({ data, showGuide = false, onCloseG
             />
           </div>
         ) : (
-          <div className="dashboard-chart-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 20 }}>
             <FunnelBarChart
               stages={afterHired.task_pipeline}
               title="Worker Task Execution Pipeline"
