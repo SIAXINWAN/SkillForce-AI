@@ -22,6 +22,12 @@ export default function AssessmentPage() {
   const [confirmModule, setConfirmModule] = useState(null);
   const [confirmFinalSubmit, setConfirmFinalSubmit] = useState(false);
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const {
     data,
     isLoading: loading,
