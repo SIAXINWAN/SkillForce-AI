@@ -213,6 +213,7 @@ async function infer(input) {
   let consecutiveStepFrames = 0;
   let smoothedConfidence = null;
   let frameCount = 0;
+  let lastFrameRgb = null;
   let pending = Buffer.alloc(0);
   let processError = null;
   let processing = Promise.resolve();
@@ -228,6 +229,7 @@ async function infer(input) {
   };
 
   const processFrame = async (rgb) => {
+    lastFrameRgb = Buffer.from(rgb);
     const probabilities = await predict(model, rgb, imageSize);
     if (probabilities.length !== labels.length) {
       throw new Error('The configured model output does not match its labels.');
@@ -331,7 +333,15 @@ async function infer(input) {
   if (!stagesCaptured.has('Ending Stage')) {
     const finalSnapshot = timeline.length ? timeline[timeline.length - 1] : null;
     if (finalSnapshot) {
-      captureSnapshot('Ending Stage', finalSnapshot.t, await getFrameAtEnd(resolvedInput, imageSize, frameBytes));
+      let finalFrame = lastFrameRgb;
+      try {
+        finalFrame = await getFrameAtEnd(resolvedInput, imageSize, frameBytes, videoDuration);
+      } catch (error) {
+        // Proof extraction is supplementary; preserve the completed model score
+        // and use the final frame already decoded for inference as a fallback.
+        if (!finalFrame) throw error;
+      }
+      captureSnapshot('Ending Stage', finalSnapshot.t, finalFrame);
     }
   }
   if (peakSnapshot && !stagesCaptured.has('Highest Confidence')) {
@@ -422,8 +432,8 @@ async function extractSnapshots(input) {
   }
 }
 
-async function getFrameAtEnd(input, imageSize, frameBytes) {
-  const endTime = Math.max(0, Number(input.duration_seconds) - 0.5);
+async function getFrameAtEnd(input, imageSize, frameBytes, videoDuration) {
+  const endTime = Math.max(0, Math.min(videoDuration, Number(input.duration_seconds)) - 0.5);
   const result = spawnSync(ffmpegPath, [
     '-v', 'error',
     '-ss', String(endTime),

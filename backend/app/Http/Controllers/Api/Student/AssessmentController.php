@@ -144,7 +144,7 @@ class AssessmentController extends Controller
         if ($attemptLimit === 'one' && $existingResult) {
             return $this->error('This assessment allows only one attempt.', 422);
         }
-        if ($existingResult && in_array($existingResult->raw_result['vlm_status'] ?? null, ['processing', 'pending_review'], true)) {
+        if ($existingResult && ($existingResult->raw_result['vlm_status'] ?? null) === 'processing') {
             return $this->error('Wait for the current assessment to finish before starting a retake.', 422);
         }
 
@@ -175,7 +175,7 @@ class AssessmentController extends Controller
                 if ($attemptLimit === 'one' && $existing) {
                     throw new \RuntimeException('This assessment allows only one attempt.');
                 }
-                if ($existing && in_array($existing->raw_result['vlm_status'] ?? null, ['processing', 'pending_review'], true)) {
+                if ($existing && ($existing->raw_result['vlm_status'] ?? null) === 'processing') {
                     throw new \RuntimeException('Wait for the current assessment to finish before starting a retake.');
                 }
 
@@ -303,7 +303,7 @@ class AssessmentController extends Controller
         if ($attemptLimit === 'one' && $existingResult) {
             return $this->error('This assessment allows only one attempt.', 422);
         }
-        if ($existingResult && in_array($existingResult->raw_result['vlm_status'] ?? null, ['processing', 'pending_review'], true)) {
+        if ($existingResult && ($existingResult->raw_result['vlm_status'] ?? null) === 'processing') {
             return $this->error('Wait for the current assessment to finish before starting a retake.', 422);
         }
 
@@ -328,7 +328,7 @@ class AssessmentController extends Controller
                 if ($attemptLimit === 'one' && $existing) {
                     throw new \RuntimeException('This assessment allows only one attempt.');
                 }
-                if ($existing && in_array($existing->raw_result['vlm_status'] ?? null, ['processing', 'pending_review'], true)) {
+                if ($existing && ($existing->raw_result['vlm_status'] ?? null) === 'processing') {
                     throw new \RuntimeException('Wait for the current assessment to finish before starting a retake.');
                 }
 

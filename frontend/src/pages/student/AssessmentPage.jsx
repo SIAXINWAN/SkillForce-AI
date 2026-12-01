@@ -343,6 +343,13 @@ export default function AssessmentPage() {
               void preload().catch((err) => {
                 console.error('Failed to preload the SkillCam assessment runner', err);
               });
+              if (r.evaluation_engine !== 'video_vlm' && r.ai_model?.model_url && r.ai_model?.metadata_url) {
+                void import('../../utils/skillcam')
+                  .then(({ loadSkillCamModel }) => loadSkillCamModel(r.ai_model.model_url, r.ai_model.metadata_url))
+                  .catch((err) => {
+                    console.warn('SkillCam model preload failed; it will load when the assessment opens.', err);
+                  });
+              }
               setConfirmModule(r);
             }}
           >

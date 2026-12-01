@@ -112,7 +112,9 @@ export default function SkillCamRunner({
         streamRef.current = null;
       }
       let videoInputs = cameras;
-      if (videoInputs.length === 0) {
+      // On the first open, requesting the default camera also grants device
+      // labels. Enumerating first adds a serial round trip before getUserMedia.
+      if (videoInputs.length === 0 && (deviceIdOverride || selectedDeviceId)) {
         try {
           videoInputs = await listVideoInputs();
         } catch (err) {
@@ -171,6 +173,17 @@ export default function SkillCamRunner({
           }
           if (!isCurrentRequest()) return false;
           if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') break;
+          if (!candidateId && videoInputs.length === 0) {
+            try {
+              videoInputs = await listVideoInputs();
+              setCameras(videoInputs);
+              for (const device of videoInputs) {
+                if (device.deviceId && !candidateIds.includes(device.deviceId)) candidateIds.push(device.deviceId);
+              }
+            } catch (enumerationError) {
+              console.warn('Could not enumerate fallback cameras', enumerationError);
+            }
+          }
         }
       }
 
