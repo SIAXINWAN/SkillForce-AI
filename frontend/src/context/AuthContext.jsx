@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import client, { clearGetCache } from '../api/client';
 
 const AuthContext = createContext(null);
@@ -6,17 +6,31 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(!!localStorage.getItem('token'));
+  const restoreRequestRef = useRef(null);
 
   useEffect(() => {
-    if (!localStorage.getItem('token')) {
-      return;
+    if (!localStorage.getItem('token')) return undefined;
+
+    let active = true;
+    if (!restoreRequestRef.current) {
+      restoreRequestRef.current = client
+        .get('/auth/me')
+        .then((res) => res.data.data)
+        .catch(() => {
+          localStorage.removeItem('token');
+          return null;
+        });
     }
-    
-    client
-      .get('/auth/me')
-      .then((res) => setUser(res.data.data))
-      .catch(() => localStorage.removeItem('token'))
-      .finally(() => setLoading(false));
+
+    restoreRequestRef.current.then((restoredUser) => {
+      if (!active) return;
+      if (restoredUser) setUser(restoredUser);
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const saveSession = async (data, onProgress) => {
