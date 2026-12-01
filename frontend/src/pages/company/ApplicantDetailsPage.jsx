@@ -416,6 +416,10 @@ export default function ApplicantDetailsPage() {
     video.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+  const handleKeyframeSnapshotClick = (event) => {
+    seekToTimelineTimestamp(event.currentTarget.dataset.timestamp);
+  };
+
   const requestStatusChange = (newStatus) => {
     if (awaitingFinalAssessment) return;
     setModalError('');
@@ -1825,9 +1829,15 @@ export default function ApplicantDetailsPage() {
                         const imgUrl = typeof kf === 'string' ? kf : kf?.url;
                         const imgStage = typeof kf === 'string' ? 'Proof Snapshot' : (kf?.stage || 'Proof Snapshot');
                         const imgTime = typeof kf === 'string' ? null : kf?.time;
+                        const isSeekable = imgTime !== null && imgTime !== undefined && Boolean(proofVideoUrl);
                         return (
-                        <div
+                        <button
                           key={i}
+                          type="button"
+                          disabled={!isSeekable}
+                          onClick={isSeekable ? handleKeyframeSnapshotClick : undefined}
+                          data-timestamp={imgTime ?? ''}
+                          title={isSeekable ? `Jump video to ${imgTime}s` : undefined}
                           style={{
                             textAlign: 'center',
                             background: '#f8fafc',
@@ -1836,6 +1846,10 @@ export default function ApplicantDetailsPage() {
                             border: '1px solid #e2e8f0',
                             display: 'flex',
                             flexDirection: 'column',
+                            alignItems: 'stretch',
+                            cursor: isSeekable ? 'pointer' : 'default',
+                            font: 'inherit',
+                            color: '#334155',
                           }}
                         >
                           <div
@@ -1873,7 +1887,7 @@ export default function ApplicantDetailsPage() {
                           >
                             {imgStage} {imgTime != null ? `(${imgTime}s)` : ''}
                           </span>
-                        </div>
+                        </button>
                         );
                       })}
                     </div>

@@ -111,7 +111,17 @@ export default function SkillCamVideoRunner({
         streamRef.current.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
       }
-      const videoInputs = cameras;
+      let videoInputs = cameras;
+      if (videoInputs.length === 0) {
+        try {
+          videoInputs = await listVideoInputs();
+        } catch (err) {
+          console.warn('Could not enumerate cameras before startup', err);
+        }
+      }
+      if (!isCurrentRequest()) return false;
+      if (cameras.length === 0) setCameras(videoInputs);
+
       const selectedAvailable = videoInputs.some((device) => device.deviceId === selectedDeviceId);
       const targetDevice = deviceIdOverride
         || (selectedAvailable ? selectedDeviceId : videoInputs[0]?.deviceId)
