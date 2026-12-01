@@ -6,7 +6,7 @@ import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
 import {
-    Alert, Badge, Button, Card, DetailPageShell, PageHeader,
+    Alert, Badge, Button, Card, DetailPageShell, Modal, PageHeader,
 } from '../../components/ui';
 
 export default function BadgeDetailPage() {
@@ -19,6 +19,7 @@ export default function BadgeDetailPage() {
     });
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [shareOpen, setShareOpen] = useState(false);
 
     const imageUrl = (filePath) => {
         if (!filePath) return null;
@@ -74,73 +75,92 @@ export default function BadgeDetailPage() {
                     { label: badge.title },
                 ]}
                 action={
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                        <a
-                            href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(badge.title || 'TVET Skill Credential')}&organizationName=${encodeURIComponent(badge.company?.name || 'Talentry')}&certUrl=${encodeURIComponent(badgeLink)}&certId=${encodeURIComponent(badge.verification_hash || String(badge.id))}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                padding: '7px 14px',
-                                borderRadius: 6,
-                                background: '#0a66c2',
-                                color: '#ffffff',
-                                fontSize: '13px',
-                                fontWeight: 600,
-                                textDecoration: 'none',
-                            }}
-                        >
-                            Add to LinkedIn
-                        </a>
-                        {badgeLink && (
-                            <>
-                                <a
-                                    href={`https://wa.me/?text=${encodeURIComponent(`Check out my verified Talentry badge: ${badge.title || 'TVET Skill Credential'} ${badgeLink}`)}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: 6,
-                                        padding: '7px 14px',
-                                        borderRadius: 6,
-                                        background: '#16a34a',
-                                        color: '#ffffff',
-                                        fontSize: '13px',
-                                        fontWeight: 600,
-                                        textDecoration: 'none',
-                                    }}
-                                >
-                                    Share on WhatsApp
-                                </a>
-                                <a
-                                    href={`mailto:?subject=${encodeURIComponent(`My verified badge: ${badge.title || 'TVET Skill Credential'}`)}&body=${encodeURIComponent(`View my verified Talentry badge: ${badgeLink}`)}`}
-                                    style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: 6,
-                                        padding: '7px 14px',
-                                        borderRadius: 6,
-                                        background: '#f1f5f9',
-                                        color: '#0f172a',
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: '13px',
-                                        fontWeight: 600,
-                                        textDecoration: 'none',
-                                    }}
-                                >
-                                    Share via Email
-                                </a>
-                            </>
-                        )}
-                        <Button variant="secondary" onClick={() => copyToClipboard(badgeLink)} disabled={!badgeLink}>
-                            Copy Verification Link
-                        </Button>
-                    </div>
+                    <Button variant="primary" onClick={() => setShareOpen(true)} disabled={!badgeLink}>
+                        Share Badge
+                    </Button>
                 }
             />
+            {shareOpen && (
+                <Modal
+                    title="Share this badge"
+                    confirmText="Done"
+                    onClose={() => setShareOpen(false)}
+                    onConfirm={() => setShareOpen(false)}
+                >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <p style={{ margin: 0, fontSize: '13.5px', color: '#475569', lineHeight: 1.55 }}>
+                            Choose how you would like to share this verified badge.
+                        </p>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                            <a
+                                href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(badge.title || 'TVET Skill Credential')}&organizationName=${encodeURIComponent(badge.company?.name || 'Talentry')}&certUrl=${encodeURIComponent(badgeLink)}&certId=${encodeURIComponent(badge.verification_hash || String(badge.id))}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: '10px 14px',
+                                    borderRadius: 8,
+                                    background: '#0a66c2',
+                                    color: '#ffffff',
+                                    fontWeight: 600,
+                                    fontSize: '13.5px',
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                Add to LinkedIn
+                            </a>
+                            <a
+                                href={`https://wa.me/?text=${encodeURIComponent(`Check out my verified Talentry badge: ${badge.title || 'TVET Skill Credential'} ${badgeLink}`)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: '10px 14px',
+                                    borderRadius: 8,
+                                    background: '#16a34a',
+                                    color: '#ffffff',
+                                    fontWeight: 600,
+                                    fontSize: '13.5px',
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                Share on WhatsApp
+                            </a>
+                            <a
+                                href={`mailto:?subject=${encodeURIComponent(`My verified badge: ${badge.title || 'TVET Skill Credential'}`)}&body=${encodeURIComponent(`View my verified Talentry badge: ${badgeLink}`)}`}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: '10px 14px',
+                                    borderRadius: 8,
+                                    background: '#f1f5f9',
+                                    color: '#0f172a',
+                                    border: '1px solid #cbd5e1',
+                                    fontWeight: 600,
+                                    fontSize: '13.5px',
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                Share via Email
+                            </a>
+                            <Button
+                                variant="secondary"
+                                onClick={() => {
+                                    copyToClipboard(badgeLink);
+                                    setShareOpen(false);
+                                }}
+                            >
+                                Copy Verification Link
+                            </Button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
 
