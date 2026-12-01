@@ -26,8 +26,11 @@ export default function LoginPage() {
 
     let progressValue = 1;
     const timer = setInterval(() => {
-      if (progressValue >= 95) return;
-      progressValue = Math.min(95, progressValue + Math.floor(Math.random() * 7) + 2);
+      if (progressValue >= 99) {
+        clearInterval(timer);
+        return;
+      }
+      progressValue = Math.min(99, progressValue + Math.floor(Math.random() * 7) + 2);
       setProgress(progressValue);
     }, 90);
 
