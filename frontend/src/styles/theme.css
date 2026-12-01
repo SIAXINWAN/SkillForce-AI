@@ -566,6 +566,22 @@ h2 { font-size: 16px; margin: 0; }
 .empty-state { padding: var(--space-6); text-align: center; color: var(--color-text-muted); }
 .dashboard-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
 .dashboard-stat-value { font-size: 24px; font-weight: 700; }
+.dashboard-chart-grid > * {
+  position: relative;
+  z-index: 0;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.dashboard-chart-grid > *:hover,
+.dashboard-chart-grid > *:focus-within {
+  z-index: 1;
+  transform: translateY(-3px) scale(1.012);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-chart-grid > * { transition: none; }
+  .dashboard-chart-grid > *:hover,
+  .dashboard-chart-grid > *:focus-within { transform: none; }
+}
 
 .auth-page, .center-screen {
   min-height: 100vh;

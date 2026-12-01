@@ -58,13 +58,11 @@ export default function PortfolioPage() {
 
     const portfolioLink = user ? `${window.location.origin}/portfolio/${user.id}` : '';
     const hasAchievements = badges.length > 0;
-    const isWorker = Boolean(user?.is_worker);
 
     return (
         <>
             <PageHeader
                 title="Digital Portfolio"
-                breadcrumbs={isWorker ? [{ label: 'My Tasks', to: '/student/tasks' }, { label: 'Digital Portfolio' }] : undefined}
                 action={
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                         <div style={{ display: 'flex', gap: 4, border: '1px solid #ddd', borderRadius: 6, overflow: 'hidden' }}>

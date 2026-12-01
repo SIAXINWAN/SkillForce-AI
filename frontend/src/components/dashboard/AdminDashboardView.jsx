@@ -27,7 +27,7 @@ export default function AdminDashboardView({ data }) {
       </div>
 
       {/* Analytics Visual Charts Section */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 20 }}>
+      <div className="dashboard-chart-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 20 }}>
         <LineTrendChart
           data={charts.user_growth}
           title="User Registration Growth Trend"
