@@ -1,8 +1,9 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
 import {companyOrdersQuery} from '../../queries/navigationQueries';
 import {parseApiError} from '../../utils/apiError';
+import {collectSuggestions} from '../../utils/suggestions';
 import {Alert, Badge, Button, Card, Input, PageHeader, Select} from '../../components/ui';
 
 const STATUS_FILTER = [
@@ -20,8 +21,12 @@ export default function OrderListPage() {
     const {data, isLoading: loading, error: queryError} = useQuery(
         companyOrdersQuery(searchText, statusFilter)
     );
-    const orders = data?.items || [];
+    const orders = useMemo(() => data?.items || [], [data?.items]);
     const error = queryError ? parseApiError(queryError).message : '';
+    const orderSuggestions = useMemo(
+        () => collectSuggestions(orders, [(o) => o.title, (o) => o.client_name]),
+        [orders]
+    );
 
     return (
         <>
@@ -36,6 +41,7 @@ export default function OrderListPage() {
                 <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16}}>
                     <Input name="search" placeholder="Search by title or client name" value={searchText}
                            onChange={(e) => setSearchText(e.target.value)}
+                           suggestions={orderSuggestions}
                            style={{flex: 1, minWidth: 200}}/>
                     <Select name="status" value={statusFilter}
                             options={STATUS_FILTER}

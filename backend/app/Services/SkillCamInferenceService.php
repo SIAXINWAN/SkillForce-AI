@@ -84,6 +84,7 @@ class SkillCamInferenceService
             base_path('skillcam-inference/infer.js'),
         ]);
         $process->setWorkingDirectory(base_path('skillcam-inference'));
+        $process->setEnv($this->buildProcessEnv());
         $process->setInput(json_encode($input, JSON_THROW_ON_ERROR));
         $process->setTimeout($timeout);
         $process->run();
@@ -100,5 +101,45 @@ class SkillCamInferenceService
         }
 
         return $result;
+    }
+
+    /**
+     * Merge current system environment variables so Node.js on Windows receives
+     * SystemRoot, WINDIR, PATH, TEMP, etc. required by ncrypto::CSPRNG.
+     *
+     * @return array<string, string>
+     */
+    private function buildProcessEnv(): array
+    {
+        $env = [];
+
+        $sources = [
+            getenv(),
+            $_ENV,
+            array_filter($_SERVER, static fn ($value): bool => is_scalar($value)),
+        ];
+
+        foreach ($sources as $source) {
+            if (! is_array($source)) {
+                continue;
+            }
+            foreach ($source as $key => $value) {
+                if (is_string($key) && is_scalar($value) && (string) $value !== '') {
+                    $env[$key] = (string) $value;
+                }
+            }
+        }
+
+        foreach (['SystemRoot', 'WINDIR', 'PATH', 'TEMP', 'TMP', 'COMSPEC', 'PATHEXT'] as $criticalKey) {
+            if (isset($env[$criticalKey])) {
+                continue;
+            }
+            $value = getenv($criticalKey);
+            if (is_string($value) && $value !== '') {
+                $env[$criticalKey] = $value;
+            }
+        }
+
+        return $env;
     }
 }

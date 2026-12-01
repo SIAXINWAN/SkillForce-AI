@@ -111,17 +111,36 @@ export default function OrderDetailPage() {
                     { label: order.title || `Order #${order.id}` },
                 ]}
             />
-            <div style={{display: 'flex', alignItems: 'start', gap: 24, marginBottom: 20}}>
-                <div style={{flex: 1, minWidth: 0}}>
-                    <h1 style={{margin: 0, fontSize: '1.5rem'}}>
-                        Order Detail - {order.id}: {order.title}
+            <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, marginBottom: 20, flexWrap: 'wrap'}}>
+                <div style={{flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap'}}>
+                    <h1 style={{margin: 0, fontSize: '1.5rem', color: '#0f172a'}}>
+                        {order.title}
                     </h1>
+                    <span
+                        style={{
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            padding: '2px 8px',
+                            borderRadius: 6,
+                            background: '#f1f5f9',
+                            color: '#475569',
+                            border: '1px solid #cbd5e1',
+                        }}
+                    >
+                        #{order.id}
+                    </span>
                 </div>
-                <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
                     <Badge status={safeString(order.status, 'unknown')} size="md"/>
                     {canEdit && (
                         <Button variant="secondary" size="sm" onClick={() => navigate(`/company/orders/${id}/edit`)}>
-                            Edit
+                            <span style={{display: 'inline-flex', alignItems: 'center', gap: 6}}>
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M12 20h9" />
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                                </svg>
+                                Edit
+                            </span>
                         </Button>
                     )}
                     {canCancel && (
@@ -140,55 +159,138 @@ export default function OrderDetailPage() {
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
 
-            <div style={{display: 'flex', gap: 20, flexWrap: 'wrap'}}>
+            <div style={{display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start'}}>
                 <div style={{flex: 4, minWidth: 280}}>
                     <Card title="Order Information">
-                        <p><strong>Client Name:</strong> {safeString(order.client_name)}</p>
-                        <p><strong>Contact:</strong> {safeString(order.client_contact)}</p>
-                        <p style={{wordBreak: 'break-word'}}><strong>Description:</strong> {safeString(order.description)}</p>
-                        <p><strong>Location:</strong> {safeString(order.location)}</p>
-                        <p><strong>Scheduled Date:</strong> {safeString(order.scheduled_date)}</p>
-                        <p><strong>Deadline:</strong> {safeString(order.deadline)}</p>
-                        <p><strong>Created At:</strong> {order.created_at ? formatDateTime(order.created_at) : '-'}</p>
-                        <p><strong>Updated At:</strong> {order.updated_at ? formatDateTime(order.updated_at) : '-'}</p>
+                        <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px 20px'}}>
+                            <div>
+                                <div style={{fontSize: 12, color: '#64748b', marginBottom: 4}}>Client Name</div>
+                                <div style={{fontSize: 14, color: '#0f172a', fontWeight: 500}}>{safeString(order.client_name)}</div>
+                            </div>
+                            <div>
+                                <div style={{fontSize: 12, color: '#64748b', marginBottom: 4}}>Contact</div>
+                                <div style={{fontSize: 14, color: '#0f172a', fontWeight: 500}}>{safeString(order.client_contact)}</div>
+                            </div>
+                            <div>
+                                <div style={{fontSize: 12, color: '#64748b', marginBottom: 4}}>Location</div>
+                                <div style={{fontSize: 14, color: '#0f172a', fontWeight: 500}}>{safeString(order.location)}</div>
+                            </div>
+                            <div>
+                                <div style={{fontSize: 12, color: '#64748b', marginBottom: 4}}>Scheduled Date</div>
+                                <div style={{fontSize: 14, color: '#0f172a', fontWeight: 500}}>{safeString(order.scheduled_date)}</div>
+                            </div>
+                            <div>
+                                <div style={{fontSize: 12, color: '#64748b', marginBottom: 4}}>Deadline</div>
+                                <div style={{fontSize: 14, color: '#0f172a', fontWeight: 500}}>{safeString(order.deadline)}</div>
+                            </div>
+                            <div>
+                                <div style={{fontSize: 12, color: '#64748b', marginBottom: 4}}>Created At</div>
+                                <div style={{fontSize: 14, color: '#0f172a', fontWeight: 500}}>{order.created_at ? formatDateTime(order.created_at) : '-'}</div>
+                            </div>
+                            <div>
+                                <div style={{fontSize: 12, color: '#64748b', marginBottom: 4}}>Updated At</div>
+                                <div style={{fontSize: 14, color: '#0f172a', fontWeight: 500}}>{order.updated_at ? formatDateTime(order.updated_at) : '-'}</div>
+                            </div>
+                            <div style={{gridColumn: '1 / -1'}}>
+                                <div style={{fontSize: 12, color: '#64748b', marginBottom: 6}}>Description</div>
+                                <div
+                                    style={{
+                                        fontSize: 14,
+                                        color: '#0f172a',
+                                        lineHeight: 1.55,
+                                        background: '#f8fafc',
+                                        border: '1px solid #e2e8f0',
+                                        borderRadius: 8,
+                                        padding: '10px 12px',
+                                        whiteSpace: 'pre-wrap',
+                                        wordBreak: 'break-word',
+                                    }}
+                                >
+                                    {safeString(order.description)}
+                                </div>
+                            </div>
+                        </div>
                     </Card>
                 </div>
 
                 <div style={{flex: 6, minWidth: 280}}>
-                    <Card title="Assignments">
-                        <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12}}>
-                            <Input name="search" placeholder="Search by assignment title" value={assignmentSearch}
-                                   onChange={(e) => setAssignmentSearch(e.target.value)}
-                                   style={{flex: 1, minWidth: 200}}/>
-                            <Select name="status" value={assignmentStatusFilter}
-                                    options={ASSIGNMENT_STATUS_FILTER}
-                                    onChange={(e) => setAssignmentStatusFilter(e.target.value)}
-                                    style={{flex: 1, minWidth: 150}}/>
+                    <Card>
+                        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14}}>
+                            <h2 style={{margin: 0, fontSize: '1.1rem', color: '#0f172a'}}>Assignments</h2>
+                            {canCreateAssignment && (
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => navigate(`/company/orders/${id}/assignments`)}
+                                >
+                                    + Create Assignment
+                                </Button>
+                            )}
+                        </div>
+                        <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center'}}>
+                            <div style={{position: 'relative', flex: 1, minWidth: 200}}>
+                                <svg
+                                    width="15"
+                                    height="15"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="#64748b"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    style={{position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none'}}
+                                >
+                                    <circle cx="11" cy="11" r="8" />
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                                </svg>
+                                <Input
+                                    name="search"
+                                    placeholder="Search by assignment title"
+                                    value={assignmentSearch}
+                                    onChange={(e) => setAssignmentSearch(e.target.value)}
+                                    style={{width: '100%', height: 38, borderRadius: 6, paddingLeft: 32}}
+                                />
+                            </div>
+                            <Select
+                                name="status"
+                                value={assignmentStatusFilter}
+                                options={ASSIGNMENT_STATUS_FILTER}
+                                onChange={(e) => setAssignmentStatusFilter(e.target.value)}
+                                style={{flex: 1, minWidth: 150, height: 38, borderRadius: 6}}
+                            />
                         </div>
                         {filteredAssignments.length === 0 ? (
                             <div style={{padding: 16, color: '#666', textAlign: 'center'}}>No assignments yet.</div>
                         ) : (
                             <div style={{fontSize: '1.1em'}}>
                                 <Table
-                                columns={[
-                                    {key: 'id', header: 'ID'},
-                                    {key: 'title', header: 'Title'},
-                                    {key: 'worker', header: 'Worker', render: (r) => safeString(r.worker?.student_name)},
-                                    {key: 'status', header: 'Status', render: (r) => <Badge status={safeString(r.status, 'unknown')} size="md"/>},
-                                    {key: 'progress_percent', header: 'Progress', render: (r) => `${safeString(r.progress_percent)}%`},
-                                ]}
-                                rows={filteredAssignments}
-                                emptyText="No assignments yet."
-                                onRowClick={(r) => navigate(`/company/assignments/${r.id}`)}
+                                    columns={[
+                                        {key: 'id', header: 'ID'},
+                                        {key: 'title', header: 'Title'},
+                                        {key: 'worker', header: 'Worker', render: (r) => safeString(r.worker?.student_name)},
+                                        {key: 'status', header: 'Status', render: (r) => <Badge status={safeString(r.status, 'unknown')} size="md"/>},
+                                        {key: 'progress_percent', header: 'Progress', render: (r) => `${safeString(r.progress_percent)}%`},
+                                        {
+                                            key: 'actions',
+                                            header: 'Actions',
+                                            render: (r) => (
+                                                <Button
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        navigate(`/company/assignments/${r.id}`);
+                                                    }}
+                                                >
+                                                    {r.status === 'submitted' ? 'Review' : 'View'}
+                                                </Button>
+                                            ),
+                                        },
+                                    ]}
+                                    rows={filteredAssignments}
+                                    emptyText="No assignments yet."
+                                    onRowClick={(r) => navigate(`/company/assignments/${r.id}`)}
                                 />
-                            </div>
-                        )}
-                        {canCreateAssignment && (
-                            <div style={{marginTop: 12}}>
-                                <Button variant="primary" size="sm"
-                                        onClick={() => navigate(`/company/orders/${id}/assignments`)}>
-                                    Create Assignment
-                                </Button>
                             </div>
                         )}
                     </Card>

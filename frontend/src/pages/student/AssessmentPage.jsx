@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
@@ -15,6 +15,7 @@ export default function AssessmentPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState('');
+  const processingModuleIdsRef = useRef(new Set());
   const [submitError, setSubmitError] = useState('');
   const [active, setActive] = useState(null);
   const [confirmModule, setConfirmModule] = useState(null);
@@ -39,6 +40,56 @@ export default function AssessmentPage() {
       return hasProcessing ? 2500 : false;
     },
   });
+
+  useEffect(() => {
+    const modules = data?.modules;
+    if (!Array.isArray(modules)) return;
+
+    const currentProcessing = new Set();
+    let completedModule = null;
+
+    for (const m of modules) {
+      const vlmStatus = m.result?.vlm_status ?? m.result?.raw_result?.vlm_status;
+      if (vlmStatus === 'processing') {
+        currentProcessing.add(m.id);
+      } else if (processingModuleIdsRef.current.has(m.id) && m.result) {
+        completedModule = m;
+      }
+    }
+
+    processingModuleIdsRef.current = currentProcessing;
+
+    if (completedModule) {
+      const res = completedModule.result;
+      const vlmStatus = res?.vlm_status ?? res?.raw_result?.vlm_status;
+      if (vlmStatus === 'pending_review') {
+        setNotice(
+          `AI scoring for "${completedModule.title}" could not be completed. Your demonstration is pending manual company review.`
+        );
+      } else {
+        const latestScore = res?.latest_score ?? res?.skillcam_score;
+        const bestScore = res?.best_score ?? res?.skillcam_score;
+        const isBestPolicy = completedModule.result_policy === 'best';
+        const attemptCount = res?.attempt_count ?? 1;
+
+        if (isBestPolicy && attemptCount > 1) {
+          if (res?.is_new_best) {
+            setNotice(
+              `AI scoring complete for "${completedModule.title}": You scored ${latestScore}% — New Best Score!`
+            );
+          } else {
+            setNotice(
+              `AI scoring complete for "${completedModule.title}": You scored ${latestScore}% (Best Score remains ${bestScore}%).`
+            );
+          }
+        } else {
+          setNotice(
+            `AI scoring complete for "${completedModule.title}": You scored ${latestScore}% (${res?.passed ? 'Passed' : 'Not passed'}).`
+          );
+        }
+      }
+    }
+  }, [data?.modules]);
 
   const finalSubmitMutation = useMutation({
     mutationFn: async () => (await client.post(`/student/applications/${id}/assessments/submit`)).data,
@@ -225,27 +276,64 @@ export default function AssessmentPage() {
     {
       key: 'result',
       header: 'Result',
-      render: (r) =>
-        r.result ? (
-          <>
-            {r.result.vlm_status === 'pending_review' ? (
-              <span
-                className="badge"
-                style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fcd34d' }}
-              >
-                Pending Manual Review
+      render: (r) => {
+        if (!r.result) {
+          return <Badge status="not_done" />;
+        }
+        if (r.result.vlm_status === 'pending_review') {
+          return (
+            <span
+              className="badge"
+              style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fcd34d' }}
+            >
+              Pending Manual Review
+            </span>
+          );
+        }
+        if (r.result.vlm_status === 'processing') {
+          return <Badge status="pending" />;
+        }
+
+        const isBestPolicy = r.result_policy === 'best';
+        const attemptCount = r.result.attempt_count ?? 1;
+        const bestScore = r.result.best_score ?? r.result.skillcam_score;
+        const latestScore = r.result.latest_score ?? r.result.skillcam_score;
+
+        if (isBestPolicy && attemptCount > 1) {
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Badge status={r.result.passed ? 'passed' : 'failed'} />
+                <span style={{ fontWeight: 600 }}>Best: {bestScore}%</span>
+                {r.result.is_new_best && (
+                  <span
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      padding: '1px 6px',
+                      borderRadius: 4,
+                      background: '#dcfce7',
+                      color: '#15803d',
+                      border: '1px solid #86efac',
+                    }}
+                  >
+                    New Best!
+                  </span>
+                )}
+              </div>
+              <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                Latest: {latestScore}% (Attempt #{attemptCount})
               </span>
-            ) : r.result.vlm_status === 'processing' ? (
-              <Badge status="pending" />
-            ) : (
-              <>
-                <Badge status={r.result.passed ? 'passed' : 'failed'} /> {r.result.skillcam_score}%
-              </>
-            )}
+            </div>
+          );
+        }
+
+        return (
+          <>
+            <Badge status={r.result.passed ? 'passed' : 'failed'} /> {r.result.skillcam_score}%
           </>
-        ) : (
-          <Badge status="not_done" />
-        ),
+        );
+      },
     },
     {
       key: 'actions',

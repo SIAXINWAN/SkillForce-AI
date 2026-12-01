@@ -473,10 +473,28 @@ class AssessmentController extends Controller
         $rawResult['captured_frames'] = $frameUrls;
         $rawResult['ai_evaluation'] = $aiEvaluation;
 
+        $attemptHistory = is_array($rawResult['attempt_history'] ?? null) ? $rawResult['attempt_history'] : [];
+        $attemptCount = count($attemptHistory);
+        $lastAttempt = is_array($rawResult['last_attempt_result'] ?? null)
+            ? $rawResult['last_attempt_result']
+            : (count($attemptHistory) > 0 ? end($attemptHistory) : null);
+        $latestScore = is_array($lastAttempt) && is_numeric($lastAttempt['skillcam_score'] ?? null)
+            ? (float) $lastAttempt['skillcam_score']
+            : ($r->skillcam_score !== null ? (float) $r->skillcam_score : null);
+        $bestScore = $r->skillcam_score !== null ? (float) $r->skillcam_score : null;
+        $isNewBest = $attemptCount > 1
+            && $bestScore !== null
+            && $latestScore !== null
+            && ! is_array($rawResult['last_attempt_result'] ?? null);
+
         return [
             'assessment_module_id' => $r->assessment_module_id,
             'prediction_confidence' => (float) $r->prediction_confidence,
-            'skillcam_score' => $r->skillcam_score !== null ? (float) $r->skillcam_score : null,
+            'skillcam_score' => $bestScore,
+            'best_score' => $bestScore,
+            'latest_score' => $latestScore,
+            'attempt_count' => $attemptCount,
+            'is_new_best' => $isNewBest,
             'machine_score' => isset($r->raw_result['machine_score']) ? (float) $r->raw_result['machine_score'] : null,
             'vlm_status' => $r->raw_result['vlm_status'] ?? 'completed',
             'vlm_quality_score' => isset($r->raw_result['vlm_quality_score']) ? (float) $r->raw_result['vlm_quality_score'] : null,

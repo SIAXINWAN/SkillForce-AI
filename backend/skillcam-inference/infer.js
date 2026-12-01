@@ -1,8 +1,11 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import * as tf from '@tensorflow/tfjs';
 import ffmpegPath from 'ffmpeg-static';
 import ffprobe from 'ffprobe-static';
@@ -25,10 +28,10 @@ function readInput() {
   });
 }
 
-function runProbe(videoPath) {
+function probeDuration(videoPath) {
   const result = spawnSync(ffprobe.path, [
     '-v', 'error',
-    '-show_entries', 'format=duration',
+    '-show_entries', 'format=duration:stream=duration',
     '-of', 'default=noprint_wrappers=1:nokey=1',
     videoPath,
   ], { encoding: 'utf8', timeout: 15000 });
@@ -37,11 +40,76 @@ function runProbe(videoPath) {
     throw new Error('Could not inspect the submitted video.');
   }
 
-  const duration = Number(result.stdout.trim());
-  if (!Number.isFinite(duration) || duration <= 0) {
-    throw new Error('The submitted video has no valid duration.');
+  for (const line of result.stdout.split(/\r?\n/)) {
+    const duration = Number(line.trim());
+    if (Number.isFinite(duration) && duration > 0) {
+      return duration;
+    }
   }
-  return duration;
+  return null;
+}
+
+function decodeDuration(videoPath) {
+  const result = spawnSync(ffmpegPath, [
+    '-v', 'info',
+    '-i', videoPath,
+    '-f', 'null',
+    '-',
+  ], { encoding: 'utf8', timeout: 30000 });
+
+  if (result.error || result.status !== 0) {
+    return null;
+  }
+
+  const matches = [...(result.stderr || '').matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)];
+  if (matches.length === 0) {
+    return null;
+  }
+
+  const last = matches[matches.length - 1];
+  const duration = Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3]);
+  return Number.isFinite(duration) && duration > 0 ? duration : null;
+}
+
+function ensurePlayableVideo(videoPath) {
+  const directDuration = probeDuration(videoPath);
+  if (directDuration !== null) {
+    return { videoPath, duration: directDuration, cleanup: () => {} };
+  }
+
+  const ext = path.extname(videoPath) || '.webm';
+  const fixedPath = path.join(tmpdir(), `skillcam-fixed-${randomUUID()}${ext}`);
+  const cleanup = () => {
+    try {
+      rmSync(fixedPath, { force: true });
+    } catch {
+      // Ignore cleanup errors for temp file
+    }
+  };
+
+  const remux = spawnSync(ffmpegPath, [
+    '-y',
+    '-v', 'error',
+    '-i', videoPath,
+    '-c', 'copy',
+    fixedPath,
+  ], { encoding: 'utf8', timeout: 30000 });
+
+  if (!remux.error && remux.status === 0) {
+    const remuxedDuration = probeDuration(fixedPath);
+    if (remuxedDuration !== null) {
+      return { videoPath: fixedPath, duration: remuxedDuration, cleanup };
+    }
+  }
+
+  cleanup();
+
+  const decodedDuration = decodeDuration(videoPath);
+  if (decodedDuration !== null) {
+    return { videoPath, duration: decodedDuration, cleanup: () => {} };
+  }
+
+  throw new Error('The submitted video has no valid duration.');
 }
 
 function encodeJpeg(rgb, imageSize) {
@@ -116,10 +184,12 @@ async function infer(input) {
     throw new Error('Assessment duration is outside the supported range.');
   }
 
-  const videoDuration = runProbe(input.video_path);
-  if (videoDuration > durationSeconds + 2) {
-    throw new Error('The submitted video is longer than the assessment allows.');
-  }
+  const { videoPath, duration: videoDuration, cleanup } = ensurePlayableVideo(input.video_path);
+  const resolvedInput = { ...input, video_path: videoPath };
+  try {
+    if (videoDuration > durationSeconds + 2) {
+      throw new Error('The submitted video is longer than the assessment allows.');
+    }
 
   await tf.setBackend('cpu');
   await tf.ready();
@@ -218,7 +288,7 @@ async function infer(input) {
   const filter = `fps=${fps},scale=${imageSize}:${imageSize}:force_original_aspect_ratio=increase:flags=bilinear,crop=${imageSize}:${imageSize}`;
   const ffmpeg = spawn(ffmpegPath, [
     '-v', 'error',
-    '-i', input.video_path,
+    '-i', resolvedInput.video_path,
     '-t', String(durationSeconds + 1),
     '-vf', filter,
     '-an', '-sn',
@@ -261,7 +331,7 @@ async function infer(input) {
   if (!stagesCaptured.has('Ending Stage')) {
     const finalSnapshot = timeline.length ? timeline[timeline.length - 1] : null;
     if (finalSnapshot) {
-      captureSnapshot('Ending Stage', finalSnapshot.t, await getFrameAtEnd(input, imageSize, frameBytes));
+      captureSnapshot('Ending Stage', finalSnapshot.t, await getFrameAtEnd(resolvedInput, imageSize, frameBytes));
     }
   }
   if (peakSnapshot && !stagesCaptured.has('Highest Confidence')) {
@@ -276,6 +346,9 @@ async function infer(input) {
     frame_count: frameCount,
     inference_fps: fps,
   };
+  } finally {
+    cleanup();
+  }
 }
 
 async function extractSnapshots(input) {
@@ -283,14 +356,17 @@ async function extractSnapshots(input) {
   if (!Number.isFinite(durationSeconds) || durationSeconds < 5 || durationSeconds > 300) {
     throw new Error('Assessment duration is outside the supported range.');
   }
-  const videoDuration = runProbe(input.video_path);
-  if (videoDuration > durationSeconds + 2) {
-    throw new Error('The submitted video is longer than the assessment allows.');
-  }
+  const { videoPath, duration: videoDuration, cleanup } = ensurePlayableVideo(input.video_path);
+  const resolvedInput = { ...input, video_path: videoPath };
+  try {
+    if (videoDuration > durationSeconds + 2) {
+      throw new Error('The submitted video is longer than the assessment allows.');
+    }
 
   const imageSize = 224;
   const frameBytes = imageSize * imageSize * 3;
-  const fps = Math.min(1, 11 / durationSeconds);
+  const actualDuration = Math.max(1, Math.min(durationSeconds, videoDuration));
+  const fps = Math.min(1, 11 / actualDuration);
   const snapshots = [];
   let pending = Buffer.alloc(0);
   let frameCount = 0;
@@ -300,7 +376,7 @@ async function extractSnapshots(input) {
   const filter = `fps=${fps},scale=${imageSize}:${imageSize}:force_original_aspect_ratio=increase:flags=bilinear,crop=${imageSize}:${imageSize}`;
   const ffmpeg = spawn(ffmpegPath, [
     '-v', 'error',
-    '-i', input.video_path,
+    '-i', resolvedInput.video_path,
     '-t', String(durationSeconds + 1),
     '-vf', filter,
     '-an', '-sn',
@@ -341,6 +417,9 @@ async function extractSnapshots(input) {
   }
 
   return { snapshots, frame_count: frameCount };
+  } finally {
+    cleanup();
+  }
 }
 
 async function getFrameAtEnd(input, imageSize, frameBytes) {

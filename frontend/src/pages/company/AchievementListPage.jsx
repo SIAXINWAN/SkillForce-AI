@@ -1,24 +1,36 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
     Alert, Badge, Button, Card, PageHeader, Pagination,
 } from '../../components/ui';
 
-    const TABS = [
-        { value: 'badge', label: 'Badges' },
-        { value: 'certificate', label: 'Certificates' },
-    ];
+const TABS = [
+    { value: 'badge', label: 'Badges' },
+    { value: 'certificate', label: 'Certificates' },
+];
 
 export default function AchievementListPage() {
     const navigate = useNavigate();
-    const [achievements, setAchievements] = useState([]);
-    const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
     const [tab, setTab] = useState('badge');
+
+    const { data, isLoading: loading, error: queryError } = useQuery({
+        queryKey: ['company-badges', page, tab],
+        queryFn: async () => {
+            const res = await client.get('/company/badges', {
+                params: { page, type: tab },
+            });
+            return res.data.data;
+        },
+        staleTime: 30_000,
+    });
+
+    const achievements = data?.items || [];
+    const pagination = data?.pagination || null;
+    const error = queryError ? parseApiError(queryError).message : '';
 
     const imageUrl = (filePath) => {
         if (!filePath) return null;
@@ -29,29 +41,14 @@ export default function AchievementListPage() {
         return `${apiBase}/storage/${cleanPath}`;
     };
 
-    const load = useCallback(async () => {
-        try {
-            const res = await client.get('/company/badges', {
-                params: { page, type: tab },
-            });
-            setAchievements(res.data.data.items || []);
-            setPagination(res.data.data.pagination);
-            setError('');
-        } catch (err) {
-            setError(parseApiError(err).message);
-        } finally {
-            setLoading(false);
-        }
-    }, [page, tab]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
+    const changeTab = (nextTab) => {
+        if (nextTab === tab) return;
+        setTab(nextTab);
+        setPage(1);
+    };
 
     const changePage = (p) => {
         setPage(p);
-        setLoading(true);
     };
 
     const isActive = (value) => tab === value;
@@ -66,7 +63,7 @@ export default function AchievementListPage() {
                             {TABS.map((t) => (
                                 <Button
                                     key={t.value}
-                                    onClick={() => setTab(t.value)}
+                                    onClick={() => changeTab(t.value)}
                                     variant={isActive(t.value) ? 'primary' : 'secondary'}
                                     size="sm"
                                 >

@@ -1,23 +1,41 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import client from '../../api/client';
+import { parseApiError } from '../../utils/apiError';
 import { useAuth } from '../../context/AuthContext';
-import usePagedList from '../../hooks/usePagedList';
 import {
-    Alert, Badge, Button, Card, Modal, PageHeader, Pagination,
+    Alert, Badge, Button, Card, CreativeLoader, Modal, PageHeader, Pagination,
 } from '../../components/ui';
+
+    const TABS = [
+        { value: 'badge', label: 'Badges' },
+        { value: 'certificate', label: 'Certificates' },
+    ];
 
 export default function PortfolioPage() {
     const navigate = useNavigate();
     const { user } = useAuth();
-    const {
-        items: badges,
-        pagination,
-        loading,
-        error,
-        changePage,
-    } = usePagedList('/student/badges');
     const [notice, setNotice] = useState('');
     const [shareOpen, setShareOpen] = useState(false);
+    const [tab, setTab] = useState('badge');
+    const [page, setPage] = useState(1);
+
+    const { data, isLoading: loading, error: queryError } = useQuery({
+        queryKey: ['student-badges', page, tab],
+        queryFn: async () => {
+            const res = await client.get('/student/badges', {
+                params: { page, type: tab },
+            });
+            return res.data.data;
+        },
+        staleTime: 30_000,
+    });
+
+    const badges = data?.items || [];
+    const pagination = data?.pagination || null;
+    const error = queryError ? parseApiError(queryError).message : '';
+    const changePage = (p) => setPage(p);
 
     const imageUrl = (filePath) => {
         if (!filePath) return null;
@@ -27,6 +45,8 @@ export default function PortfolioPage() {
         const cleanPath = filePath.replace(/^\//, '');
         return `${apiBase}/storage/${cleanPath}`;
     };
+
+    const isActive = (value) => tab === value;
 
     const copyToClipboard = (text) => {
         navigator.clipboard.writeText(text).then(() => {
@@ -45,18 +65,36 @@ export default function PortfolioPage() {
                 title="Digital Portfolio"
                 breadcrumbs={isWorker ? [{ label: 'My Tasks', to: '/student/tasks' }, { label: 'Digital Portfolio' }] : undefined}
                 action={
-                    hasAchievements ? (
-                        <Button variant="primary" onClick={() => setShareOpen(true)} disabled={!portfolioLink}>
-                            Share Portfolio
-                        </Button>
-                    ) : null
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <div style={{ display: 'flex', gap: 4, border: '1px solid #ddd', borderRadius: 6, overflow: 'hidden' }}>
+                            {TABS.map((t) => (
+                                <Button
+                                    key={t.value}
+                                    onClick={() => {
+                                        if (t.value === tab) return;
+                                        setTab(t.value);
+                                        setPage(1);
+                                    }}
+                                    variant={isActive(t.value) ? 'primary' : 'secondary'}
+                                    size="sm"
+                                >
+                                    {t.label}
+                                </Button>
+                            ))}
+                        </div>
+                        {hasAchievements ? (
+                            <Button variant="primary" onClick={() => setShareOpen(true)} disabled={!portfolioLink} style={{ marginLeft: 8 }}>
+                                Share Portfolio
+                            </Button>
+                        ) : null}
+                    </div>
                 }
             />
             <Alert type="success">{notice}</Alert>
             <Alert>{error}</Alert>
             <Card>
                 {loading ? (
-                    <div className="empty-state">Loading...</div>
+                    <CreativeLoader message="Loading portfolio achievements..." />
                 ) : badges.length === 0 ? (
                     <div className="empty-state">No achievements yet.</div>
                 ) : (

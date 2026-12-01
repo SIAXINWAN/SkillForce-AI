@@ -21,10 +21,31 @@ export default function LoginPage() {
   const onSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setProgress(15);
+    setProgress(12);
     setError({ message: '', errors: {} });
+
+    // Smooth animated progress increments before server response
+    const timer = setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 65) {
+          clearInterval(timer);
+          return 65;
+        }
+        return prev + Math.floor(Math.random() * 12) + 8;
+      });
+    }, 180);
+
     try {
-      const user = await login(form.email, form.password, (p) => setProgress(p));
+      const user = await login(form.email, form.password, (p) => {
+        clearInterval(timer);
+        setProgress(p);
+      });
+      clearInterval(timer);
+      setProgress(100);
+
+      // Brief pause at 100% so user sees completion before navigating
+      await new Promise((resolve) => setTimeout(resolve, 250));
+
       const isValidDestination = fromPath && (
         (user.role === 'company' && fromPath.startsWith('/company')) ||
         (user.role === 'student' && fromPath.startsWith('/student')) ||
@@ -32,9 +53,9 @@ export default function LoginPage() {
       );
       navigate(isValidDestination ? fromPath : HOME[user.role], { replace: true });
     } catch (err) {
+      clearInterval(timer);
       setError(parseApiError(err));
       setProgress(0);
-    } finally {
       setSaving(false);
     }
   };

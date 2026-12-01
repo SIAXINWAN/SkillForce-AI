@@ -35,8 +35,22 @@ export function AuthProvider({ children }) {
 
   const saveSession = async (data, onProgress) => {
     localStorage.setItem('token', data.token);
+    if (onProgress) onProgress(85);
+
     setUser(data.user);
-    if (onProgress) onProgress(70);
+    if (onProgress) onProgress(95);
+
+    // Prefetch dashboard data immediately upon login so dashboard renders instantly
+    try {
+      const res = await client.get('/dashboard');
+      if (res.data && res.data.data) {
+        const cacheKey = `dashboard-data-${data.user.id}`;
+        sessionStorage.setItem(cacheKey, JSON.stringify(res.data.data));
+      }
+    } catch {
+      // Ignore prefetch errors on login
+    }
+
     if (onProgress) onProgress(100);
     return data.user;
   };

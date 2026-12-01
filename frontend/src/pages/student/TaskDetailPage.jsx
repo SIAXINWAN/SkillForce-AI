@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import {
-    Alert, Badge, Breadcrumbs, Button, Card,
+    Alert, Badge, Breadcrumbs, Button, Card, CreativeLoader,
 } from '../../components/ui';
 import ProgressLogList from './ProgressLogList';
 import { formatDateTime } from '../../utils/format';
@@ -75,7 +75,7 @@ export default function TaskDetailPage() {
         }
     };
 
-    if (loading) return <div className="empty-state">Loading...</div>;
+    if (loading) return <CreativeLoader fullScreen message="Loading task details & audit logs..." />;
     if (!data) return <div className="empty-state">Task not found.</div>;
 
     const isLocked = data?.status === 'submitted' || data?.status === 'approved';

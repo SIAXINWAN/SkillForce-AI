@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
-import { Alert, Button, Card, PageHeader } from '../../components/ui';
+import { Alert, Button, Card, CreativeLoader, PageHeader } from '../../components/ui';
 import AdminDashboardView from '../../components/dashboard/AdminDashboardView';
 import CompanyDashboardView from '../../components/dashboard/CompanyDashboardView';
 import StudentDashboardView from '../../components/dashboard/StudentDashboardView';
@@ -66,7 +66,7 @@ export default function DashboardPage() {
       <Alert>{error}</Alert>
 
       {loading && !data ? (
-        <Card>Loading dashboard analytics...</Card>
+        <CreativeLoader message="Loading dashboard analytics..." />
       ) : data ? (
         <>
           {role === 'superadmin' && <AdminDashboardView data={data} />}
