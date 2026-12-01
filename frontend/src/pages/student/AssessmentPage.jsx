@@ -5,8 +5,10 @@ import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { Alert, Badge, Button, Card, Modal, PageHeader, Table } from '../../components/ui';
 
-const SkillCamRunner = lazy(() => import('../../components/skillcam/SkillCamRunner'));
-const SkillCamVideoRunner = lazy(() => import('../../components/skillcam/SkillCamVideoRunner'));
+const loadSkillCamRunner = () => import('../../components/skillcam/SkillCamRunner');
+const loadSkillCamVideoRunner = () => import('../../components/skillcam/SkillCamVideoRunner');
+const SkillCamRunner = lazy(loadSkillCamRunner);
+const SkillCamVideoRunner = lazy(loadSkillCamVideoRunner);
 
 export default function AssessmentPage() {
   const { id } = useParams();
@@ -257,7 +259,15 @@ export default function AssessmentPage() {
             size="sm"
             variant={disabled ? 'default' : 'primary'}
             disabled={disabled}
-            onClick={() => setConfirmModule(r)}
+            onClick={() => {
+              const preload = r.evaluation_engine === 'video_vlm'
+                ? loadSkillCamVideoRunner
+                : loadSkillCamRunner;
+              void preload().catch((err) => {
+                console.error('Failed to preload the SkillCam assessment runner', err);
+              });
+              setConfirmModule(r);
+            }}
           >
             {closed && !r.result ? 'Closed' : singleAttempt && r.result ? 'Completed' : r.result ? 'Retake' : 'Start'}
           </Button>
