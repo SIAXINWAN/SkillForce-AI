@@ -33,12 +33,10 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const saveSession = async (data, onProgress) => {
+  const saveSession = async (data) => {
     localStorage.setItem('token', data.token);
-    if (onProgress) onProgress(85);
 
     setUser(data.user);
-    if (onProgress) onProgress(95);
 
     // Prefetch dashboard data immediately upon login so dashboard renders instantly
     try {
@@ -51,15 +49,12 @@ export function AuthProvider({ children }) {
       // Ignore prefetch errors on login
     }
 
-    if (onProgress) onProgress(100);
     return data.user;
   };
 
-  const login = async (email, password, onProgress) => {
-    if (onProgress) onProgress(25);
+  const login = async (email, password) => {
     const res = await client.post('/auth/login', { email, password });
-    if (onProgress) onProgress(50);
-    return saveSession(res.data.data, onProgress);
+    return saveSession(res.data.data);
   };
 
   const register = async (payload) => {

@@ -21,25 +21,18 @@ export default function LoginPage() {
   const onSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setProgress(12);
+    setProgress(1);
     setError({ message: '', errors: {} });
 
-    // Smooth animated progress increments before server response
+    let progressValue = 1;
     const timer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 65) {
-          clearInterval(timer);
-          return 65;
-        }
-        return prev + Math.floor(Math.random() * 12) + 8;
-      });
-    }, 180);
+      if (progressValue >= 95) return;
+      progressValue = Math.min(95, progressValue + Math.floor(Math.random() * 7) + 2);
+      setProgress(progressValue);
+    }, 90);
 
     try {
-      const user = await login(form.email, form.password, (p) => {
-        clearInterval(timer);
-        setProgress(p);
-      });
+      const user = await login(form.email, form.password);
       clearInterval(timer);
       setProgress(100);
 
