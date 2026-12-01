@@ -65,11 +65,19 @@ export default function JobDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const listJob = location.state?.job;
-  const { data: job, isLoading, isError, error: queryError, refetch } = useQuery({
+  const {
+    data: job,
+    isLoading,
+    isFetching,
+    isError,
+    error: queryError,
+    refetch,
+  } = useQuery({
     queryKey: ['company-job', id],
     queryFn: async () => (await client.get(`/company/jobs/${id}`)).data.data,
     placeholderData: listJob && String(listJob.id) === String(id) ? listJob : undefined,
   });
+  const [expandedModuleId, setExpandedModuleId] = useState(null);
 
   if (isLoading && !job) return <DelayedJobDetailLoader />;
   if (!job) {
@@ -87,90 +95,184 @@ export default function JobDetailPage() {
   return (
     <>
       <PageHeader
-        title={job.title}
+        title={(
+          <span className="job-detail-title">
+            <span>{job.title}</span>
+            <Badge status={job.status} />
+          </span>
+        )}
         breadcrumbs={[
           { label: 'Job Vacancies', to: '/company/jobs' },
           { label: job.title },
         ]}
         action={(
-          <Button variant="primary" onClick={() => navigate(`/company/jobs/${id}/edit`)}>
-            Edit Job
-          </Button>
+          <div className="job-detail-header-actions">
+            <Button onClick={() => navigate(`/company/jobs/${id}/edit`)}>
+              Edit Job
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => navigate(`/company/jobs/${id}/applications`)}
+            >
+              View Applicants ({job.applications_count ?? 0})
+            </Button>
+          </div>
         )}
       />
       {isError && <Alert>{parseApiError(queryError).message}</Alert>}
 
-      <Card title="Job Overview">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
-          <Badge status={job.status} />
-          {job.applications_count !== undefined && (
-            <span style={{ fontSize: 12, color: '#64748b' }}>
-              {job.applications_count} applicants
-            </span>
-          )}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '18px 24px' }}>
-          <DetailField label="Location">{job.location || 'Not specified'}</DetailField>
-          <DetailField label="Employment type">
-            {labelOf(EMPLOYMENT_TYPES, job.employment_type)}
-          </DetailField>
-          <DetailField label="Salary range">
-            {formatSalaryRange(job.salary_min, job.salary_max)}
-          </DetailField>
-          <DetailField label="Closing date">
-            {formatDate(job.closing_date) || 'No closing date'}
-          </DetailField>
-          {job.employment_type === 'contract' && (
-            <DetailField label="Contract duration">
-              {job.contract_duration ? `${job.contract_duration} months` : 'Not specified'}
-            </DetailField>
-          )}
-        </div>
-      </Card>
-
-      <Card title="Description">
-        <div style={{ color: '#334155', fontSize: 14, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
-          {job.description || 'No description provided.'}
-        </div>
-      </Card>
-
-      <Card title="Requirements">
-        <div style={{ color: '#334155', fontSize: 14, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
-          {job.requirements || 'No specific requirements provided.'}
-        </div>
-      </Card>
-
-      <Card title="Assessment Modules">
-        {assessmentModules.length === 0 ? (
-          <div className="empty-state">No SkillCam assessment modules are assigned to this job.</div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {assessmentModules.map((module) => (
-              <div
-                key={module.id}
-                style={{ padding: '12px 14px', border: '1px solid #e2e8f0', borderRadius: 8 }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                  <strong style={{ color: '#0f172a' }}>{module.name}</strong>
-                  <Badge status={module.is_required ? 'required' : 'optional'} />
-                </div>
-                {module.description && (
-                  <p style={{ margin: '6px 0 0', color: '#475569', fontSize: 13, lineHeight: 1.5 }}>
-                    {module.description}
-                  </p>
-                )}
-                <div style={{ marginTop: 8, color: '#64748b', fontSize: 12 }}>
-                  Weight: {module.weight ?? 1}
-                  {' · '}
-                  {module.attempt_limit === 'many'
-                    ? `Multiple attempts (${module.result_policy || 'last'} result)`
-                    : 'One attempt'}
-                </div>
+      <div className="company-job-detail-grid">
+        <div className="company-job-detail-main">
+          <Card title="Job Description">
+            <section className="job-detail-section">
+              <h3>Description</h3>
+              <div className="job-detail-copy">
+                {job.description || 'No description provided.'}
               </div>
-            ))}
-          </div>
-        )}
-      </Card>
+            </section>
+            <section className="job-detail-section">
+              <h3>Requirements</h3>
+              <div className="job-detail-copy">
+                {job.requirements || 'No specific requirements provided.'}
+              </div>
+            </section>
+          </Card>
+
+          <Card title="Assessment Modules">
+            {assessmentModules.length === 0 ? (
+              <div className="empty-state">No SkillCam assessment modules are assigned to this job.</div>
+            ) : (
+              <div className="job-detail-module-list">
+                {assessmentModules.map((module, index) => {
+                  const expanded = expandedModuleId === module.id;
+                  const sequence = Array.isArray(module.sop_sequence) ? module.sop_sequence : [];
+                  const rubrics = Array.isArray(module.scoring_rubrics) ? module.scoring_rubrics : [];
+                  const hasScoringDetails = sequence.length > 0 || rubrics.length > 0;
+                  const assessmentType = sequence.length > 0
+                    ? 'sop_sequence'
+                    : (module.assessment_type || 'single_action');
+                  const passScore = module.pass_threshold !== null && module.pass_threshold !== undefined
+                    ? `${module.pass_threshold}%`
+                    : 'Not set';
+                  const maxDuration = module.duration_seconds !== null && module.duration_seconds !== undefined
+                    ? `${module.duration_seconds} sec`
+                    : 'Not set';
+                  const attemptPolicy = module.attempt_limit === 'many'
+                    ? `Multiple attempts (${module.result_policy || 'last'} result)`
+                    : 'One attempt';
+
+                  return (
+                    <article className="job-detail-module" key={module.id}>
+                      <button
+                        type="button"
+                        className="job-detail-module-trigger"
+                        aria-expanded={expanded}
+                        aria-controls={`job-module-details-${module.id}`}
+                        onClick={() => setExpandedModuleId(expanded ? null : module.id)}
+                      >
+                        <span className="job-detail-module-number">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        <span className="job-detail-module-info">
+                          <strong>{module.name}</strong>
+                          <span className="job-detail-module-meta">
+                            <span>Pass score: {passScore}</span>
+                            <span>Max duration: {maxDuration}</span>
+                            <span>Weight: {module.weight ?? 1}</span>
+                            <span>{attemptPolicy}</span>
+                          </span>
+                        </span>
+                        <Badge status={module.is_required ? 'required' : 'optional'} />
+                        <span className="job-detail-module-toggle" aria-hidden="true">
+                          {expanded ? '-' : '+'}
+                        </span>
+                      </button>
+
+                      <div
+                        className="job-detail-module-content"
+                        id={`job-module-details-${module.id}`}
+                        hidden={!expanded}
+                      >
+                        {expanded && (
+                          <>
+                            {module.description && (
+                              <p className="job-detail-module-description">{module.description}</p>
+                            )}
+                            {assessmentType === 'sop_sequence' && sequence.length > 0 && (
+                              <section>
+                                <h4>SOP sequence</h4>
+                                <ol className="job-detail-sop-list">
+                                  {sequence.map((step, stepIndex) => (
+                                    <li key={`${module.id}-step-${stepIndex}`}>{step}</li>
+                                  ))}
+                                </ol>
+                              </section>
+                            )}
+                            {rubrics.length > 0 && (
+                              <section className="job-detail-rubric-section">
+                                <h4>Scoring standards</h4>
+                                <div className="job-detail-rubric-list">
+                                  {rubrics.map((rubric, rubricIndex) => (
+                                    <div
+                                      className="job-detail-rubric"
+                                      key={`${module.id}-rubric-${rubricIndex}`}
+                                    >
+                                      <div className="job-detail-rubric-heading">
+                                        <strong>{rubric.title || `Criterion ${rubricIndex + 1}`}</strong>
+                                        <span>{rubric.weight !== null && rubric.weight !== undefined
+                                          ? `${rubric.weight}%`
+                                          : '—'}</span>
+                                      </div>
+                                      <p>
+                                        {rubric.criteria || (rubric.is_standard
+                                          ? 'Standard TVET scoring criterion.'
+                                          : 'No detailed criterion provided.')}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </section>
+                            )}
+                            {!hasScoringDetails && (
+                              <div className="job-detail-no-rubrics">
+                                {isFetching
+                                  ? 'Loading scoring details...'
+                                  : 'No SOP scoring details configured.'}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
+
+        <aside className="company-job-detail-sidebar">
+          <Card title="Job Overview">
+            <div className="job-detail-overview">
+              <DetailField label="Location">{job.location || 'Not specified'}</DetailField>
+              <DetailField label="Employment type">
+                {labelOf(EMPLOYMENT_TYPES, job.employment_type)}
+              </DetailField>
+              <DetailField label="Salary range">
+                {formatSalaryRange(job.salary_min, job.salary_max)}
+              </DetailField>
+              <DetailField label="Closing date">
+                {formatDate(job.closing_date) || 'No closing date'}
+              </DetailField>
+              <DetailField label="Contract duration">
+                {job.employment_type === 'contract' && job.contract_duration
+                  ? `${job.contract_duration} months`
+                  : 'Not applicable'}
+              </DetailField>
+            </div>
+          </Card>
+        </aside>
+      </div>
     </>
   );
 }

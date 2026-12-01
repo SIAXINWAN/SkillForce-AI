@@ -126,6 +126,63 @@ class JobAssessmentPolicyTest extends TestCase
         $response->assertJsonValidationErrors(['assessment_modules.0.result_policy']);
     }
 
+    public function test_company_job_details_include_assessment_module_scoring_details(): void
+    {
+        $company = User::create([
+            'name' => 'Detail Company',
+            'email' => 'job-detail@example.com',
+            'password' => Hash::make('password'),
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+        $model = AiModel::create([
+            'name' => 'SOP Model',
+            'description' => 'Assessment model',
+            'model_path' => '/tmp/sop-model.json',
+            'metadata_path' => '/tmp/sop-metadata.json',
+            'weights_path' => '/tmp/sop-weights.bin',
+            'target_label' => 'Ready',
+            'status' => 'active',
+        ]);
+        $module = AssessmentModule::create([
+            'ai_model_id' => $model->id,
+            'name' => 'PPE Inspection',
+            'description' => 'Inspect the required PPE',
+            'instruction' => 'Follow each SOP step',
+            'assessment_type' => 'sop_sequence',
+            'sop_sequence' => ['Inspect gloves', 'Inspect goggles'],
+            'scoring_rubrics' => [[
+                'title' => 'PPE accuracy',
+                'weight' => 100,
+                'criteria' => 'Correctly identifies all required PPE.',
+                'is_standard' => false,
+            ]],
+            'duration_seconds' => 45,
+            'pass_threshold' => 80,
+            'status' => 'active',
+        ]);
+        $job = JobVacancy::create([
+            'company_id' => $company->id,
+            'title' => 'Safety Technician',
+            'description' => 'Inspect worksite safety.',
+            'employment_type' => 'full_time',
+            'status' => 'open',
+        ]);
+        $job->assessmentModules()->attach($module->id, [
+            'weight' => 1,
+            'is_required' => true,
+        ]);
+
+        $this->actingAs($company, 'sanctum')
+            ->getJson("/api/company/jobs/{$job->id}")
+            ->assertOk()
+            ->assertJsonPath('data.assessment_modules.0.assessment_type', 'sop_sequence')
+            ->assertJsonPath('data.assessment_modules.0.pass_threshold', 80)
+            ->assertJsonPath('data.assessment_modules.0.duration_seconds', 45)
+            ->assertJsonPath('data.assessment_modules.0.sop_sequence.1', 'Inspect goggles')
+            ->assertJsonPath('data.assessment_modules.0.scoring_rubrics.0.criteria', 'Correctly identifies all required PPE.');
+    }
+
     public function test_company_assessment_catalogue_filters_to_active_model_and_module(): void
     {
         $company = User::create([

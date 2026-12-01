@@ -51,7 +51,7 @@ class JobVacancyController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        return $this->success($this->transform($this->findOwned($request, $id)));
+        return $this->success($this->transform($this->findOwned($request, $id), true));
     }
 
     public function update(JobVacancyRequest $request, string $id): JsonResponse
@@ -131,11 +131,34 @@ class JobVacancyController extends Controller
         return $request->user()->jobVacancies()->withCount('applications')->findOrFail($id);
     }
 
-    private function transform(JobVacancy $job): array
+    private function transform(JobVacancy $job, bool $includeAssessmentDetails = false): array
     {
-        return (new JobVacancyResource(
-            $job->load(['company.companyProfile', 'assessmentModules'])
-        ))->resolve();
+        $job = $job->load(['company.companyProfile', 'assessmentModules']);
+        $data = (new JobVacancyResource($job))->resolve();
+
+        if ($includeAssessmentDetails) {
+            $moduleData = collect($data['assessment_modules'] ?? [])->keyBy('id');
+            $data['assessment_modules'] = $job->assessmentModules
+                ->map(function ($module) use ($moduleData) {
+                    return array_merge($moduleData->get($module->id, []), [
+                        'assessment_type' => ($module->sop_sequence ?? []) !== []
+                            ? 'sop_sequence'
+                            : ($module->assessment_type ?? 'single_action'),
+                        'pass_threshold' => $module->pass_threshold !== null
+                            ? (float) $module->pass_threshold
+                            : null,
+                        'duration_seconds' => $module->duration_seconds !== null
+                            ? (int) $module->duration_seconds
+                            : null,
+                        'sop_sequence' => $module->sop_sequence ?? [],
+                        'scoring_rubrics' => $module->scoring_rubrics ?? [],
+                    ]);
+                })
+                ->values()
+                ->all();
+        }
+
+        return $data;
     }
 
     // Convert the request modules into the format expected by sync()
