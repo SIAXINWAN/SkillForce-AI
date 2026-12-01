@@ -8,6 +8,7 @@ export { default as Breadcrumbs } from './Breadcrumbs';
 export { default as Alert } from './Alert';
 export { default as EmptyState } from './EmptyState';
 export { default as Table } from './Table';
+export { default as TableFilterBar } from './TableFilterBar';
 export { default as Textarea } from './Textarea';
 export { default as Modal } from './Modal';
 export { default as Pagination } from './Pagination';

@@ -8,10 +8,9 @@ import {
   companyJobsQuery,
 } from '../../queries/navigationQueries';
 import { parseApiError } from '../../utils/apiError';
-import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { collectSuggestions } from '../../utils/suggestions';
 import { formatDate } from '../../utils/format';
-import { Alert, Badge, Button, Card, Input, PageHeader, Select, Table } from '../../components/ui';
+import { Alert, Badge, Button, Card, PageHeader, Table, TableFilterBar } from '../../components/ui';
 
 const STAGE_SUMMARY_LABELS = {
   hired: 'Hired',
@@ -41,7 +40,6 @@ export default function CandidateJobsPage() {
   const [search, setSearch] = useState('');
   const [groupByPosition, setGroupByPosition] = useState(true);
   const [collapsedGroups, setCollapsedGroups] = useState({});
-  const debouncedSearch = useDebouncedValue(search, 120);
 
   // Cached company jobs for dropdown
   const { data: jobs = [] } = useQuery({
@@ -55,7 +53,7 @@ export default function CandidateJobsPage() {
     isFetching,
     error: queryError,
     refetch,
-  } = useQuery(companyCandidatesQuery(selectedJob, status, debouncedSearch));
+  } = useQuery(companyCandidatesQuery(selectedJob, status, search));
 
   const suggestions = useMemo(
     () => collectSuggestions(candidates, [
@@ -264,38 +262,17 @@ export default function CandidateJobsPage() {
 
       {/* Filter Card */}
       <Card style={{ marginBottom: 'var(--space-4)' }}>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-            <Select
-              label="Filter by Job Vacancy"
-              value={selectedJob}
-              onChange={(e) => setSelectedJob(e.target.value)}
-              options={jobOptions}
-              style={{ marginBottom: 0 }}
-            />
-          </div>
-
-          <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-            <Select
-              label="Filter by Stage"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              options={statusOptions}
-              style={{ marginBottom: 0 }}
-            />
-          </div>
-
-          <div style={{ flex: '1.2 1 240px', minWidth: 0 }}>
-            <Input
-              label="Search Candidate"
-              placeholder="Name, email, institution..."
-              value={search}
-              suggestions={suggestions}
-              onSelectSuggestion={(val) => setSearch(val)}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        </div>
+        <TableFilterBar
+          searchValue={search}
+          searchPlaceholder="Search candidates by name or email"
+          searchSuggestions={suggestions}
+          onSearchChange={setSearch}
+          onSelectSuggestion={setSearch}
+          filters={[
+            { name: 'job', value: selectedJob, options: jobOptions, placeholder: 'Job vacancy', onChange: setSelectedJob },
+            { name: 'status', value: status, options: statusOptions, placeholder: 'Application stage', onChange: setStatus },
+          ]}
+        />
       </Card>
 
       {error && <Alert>{error}</Alert>}
@@ -312,7 +289,7 @@ export default function CandidateJobsPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {groupedJobs.map((group) => {
             // Auto-expand when user is actively searching so matches are never hidden
-            const isExpanded = debouncedSearch.trim() ? true : !collapsedGroups[group.jobId];
+            const isExpanded = search.trim() ? true : !collapsedGroups[group.jobId];
             return (
               <Card key={group.jobId} style={{ padding: 0, overflow: 'hidden', borderRadius: 8 }}>
                 <button
