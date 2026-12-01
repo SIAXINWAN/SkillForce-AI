@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import usePagedList from '../../hooks/usePagedList';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import client from '../../api/client';
@@ -7,6 +8,7 @@ import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
 import { EMPLOYMENT_TYPES, JOB_STATUSES, labelOf } from '../../utils/options';
 import { collectSuggestions } from '../../utils/suggestions';
+import { companyAssessmentModulesQuery, companyJobQuery } from '../../queries/companyJobs';
 import {
   Alert, Badge, Button, Card, Input, Modal, PageHeader, Pagination, Select, Table,
 } from '../../components/ui';
@@ -15,6 +17,7 @@ const STATUS_FILTER = [{ value: '', label: 'All statuses' }, ...JOB_STATUSES];
 
 export default function JobListPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchText, setSearchText] = useState('');
   const [notice, setNotice] = useState('');
   const [mutationError, setMutationError] = useState('');
@@ -76,6 +79,17 @@ export default function JobListPage() {
     }
   };
 
+  const openEdit = (jobId) => {
+    void import('./JobFormPage').catch((err) => {
+      console.error('Failed to preload the job editor', err);
+    });
+    void Promise.all([
+      queryClient.prefetchQuery(companyJobQuery(jobId)),
+      queryClient.prefetchQuery(companyAssessmentModulesQuery()),
+    ]).catch((err) => console.warn('Could not prefetch job editor data', err));
+    navigate(`/company/jobs/${jobId}/edit`);
+  };
+
   const columns = [
     { key: 'title', header: 'Title' },
     { key: 'employment_type', header: 'Type', render: (r) => labelOf(EMPLOYMENT_TYPES, r.employment_type) },
@@ -100,7 +114,7 @@ export default function JobListPage() {
       header: 'Actions',
       render: (r) => (
         <div style={{ display: 'flex', gap: 8 }}>
-          <Button size="sm" onClick={() => navigate(`/company/jobs/${r.id}/edit`)}>Edit</Button>
+          <Button size="sm" onClick={(e) => { e.stopPropagation(); openEdit(r.id); }}>Edit</Button>
           <Button size="sm" onClick={() => navigate(`/company/jobs/${r.id}/applications`)}>Applicants</Button>
           <Button size="sm" variant="danger" onClick={() => setToDelete(r)}>Delete</Button>
         </div>

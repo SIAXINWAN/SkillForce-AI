@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import client from '../../api/client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { parseApiError } from '../../utils/apiError';
 import { EMPLOYMENT_TYPES, labelOf } from '../../utils/options';
 import { formatDate } from '../../utils/format';
 import { formatSalaryRange } from '../../utils/salary';
+import { companyAssessmentModulesQuery, companyJobQuery } from '../../queries/companyJobs';
 import {
   Alert, Badge, Button, Card, DetailPageShell, PageHeader,
 } from '../../components/ui';
@@ -64,6 +64,7 @@ export default function JobDetailPage() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const listJob = location.state?.job;
   const {
     data: job,
@@ -73,8 +74,7 @@ export default function JobDetailPage() {
     error: queryError,
     refetch,
   } = useQuery({
-    queryKey: ['company-job', id],
-    queryFn: async () => (await client.get(`/company/jobs/${id}`)).data.data,
+    ...companyJobQuery(id),
     placeholderData: listJob && String(listJob.id) === String(id) ? listJob : undefined,
   });
   const [expandedModuleId, setExpandedModuleId] = useState(null);
@@ -107,7 +107,11 @@ export default function JobDetailPage() {
         ]}
         action={(
           <div className="job-detail-header-actions">
-            <Button onClick={() => navigate(`/company/jobs/${id}/edit`)}>
+            <Button onClick={() => {
+              void import('./JobFormPage').catch((err) => console.error('Failed to preload the job editor', err));
+              void queryClient.prefetchQuery(companyAssessmentModulesQuery());
+              navigate(`/company/jobs/${id}/edit`);
+            }}>
               Edit Job
             </Button>
             <Button

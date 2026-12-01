@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { EMPLOYMENT_TYPES, JOB_STATUSES } from '../../utils/options';
 import { fetchMalaysiaPlaceSuggestions, MALAYSIA_AREAS } from '../../utils/malaysiaLocations';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
+import { companyAssessmentModulesQuery, companyJobQuery } from '../../queries/companyJobs';
 import {
-  Alert, Button, Card, InfoButton, Input, PageHeader, Select, Textarea,
+  Alert, Button, Card, DetailPageShell, InfoButton, Input, PageHeader, Select, Textarea,
 } from '../../components/ui';
 
 const EMPTY_FORM = {
@@ -37,12 +38,14 @@ export default function JobFormPage() {
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const modulesQuery = useQuery(companyAssessmentModulesQuery());
+  const jobQuery = useQuery({ ...companyJobQuery(id), enabled: isEdit });
 
   const [form, setForm] = useState(EMPTY_FORM);
-  const [catalogue, setCatalogue] = useState([]);
+  const catalogue = modulesQuery.data || [];
   // selected modules: { [moduleId]: { weight, is_required, attempt_limit, result_policy, notify_student_before_retake } }
   const [selected, setSelected] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [hydratedJobId, setHydratedJobId] = useState('');
   const [saving, setSaving] = useState(false);
   const [engineFilter, setEngineFilter] = useState('all'); // 'all' | 'teachable_machine' | 'video_vlm'
   const [remoteLocations, setRemoteLocations] = useState([]);
@@ -64,42 +67,33 @@ export default function JobFormPage() {
   const locationSuggestions = Array.from(new Set([...remoteLocations, ...MALAYSIA_AREAS]));
 
   useEffect(() => {
-    const requests = [client.get('/company/assessment-modules')];
-    if (isEdit) requests.push(client.get(`/company/jobs/${id}`));
-
-    Promise.all(requests)
-      .then(([moduleRes, jobRes]) => {
-        setCatalogue(moduleRes.data.data);
-        if (jobRes) {
-          const job = jobRes.data.data;
-          setForm({
-            title: job.title,
-            description: job.description,
-            requirements: job.requirements || '',
-            location: job.location || '',
-            employment_type: job.employment_type,
-            contract_duration: job.contract_duration ? String(job.contract_duration) : '',
-            salary_min: job.salary_min !== null && job.salary_min !== undefined ? String(job.salary_min) : '',
-            salary_max: job.salary_max !== null && job.salary_max !== undefined ? String(job.salary_max) : '',
-            status: job.status,
-            closing_date: job.closing_date || '',
-          });
-          const map = {};
-          job.assessment_modules.forEach((m) => {
-            map[m.id] = {
-              weight: m.weight,
-              is_required: m.is_required,
-              attempt_limit: m.attempt_limit || 'one',
-              result_policy: m.result_policy || 'last',
-              notify_student_before_retake: Boolean(m.notify_student_before_retake),
-            };
-          });
-          setSelected(map);
-        }
-      })
-      .catch((err) => setError(parseApiError(err)))
-      .finally(() => setLoading(false));
-  }, [id, isEdit]);
+    const job = jobQuery.data;
+    if (!job) return;
+    setForm({
+      title: job.title,
+      description: job.description,
+      requirements: job.requirements || '',
+      location: job.location || '',
+      employment_type: job.employment_type,
+      contract_duration: job.contract_duration ? String(job.contract_duration) : '',
+      salary_min: job.salary_min !== null && job.salary_min !== undefined ? String(job.salary_min) : '',
+      salary_max: job.salary_max !== null && job.salary_max !== undefined ? String(job.salary_max) : '',
+      status: job.status,
+      closing_date: job.closing_date || '',
+    });
+    const map = {};
+    (job.assessment_modules || []).forEach((module) => {
+      map[module.id] = {
+        weight: module.weight,
+        is_required: module.is_required,
+        attempt_limit: module.attempt_limit || 'one',
+        result_policy: module.result_policy || 'last',
+        notify_student_before_retake: Boolean(module.notify_student_before_retake),
+      };
+    });
+    setSelected(map);
+    setHydratedJobId(String(id));
+  }, [jobQuery.data]);
 
   const minClosingDate = getTomorrowDateString();
 
@@ -189,8 +183,10 @@ export default function JobFormPage() {
     };
 
     try {
-      if (isEdit) await client.put(`/company/jobs/${id}`, payload);
-      else await client.post('/company/jobs', payload);
+      const response = isEdit
+        ? await client.put(`/company/jobs/${id}`, payload)
+        : await client.post('/company/jobs', payload);
+      if (isEdit) queryClient.setQueryData(['company-job', String(id)], response.data.data);
       await queryClient.invalidateQueries({ queryKey: ['/company/jobs'] });
       await queryClient.invalidateQueries({ queryKey: ['company-jobs-dropdown'] });
       await queryClient.invalidateQueries({ queryKey: ['/student/jobs'] });
@@ -203,7 +199,19 @@ export default function JobFormPage() {
 
   const fieldError = (name) => error.errors[name]?.[0];
 
-  if (loading) return <div className="empty-state">Loading...</div>;
+  const loading = modulesQuery.isLoading || !modulesQuery.data
+    || (isEdit && (jobQuery.isLoading || hydratedJobId !== String(id)));
+  const queryFailure = modulesQuery.error || jobQuery.error;
+  if (loading || queryFailure) {
+    return (
+      <DetailPageShell
+        isLoading={loading}
+        isError={Boolean(queryFailure)}
+        error={queryFailure ? parseApiError(queryFailure).message : ''}
+        onRetry={() => Promise.all([modulesQuery.refetch(), ...(isEdit ? [jobQuery.refetch()] : [])])}
+      />
+    );
+  }
 
   return (
     <>
