@@ -5,7 +5,7 @@ import {companyOrdersQuery} from '../../queries/navigationQueries';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import {parseApiError} from '../../utils/apiError';
 import {collectSuggestions} from '../../utils/suggestions';
-import {Alert, Badge, Button, Card, Input, PageHeader, Select} from '../../components/ui';
+import {Alert, Badge, Button, Card, Input, PageHeader, Select, Table} from '../../components/ui';
 
 const STATUS_FILTER = [
     {value: '', label: 'All statuses'},
@@ -19,10 +19,11 @@ export default function OrderListPage() {
     const navigate = useNavigate();
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
+    const [page, setPage] = useState(1);
     const debouncedSearch = useDebouncedValue(searchText, 120);
     const {data, isLoading: loading, isFetching, error: queryError} = useQuery(
         {
-            ...companyOrdersQuery(debouncedSearch, statusFilter),
+            ...companyOrdersQuery(debouncedSearch, statusFilter, page),
             placeholderData: (previous) => previous,
         }
     );
@@ -45,12 +46,12 @@ export default function OrderListPage() {
             <Card>
                 <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16}}>
                     <Input name="search" placeholder="Search by title or client name" value={searchText}
-                           onChange={(e) => setSearchText(e.target.value)}
+                           onChange={(e) => { setPage(1); setSearchText(e.target.value); }}
                            suggestions={orderSuggestions}
                            style={{flex: 1, minWidth: 200}}/>
                     <Select name="status" value={statusFilter}
                             options={STATUS_FILTER}
-                            onChange={(e) => setStatusFilter(e.target.value)}
+                            onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }}
                             style={{flex: 1, minWidth: 150}}/>
                 </div>
                 {isFetching && !loading && (
@@ -62,29 +63,12 @@ export default function OrderListPage() {
                 {loading ? (
                     <div className="empty-state">Loading...</div>
                 ) : (
-                    <table style={{width: '100%', borderCollapse: 'collapse'}}>
-                        <thead>
-                        <tr>
-                            <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Order ID</th>
-                            <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Title</th>
-                            <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Client</th>
-                            <th style={{textAlign: 'left', padding: 8, borderBottom: '1px solid #ddd'}}>Status</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        {orders.map((o) => (
-                            <tr key={o.id}
-                                style={{cursor: 'pointer'}}
-                                onClick={() => navigate(`/company/orders/${o.id}`)}
-                            >
-                                <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{o.id}</td>
-                                <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{o.title}</td>
-                                <td style={{padding: 8, borderBottom: '1px solid #ddd'}}>{o.client_name}</td>
-                                <td style={{padding: 8, borderBottom: '1px solid #ddd'}}><Badge status={o.status ?? 'unknown'}/></td>
-                            </tr>
-                        ))}
-                        </tbody>
-                    </table>
+                    <Table columns={[
+                        {key: 'id', header: 'Order ID', sortType: 'number'},
+                        {key: 'title', header: 'Title', sortType: 'string'},
+                        {key: 'client_name', header: 'Client', sortType: 'string'},
+                        {key: 'status', header: 'Status', sortType: 'string', render: (o) => <Badge status={o.status ?? 'unknown'}/>},
+                    ]} rows={orders} emptyText="No client orders found" pagination={data?.pagination} onPageChange={setPage} recordLabel="client orders" onRowClick={(o) => navigate(`/company/orders/${o.id}`)}/>
                 )}
             </Card>
         </>

@@ -44,11 +44,11 @@ export default function TaskBoardPage() {
     };
 
     const columns = [
-        {key: 'id', header: 'Task ID'},
-        {key: 'title', header: 'Task'},
-        {key: 'order', header: 'Client Order', render: (r) => r.order?.client_name ?? '-'},
+        {key: 'id', header: 'Task ID', sortType: 'number'},
+        {key: 'title', header: 'Task', sortType: 'string'},
+        {key: 'order', header: 'Client Order', sortType: 'string', sortValue: (r) => r.order?.title, render: (r) => r.order?.title ?? '-'},
         {key: 'status', header: 'Status', render: (r) => <Badge status={r.status}/>},
-        {key: 'progress_percent', header: 'Progress', render: (r) => r.status === 'cancelled' ? '-' : `${r.progress_percent}%`},
+        {key: 'progress_percent', header: 'Progress', sortType: 'number', render: (r) => r.status === 'cancelled' ? '-' : `${r.progress_percent}%`},
     ];
 
     return (
@@ -76,7 +76,7 @@ export default function TaskBoardPage() {
                            onRowMouseEnter={prefetchTask}
                            onRowClick={(r) => navigate(`/student/tasks/${r.id}`)}/>
                 )}
-                <Pagination pagination={pagination} onPageChange={changePage}/>
+                <Pagination pagination={pagination} onPageChange={changePage} label="tasks"/>
             </Card>
         </>
     );

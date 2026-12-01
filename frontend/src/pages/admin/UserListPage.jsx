@@ -82,6 +82,7 @@ export default function UserListPage() {
     {
       key: 'name',
       header: 'Name',
+      sortType: 'string',
       render: (r) => (
         <>
           <strong>{r.name}</strong>
@@ -89,15 +90,15 @@ export default function UserListPage() {
         </>
       ),
     },
-    { key: 'role', header: 'Role', render: (r) => <Badge status={r.role} /> },
+    { key: 'role', header: 'Role', sortType: 'string', render: (r) => <Badge status={r.role} /> },
     { key: 'details', header: 'Details', render: details },
     {
       key: 'activity',
       header: 'Activity',
       render: (r) => (r.role === 'company' ? `${r.jobs_count} jobs` : `${r.applications_count} applications`),
     },
-    { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
-    { key: 'created_at', header: 'Registered', render: (r) => formatDate(r.created_at) },
+    { key: 'status', header: 'Status', sortType: 'string', render: (r) => <Badge status={r.status} /> },
+    { key: 'created_at', header: 'Registered', sortType: 'date', render: (r) => formatDate(r.created_at) },
     {
       key: 'actions',
       header: 'Actions',
@@ -155,7 +156,7 @@ export default function UserListPage() {
         ) : (
           <Table columns={columns} rows={list.items} emptyText="No users found" />
         )}
-        <Pagination pagination={list.pagination} onPageChange={list.changePage} />
+        <Pagination pagination={list.pagination} onPageChange={list.changePage} label="users" />
       </Card>
 
       {viewId && <UserDetailModal userId={viewId} onClose={() => setViewId(null)} />}

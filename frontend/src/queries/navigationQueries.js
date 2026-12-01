@@ -32,20 +32,20 @@ export function studentTasksQuery(page = 1, search = '', status = '') {
   };
 }
 
-export function companyWorkersQuery(search = '', status = '', availability = '') {
+export function companyWorkersQuery(search = '', status = '', availability = '', page = 1) {
   return {
-    queryKey: ['company-workers', search, status, availability],
+      queryKey: ['company-workers', search, status, availability, page],
     queryFn: async () => (await client.get('/company/workers', {
-      params: { page: 1, search, status, availability },
+        params: { page, search, status, availability },
     })).data.data,
   };
 }
 
-export function companyOrdersQuery(search = '', status = '') {
+export function companyOrdersQuery(search = '', status = '', page = 1) {
   return {
-    queryKey: ['company-orders', search, status],
+    queryKey: ['company-orders', search, status, page],
     queryFn: async () => (await client.get('/company/orders', {
-      params: { page: 1, search, status },
+      params: { page, search, status },
     })).data.data,
   };
 }

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import usePagedList from '../../hooks/usePagedList';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { APPLICATION_STATUSES } from '../../utils/options';
+import { formatDate } from '../../utils/format';
 import { collectSuggestions } from '../../utils/suggestions';
 import { Alert, Badge, Card, Input, PageHeader, Pagination, Select, Table } from '../../components/ui';
 
@@ -60,7 +61,7 @@ export default function ApplicantListPage() {
           <button type="submit" className="btn">Search</button>
         </form>
         {loading ? <div className="empty-state">Loading applicants...</div> : <Table columns={[
-          { key: 'student', header: 'Student', render: (row) => row.student?.name || '-' },
+          { key: 'student', header: 'Student', sortType: 'string', sortValue: (row) => row.student?.name, render: (row) => row.student?.name || '-' },
           { key: 'programme', header: 'Institution / Programme', render: (row) => `${row.student?.institution || '-'} / ${row.student?.programme || '-'}` },
           {
             key: 'qualification_status',
@@ -71,10 +72,11 @@ export default function ApplicantListPage() {
               not_qualified: 'Not qualified',
             }[row.qualification_status] || 'Pending'),
           },
-          { key: 'job_match_percent', header: 'Job Match %', render: (row) => row.job_match_percent ?? '-' },
+          { key: 'job_match_percent', header: 'Visual Match', sortType: 'number', render: (row) => row.job_match_percent ?? '-' },
+          { key: 'created_at', header: 'Applied Date', sortType: 'date', render: (row) => formatDate(row.created_at) },
           { key: 'status', header: 'Status', render: (row) => <Badge status={row.status} /> },
         ]} rows={rows} emptyText="No applicants found" onRowClick={(row) => navigate(`/company/applications/${row.id}`)} />}
-        <Pagination pagination={pagination} onPageChange={changePage} />
+        <Pagination pagination={pagination} onPageChange={changePage} label="applications" />
       </Card>
     </>
   );

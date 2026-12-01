@@ -91,10 +91,10 @@ export default function JobListPage() {
   };
 
   const columns = [
-    { key: 'title', header: 'Title' },
-    { key: 'employment_type', header: 'Type', render: (r) => labelOf(EMPLOYMENT_TYPES, r.employment_type) },
+    { key: 'title', header: 'Title', sortType: 'string' },
+    { key: 'employment_type', header: 'Type', sortType: 'string', sortValue: (r) => labelOf(EMPLOYMENT_TYPES, r.employment_type), render: (r) => labelOf(EMPLOYMENT_TYPES, r.employment_type) },
     { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
-    { key: 'closing_date', header: 'Closing Date', render: (r) => formatDate(r.closing_date) },
+    { key: 'closing_date', header: 'Closing Date', sortType: 'date', render: (r) => formatDate(r.closing_date) },
     {
       key: 'applications_count',
       header: 'Applicants',
@@ -102,7 +102,10 @@ export default function JobListPage() {
         <Button
           size="sm"
           variant="secondary"
-          onClick={() => navigate(`/company/jobs/${r.id}/applications`)}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/company/jobs/${r.id}/applications`);
+          }}
           title="View applicants for this job"
         >
           {r.applications_count ?? 0} Applicants ↗
@@ -115,8 +118,7 @@ export default function JobListPage() {
       render: (r) => (
         <div style={{ display: 'flex', gap: 8 }}>
           <Button size="sm" onClick={(e) => { e.stopPropagation(); openEdit(r.id); }}>Edit</Button>
-          <Button size="sm" onClick={() => navigate(`/company/jobs/${r.id}/applications`)}>Applicants</Button>
-          <Button size="sm" variant="danger" onClick={() => setToDelete(r)}>Delete</Button>
+          <Button size="sm" variant="danger" onClick={(e) => { e.stopPropagation(); setToDelete(r); }}>Delete</Button>
         </div>
       ),
     },
@@ -154,7 +156,7 @@ export default function JobListPage() {
             onRowClick={(r) => navigate(`/company/jobs/${r.id}`, { state: { job: r } })}
           />
         )}
-        <Pagination pagination={pagination} onPageChange={changePage} />
+        <Pagination pagination={pagination} onPageChange={changePage} label="job vacancies" />
       </Card>
 
       {toDelete && (

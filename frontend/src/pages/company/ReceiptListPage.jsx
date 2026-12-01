@@ -82,12 +82,12 @@ export default function ReceiptListPage() {
     };
 
     const columns = [
-        { key: 'id', header: 'Receipt #' },
+        { key: 'id', header: 'Receipt #', sortType: 'number' },
         { key: 'description', header: 'Description' },
-        { key: 'title', header: 'Assignment' },
+        { key: 'title', header: 'Task', sortType: 'string' },
         { key: 'student_name', header: 'Worker' },
-        { key: 'amount', header: 'Amount', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
-        { key: 'expense_date', header: 'Expense Date', render: (r) => formatDate(r.expense_date) },
+        { key: 'amount', header: 'Amount', sortType: 'number', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
+        { key: 'expense_date', header: 'Expense Date', sortType: 'date', render: (r) => formatDate(r.expense_date) },
         { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
         {
             key: 'actions',
@@ -182,7 +182,7 @@ export default function ReceiptListPage() {
                         onRowClick={(r) => navigate(`/company/receipts/${r.id}`)}
                     />
                 )}
-                <Pagination pagination={pagination} onPageChange={changePage} />
+                <Pagination pagination={pagination} onPageChange={changePage} label="receipts" />
             </Card>
         </>
     );

@@ -69,12 +69,12 @@ export default function AssessmentModuleListPage() {
   };
 
   const columns = [
-    { key: 'name', header: 'Module' },
-    { key: 'ai_model', header: 'AI Model', render: (r) => r.ai_model?.name ?? '-' },
-    { key: 'duration_seconds', header: 'Duration', render: (r) => `${r.duration_seconds}s` },
-    { key: 'pass_threshold', header: 'Pass Score', render: (r) => `${r.pass_threshold}%` },
-    { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
-    { key: 'jobs_count', header: 'Used by Jobs' },
+    { key: 'name', header: 'Module', sortType: 'string' },
+    { key: 'ai_model', header: 'AI Model', sortType: 'string', sortValue: (r) => r.ai_model?.name, render: (r) => r.ai_model?.name ?? '-' },
+    { key: 'duration_seconds', header: 'Duration', sortType: 'number', render: (r) => `${r.duration_seconds}s` },
+    { key: 'pass_threshold', header: 'Pass Score', sortType: 'number', render: (r) => `${r.pass_threshold}%` },
+    { key: 'status', header: 'Status', sortType: 'string', render: (r) => <Badge status={r.status} /> },
+    { key: 'jobs_count', header: 'Used by Jobs', sortType: 'number' },
     {
       key: 'actions',
       header: 'Actions',
@@ -119,7 +119,7 @@ export default function AssessmentModuleListPage() {
         ) : (
           <Table columns={columns} rows={list.items} emptyText="No assessment modules found" />
         )}
-        <Pagination pagination={list.pagination} onPageChange={list.changePage} />
+        <Pagination pagination={list.pagination} onPageChange={list.changePage} label="assessment modules" />
       </Card>
 
       {toDelete && (

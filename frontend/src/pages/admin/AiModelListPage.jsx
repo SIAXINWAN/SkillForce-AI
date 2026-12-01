@@ -69,15 +69,15 @@ export default function AiModelListPage() {
   };
 
   const columns = [
-    { key: 'name', header: 'Name' },
+    { key: 'name', header: 'Name', sortType: 'string' },
     { key: 'target_label', header: 'Target Label' },
-    { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
+    { key: 'status', header: 'Status', sortType: 'string', render: (r) => <Badge status={r.status} /> },
     {
       key: 'files_uploaded',
       header: 'Model Files',
       render: (r) => <Badge status={r.files_uploaded ? 'uploaded' : 'missing'} />,
     },
-    { key: 'assessment_modules_count', header: 'Modules' },
+    { key: 'assessment_modules_count', header: 'Modules', sortType: 'number' },
     {
       key: 'actions',
       header: 'Actions',
@@ -118,7 +118,7 @@ export default function AiModelListPage() {
         ) : (
           <Table columns={columns} rows={list.items} emptyText="No AI models found" />
         )}
-        <Pagination pagination={list.pagination} onPageChange={list.changePage} />
+        <Pagination pagination={list.pagination} onPageChange={list.changePage} label="AI models" />
       </Card>
 
       {toDelete && (

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import usePagedList from '../../hooks/usePagedList';
 import { APPLICATION_STATUSES } from '../../utils/options';
-import { Alert, Badge, Card, PageHeader, Pagination, Select, Table } from '../../components/ui';
+import { formatDate } from '../../utils/format';
+import { Alert, Badge, Button, Card, PageHeader, Pagination, Table } from '../../components/ui';
 import { preloadStudentRoute } from '../../routes/studentRoutes';
 import { studentApplicationQuery } from '../../queries/navigationQueries';
 
@@ -15,6 +16,26 @@ export default function ApplicationListPage() {
     '/student/applications',
     { status }
   );
+
+  const statusTabs = useMemo(() => {
+    const counts = rows.reduce((acc, row) => {
+      const key = row.status || 'pending';
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    }, {});
+
+    return [
+      { value: '', label: 'All', count: status === '' ? (pagination?.total ?? rows.length) : null },
+      ...APPLICATION_STATUSES
+        .filter((s) => s.value !== 'hold_kiv')
+        .map((s) => ({
+          value: s.value,
+          label: s.label,
+          count: status === '' ? (counts[s.value] || 0) : (status === s.value ? (pagination?.total ?? rows.length) : null),
+        })),
+    ];
+  }, [rows, pagination?.total, status]);
+
   const prefetchApplication = (row) => {
     Promise.all([
       preloadStudentRoute('/student/applications/:id'),
@@ -23,45 +44,165 @@ export default function ApplicationListPage() {
       console.error(`Application prefetch failed for ${row.id}`, prefetchError);
     });
   };
+
   const openApplication = (row) => navigate(`/student/applications/${row.id}`, {
     state: { application: row },
   });
+
+  const renderSkillCamAssessment = (row) => {
+    const score = row.overall_score ?? row.skillcam_score ?? row.assessment_score ?? null;
+    const isPendingReview = row.assessment_status === 'pending_review' || row.vlm_status === 'pending_review';
+    const isSubmitted = Boolean(row.assessment_submitted_at || row.assessment_complete);
+
+    if (isPendingReview) {
+      return (
+        <span
+          className="badge"
+          style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fcd34d' }}
+        >
+          Pending Review
+        </span>
+      );
+    }
+
+    if (score !== null && score !== undefined) {
+      const numericScore = Number(score);
+      const passed = row.assessment_passed ?? numericScore >= 70;
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Badge status={passed ? 'passed' : 'failed'} />
+          <span style={{ fontWeight: 600 }}>{numericScore}%</span>
+        </span>
+      );
+    }
+
+    if (isSubmitted) {
+      return <Badge status="pending" />;
+    }
+
+    return (
+      <span
+        className="badge"
+        style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}
+      >
+        Action Required
+      </span>
+    );
+  };
+
   return (
     <>
       <PageHeader title="My Applications" />
       <Alert>{error}</Alert>
       <Card>
-        <Select label="Status" value={status} onChange={(event) => { setStatus(event.target.value); updateFilters({ status: event.target.value }); }}
-          options={[{ value: '', label: 'All statuses' }, ...APPLICATION_STATUSES]} />
+        <div
+          style={{
+            display: 'flex',
+            gap: 8,
+            flexWrap: 'wrap',
+            marginBottom: 16,
+            paddingBottom: 12,
+            borderBottom: '1px solid #e2e8f0',
+          }}
+        >
+          {statusTabs.map((tabItem) => {
+            const active = status === tabItem.value;
+            return (
+              <button
+                key={tabItem.value || 'all'}
+                type="button"
+                onClick={() => {
+                  setStatus(tabItem.value);
+                  updateFilters({ status: tabItem.value });
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  fontSize: '13px',
+                  fontWeight: active ? 600 : 500,
+                  cursor: 'pointer',
+                  border: active ? '1px solid var(--color-primary, #2563eb)' : '1px solid #cbd5e1',
+                  background: active ? 'var(--color-primary, #2563eb)' : '#ffffff',
+                  color: active ? '#ffffff' : '#334155',
+                }}
+              >
+                <span>{tabItem.label}</span>
+                {tabItem.count !== null && (
+                  <span
+                    style={{
+                      fontSize: '11.5px',
+                      padding: '1px 6px',
+                      borderRadius: 999,
+                      background: active ? 'rgba(255,255,255,0.22)' : '#f1f5f9',
+                      color: active ? '#ffffff' : '#475569',
+                    }}
+                  >
+                    {tabItem.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         {loading ? <div className="empty-state">Loading...</div> : (
-          <Table columns={[
-            {
-              key: 'job',
-              header: 'Job',
-              render: (row) => (
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    openApplication(row);
-                  }}
-                  style={{ border: 0, padding: 0, background: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontWeight: 600, textAlign: 'left' }}
-                >
-                  {row.job?.title || '-'}
-                </button>
-              ),
-            },
-            { key: 'company', header: 'Company', render: (row) => row.job?.company_name || '-' },
-            { key: 'status', header: 'Status', render: (row) => <Badge status={row.status} /> },
-            { key: 'created_at', header: 'Applied', render: (row) => row.created_at ? new Date(row.created_at).toLocaleDateString('en-US') : '-' },
-          ]}
-          rows={rows}
-          emptyText="You have not applied for any jobs yet"
-          onRowMouseEnter={prefetchApplication}
-          onRowClick={openApplication}
-        />
+          <Table
+            columns={[
+              {
+                key: 'job',
+                header: 'Job',
+                sortType: 'string', sortValue: (row) => row.job?.title,
+                render: (row) => (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openApplication(row);
+                    }}
+                    style={{ border: 0, padding: 0, background: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontWeight: 600, textAlign: 'left' }}
+                  >
+                    {row.job?.title || '-'}
+                  </button>
+                ),
+              },
+              { key: 'company', header: 'Company', sortType: 'string', sortValue: (row) => row.job?.company_name, render: (row) => row.job?.company_name || '-' },
+              { key: 'status', header: 'Status', render: (row) => <Badge status={row.status} /> },
+              { key: 'skillcam_assessment', header: 'SkillCam Assessment', render: renderSkillCamAssessment },
+              { key: 'created_at', header: 'Applied', sortType: 'date', render: (row) => (row.created_at ? formatDate(row.created_at) : '-') },
+              {
+                key: 'actions',
+                header: 'Actions',
+                render: (row) => {
+                  const needsAssessment = !row.assessment_submitted_at && !row.assessment_complete && row.status !== 'rejected' && row.status !== 'hired';
+                  return (
+                    <Button
+                      size="sm"
+                      variant={needsAssessment ? 'primary' : 'secondary'}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (needsAssessment) {
+                          navigate(`/student/applications/${row.id}/assessment`);
+                        } else {
+                          openApplication(row);
+                        }
+                      }}
+                    >
+                      {needsAssessment ? 'Continue Assessment' : 'View Details'}
+                    </Button>
+                  );
+                },
+              },
+            ]}
+            rows={rows}
+            emptyText="You have not applied for any jobs yet"
+            onRowMouseEnter={prefetchApplication}
+            onRowClick={openApplication}
+          />
         )}
-        <Pagination pagination={pagination} onPageChange={changePage} />
+        <Pagination pagination={pagination} onPageChange={changePage} label="applications" />
       </Card>
     </>
   );

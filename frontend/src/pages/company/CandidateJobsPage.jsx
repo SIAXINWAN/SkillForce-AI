@@ -120,6 +120,7 @@ export default function CandidateJobsPage() {
       {
         key: 'candidate',
         header: 'Candidate',
+        sortType: 'string', sortValue: (r) => r.student?.name,
         width: includeJobColumn ? '30%' : '40%',
         render: (r) => (
           <div>
@@ -157,6 +158,7 @@ export default function CandidateJobsPage() {
       {
         key: 'job_match',
         header: 'Visual Match',
+        sortType: 'number', sortValue: (r) => r.job_match_percent,
         width: '14%',
         render: (r) => {
           const hasAssessments = r.job?.has_assessment_modules ?? ((r.job?.assessment_modules_count ?? 0) > 0);
@@ -203,6 +205,7 @@ export default function CandidateJobsPage() {
       {
         key: 'applied_at',
         header: 'Applied Date',
+        sortType: 'date', sortValue: (r) => r.created_at,
         width: '16%',
         render: (r) => (
           <span style={{ fontSize: '12.5px', color: '#64748b', whiteSpace: 'nowrap' }}>

@@ -60,6 +60,7 @@ export default function CompanyAiModelListPage() {
     {
       key: 'name',
       header: 'Name',
+      sortType: 'string',
       render: (r) => (
         <span style={{ fontWeight: 600, color: 'var(--color-primary)' }}>
           {r.name}
@@ -84,6 +85,7 @@ export default function CompanyAiModelListPage() {
     {
       key: 'assessment_modules_count',
       header: 'Assessment Modules',
+      sortType: 'number',
       render: (r) => r.assessment_modules_count ?? 0,
     },
     {
@@ -139,6 +141,7 @@ export default function CompanyAiModelListPage() {
           <Table
             columns={columns}
             rows={items}
+            paginate
             emptyText="No company AI models found. Click '+ Train New Model' to create one!"
             onRowClick={(row) => setDetailModel(row)}
           />

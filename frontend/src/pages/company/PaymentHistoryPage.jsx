@@ -70,22 +70,15 @@ export default function PaymentHistoryPage() {
                     <>
                         <Table
                             columns={[
-                                { key: 'id', header: 'Payment #' },
-                                { key: 'amount', header: 'Amount', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
-                                { key: 'paid_at', header: 'Paid At', render: (r) => formatDateTime(r.paid_at) ?? '-' },
-                                { key: 'receipt_count', header: 'Receipts', render: (r) => r.receipts?.length ?? 0 },
+                                { key: 'id', header: 'Payment', sortType: 'number' },
+                                { key: 'amount', header: 'Amount', sortType: 'number', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
+                                { key: 'paid_at', header: 'Paid At', sortType: 'date', render: (r) => formatDateTime(r.paid_at) ?? '-' },
+                                { key: 'receipt_count', header: 'Receipt', sortType: 'number', sortValue: (r) => r.receipts?.length ?? 0, render: (r) => r.receipts?.length ?? 0 },
                                 {
                                     key: 'actions',
                                     header: 'Actions',
                                     render: (r) => (
                                         <div style={{ display: 'flex', gap: 4 }}>
-                                            <Button
-                                                size="sm"
-                                                variant="secondary"
-                                                onClick={() => togglePayment(r.id)}
-                                            >
-                                                {isExpanded(r.id) ? 'Hide Details' : 'Show Details'}
-                                            </Button>
                                             {r.payment_proof_file && (
                                                 <Button
                                                     size="sm"
@@ -104,6 +97,7 @@ export default function PaymentHistoryPage() {
                             ]}
                             rows={rows}
                             emptyText="No payment history yet."
+                            onRowClick={(r) => togglePayment(r.id)}
                         />
                         {rows.map((r) => (
                             isExpanded(r.id) && (
@@ -124,6 +118,7 @@ export default function PaymentHistoryPage() {
                                         {r.receipts?.map((receipt) => (
                                             <div
                                                 key={receipt.id}
+                                                onClick={() => navigate(`/company/receipts/${receipt.id}`)}
                                                 style={{
                                                     display: 'flex',
                                                     alignItems: 'center',
@@ -132,6 +127,7 @@ export default function PaymentHistoryPage() {
                                                     border: '1px solid #ddd',
                                                     borderRadius: 4,
                                                     background: '#fff',
+                                                    cursor: 'pointer',
                                                 }}
                                             >
                                                 <div style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
@@ -161,11 +157,11 @@ export default function PaymentHistoryPage() {
                                         ))}
                                     </div>
                                 </div>
-                            ))
-                        )}
+                            )
+                        ))}
                     </>
                 )}
-                <Pagination pagination={pagination} onPageChange={changePage} />
+                <Pagination pagination={pagination} onPageChange={changePage} label="payments" />
             </Card>
         </>
     );

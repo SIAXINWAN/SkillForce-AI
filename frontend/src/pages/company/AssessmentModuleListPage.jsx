@@ -43,6 +43,7 @@ export default function CompanyAssessmentModuleListPage() {
     {
       key: 'name',
       header: 'Module Name',
+      sortType: 'string',
       render: (r) => (
         <span style={{ fontWeight: 600, color: 'var(--color-primary)' }}>
           {r.name}
@@ -52,6 +53,7 @@ export default function CompanyAssessmentModuleListPage() {
     {
       key: 'ai_model',
       header: 'AI Engine / Model',
+      sortType: 'string', sortValue: (r) => r.ai_model?.name ?? (r.evaluation_engine === 'video_vlm' ? 'Zero-Training Video AI' : ''),
       render: (r) => (
         r.evaluation_engine === 'video_vlm' ? (
           <Badge status="info">🎬 Zero-Training Video AI</Badge>
@@ -70,11 +72,13 @@ export default function CompanyAssessmentModuleListPage() {
     {
       key: 'duration_seconds',
       header: 'Duration',
+      sortType: 'number',
       render: (r) => `${r.duration_seconds}s`,
     },
     {
       key: 'pass_threshold',
       header: 'Pass Score',
+      sortType: 'number',
       render: (r) => `${r.pass_threshold}%`,
     },
     {
@@ -91,6 +95,7 @@ export default function CompanyAssessmentModuleListPage() {
     {
       key: 'status',
       header: 'Status',
+      sortType: 'string',
       render: (r) => <Badge status={r.status} />,
     },
     {
@@ -136,6 +141,7 @@ export default function CompanyAssessmentModuleListPage() {
           <Table
             columns={columns}
             rows={items}
+            paginate
             emptyText="No assessment modules created yet. Click '+ Create Assessment Module' to build one with your AI models!"
             onRowClick={(row) => setDetailModule(row)}
           />

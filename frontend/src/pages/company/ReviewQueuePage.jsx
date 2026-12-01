@@ -62,11 +62,11 @@ export default function ReviewQueuePage() {
     };
 
     const columns = [
-        {key: 'id', header: 'ID'},
-        {key: 'title', header: 'Task Name'},
-        {key: 'client', header: 'Client', render: (r) => r.order?.client_name ?? '-'},
-        {key: 'status', header: 'Status', render: (r) => <Badge status={r.status}/>},
-        {key: 'progress_percent', header: 'Progress', render: (r) => `${r.progress_percent}%`},
+        {key: 'id', header: 'ID', sortType: 'number'},
+        {key: 'title', header: 'Task Name', sortType: 'string'},
+        {key: 'client', header: 'Client', sortType: 'string', sortValue: (r) => r.order?.client_name, render: (r) => r.order?.client_name ?? '-'},
+        {key: 'status', header: 'Status', sortType: 'string', render: (r) => <Badge status={r.status}/>},
+        {key: 'progress_percent', header: 'Progress', sortType: 'number', render: (r) => `${r.progress_percent}%`},
     ];
 
     return (
@@ -97,7 +97,7 @@ export default function ReviewQueuePage() {
                            emptyText="No tasks found."
                            onRowClick={(r) => navigate(`/company/assignments/${r.id}`, { state: { from: 'reviews' } })}/>
                 )}
-                <Pagination pagination={pagination} onPageChange={changePage}/>
+                <Pagination pagination={pagination} onPageChange={changePage} label="tasks"/>
             </Card>
         </>
     );
