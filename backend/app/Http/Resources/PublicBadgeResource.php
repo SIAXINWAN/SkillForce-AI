@@ -16,7 +16,9 @@ class PublicBadgeResource extends JsonResource
             'description' => $this->description,
             'type' => $this->type,
             'file_type' => $this->file_type,
-            'file_url' => $this->file_path ? url(Storage::disk('public')->url($this->file_path)) : null,
+            'file_url' => $this->file_path
+                ? $request->getSchemeAndHttpHost().(parse_url(Storage::disk('public')->url($this->file_path), PHP_URL_PATH) ?: "/storage/{$this->file_path}")
+                : null,
             'verification_hash' => $this->verification_hash,
             'status' => $this->status,
             'issued_at' => $this->issued_at?->toISOString(),

@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 class BadgeResource extends JsonResource
 {
@@ -17,7 +18,9 @@ class BadgeResource extends JsonResource
             'type' => $this->type,
             'file_type' => $this->file_type,
             'file_path' => $this->file_path,
-            'file_url' => $this->file_path ? url("storage/{$this->file_path}") : null,
+            'file_url' => $this->file_path
+                ? $request->getSchemeAndHttpHost().(parse_url(Storage::disk('public')->url($this->file_path), PHP_URL_PATH) ?: "/storage/{$this->file_path}")
+                : null,
             'verification_hash' => $this->verification_hash,
             'status' => $this->status,
             'revoked_at' => $this->revoked_at?->toISOString(),

@@ -50,9 +50,10 @@ class StudentBadgeControllerTest extends TestCase
     {
         [$company, $student, $achievement] = $this->createAchievement();
 
-        $this->getJson("/api/badges/{$achievement->verification_hash}/verify")
+        $this->getJson("http://verify.test/api/badges/{$achievement->verification_hash}/verify")
             ->assertOk()
             ->assertJsonPath('data.status', 'valid')
+            ->assertJsonPath('data.file_url', 'http://verify.test/storage/badges/certificate.pdf')
             ->assertJsonPath('data.student.name', $student->name)
             ->assertJsonPath('data.company.name', $company->name)
             ->assertJsonMissingPath('data.student.email')

@@ -56,15 +56,17 @@ export default function VerifyPage() {
                 <Badge status={badge.type} />
             </div>
 
-            <Card title="Credential Record">
+            <Card title="Credential Verification">
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, alignItems: 'start' }}>
                     <div>
-                        <p style={{ color: badge.status === 'revoked' ? '#b42318' : '#166534', fontWeight: 600, fontSize: 16 }}>
+                        <p style={{ color: badge.status === 'valid' ? '#166534' : '#b42318', fontWeight: 600, fontSize: 16 }}>
                             {badge.status === 'revoked'
-                                ? 'This credential has been revoked and is no longer valid.'
-                                : 'This credential matches an active record in Talentry. This does not cryptographically validate a downloaded file.'}
+                                ? 'Verification result: Revoked — this credential is no longer valid.'
+                                : badge.status === 'valid'
+                                    ? 'Verification successful: Talentry found this active credential record. This does not cryptographically validate a downloaded file.'
+                                    : 'A record was found, but its verification status is unavailable. Contact the issuer.'}
                         </p>
-                        <p><strong>Status:</strong> <Badge status={badge.status} /></p>
+                        <p><strong>Verification Status:</strong> <Badge status={badge.status || 'unknown'} /></p>
                         <p><strong>Title:</strong> {badge.title}</p>
                         <p><strong>Type:</strong> {badge.type}</p>
                         <p><strong>File Type:</strong> {badge.file_type}</p>
