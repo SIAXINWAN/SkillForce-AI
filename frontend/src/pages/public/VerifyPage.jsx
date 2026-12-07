@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import client from '../../api/client';
+import { CreativeLoader, Badge, Card } from '../../components/ui';
 import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
-import { Badge, Card, PageHeader } from '../../components/ui';
+import './VerifyPage.css';
 
 export default function VerifyPage() {
     const { hash } = useParams();
     const [badge, setBadge] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [copyStatus, setCopyStatus] = useState('');
 
     useEffect(() => {
         let isMounted = true;
@@ -30,77 +32,151 @@ export default function VerifyPage() {
         return () => { isMounted = false; };
     }, [hash]);
 
-    if (loading) return (
-        <div style={{ textAlign: 'center', padding: 40 }}>
-            <div className="empty-state">Verifying badge...</div>
-        </div>
-    );
-    if (error) return (
-        <div style={{ textAlign: 'center', padding: 40 }}>
-            <div className="empty-state">{error}</div>
-        </div>
-    );
-    if (!badge) return (
-        <div style={{ textAlign: 'center', padding: 40 }}>
-            <div className="empty-state">Badge not found.</div>
-        </div>
-    );
+    const copyVerificationCode = async () => {
+        setCopyStatus('');
+        try {
+            if (!navigator.clipboard?.writeText) {
+                throw new Error('Clipboard access is unavailable.');
+            }
+            await navigator.clipboard.writeText(hash);
+            setCopyStatus('Verification code copied to clipboard.');
+        } catch {
+            setCopyStatus('Copy failed. Select the code and copy it manually.');
+        }
+    };
+
+    if (loading) {
+        return <CreativeLoader fullScreen message="Verifying credential..." />;
+    }
+
+    if (error) {
+        return <div className="verify-message-page"><div className="empty-state">{error}</div></div>;
+    }
+
+    if (!badge) {
+        return <div className="verify-message-page"><div className="empty-state">Credential not found.</div></div>;
+    }
+
+    const issuerName = badge.company?.name || 'the issuing organization';
+    const resultVariant = badge.status === 'valid'
+        ? 'success'
+        : badge.status === 'revoked'
+            ? 'revoked'
+            : 'unknown';
 
     return (
-        <div style={{ padding: 24, maxWidth: 800, margin: '0 auto' }}>
-            <div style={{ textAlign: 'center', marginBottom: 24 }}>
-                <PageHeader
-                    center
-                    title={badge.title}
+        <main className="public-verification-page">
+            <header className="verify-brand">
+                <img
+                    className="verify-brand-logo"
+                    src="/talentry-logo-cropped.png"
+                    alt="Talentry"
                 />
-                <Badge status={badge.type} />
-            </div>
+                <p>Official Credential Verification</p>
+            </header>
 
-            <Card title="Credential Verification">
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, alignItems: 'start' }}>
+            <Card className="verify-card">
+                <div className="verify-card-heading">
+                    <h1>{badge.title}</h1>
+                    <Badge status={badge.type} size="md" />
+                </div>
+
+                <section className={`verify-result verify-result--${resultVariant}`} role="status" aria-live="polite">
+                    <span className="verify-result-icon" aria-hidden="true">
+                        {badge.status === 'valid' ? '✓' : badge.status === 'revoked' ? '!' : '?'}
+                    </span>
                     <div>
-                        <p style={{ color: badge.status === 'valid' ? '#166534' : '#b42318', fontWeight: 600, fontSize: 16 }}>
-                            {badge.status === 'revoked'
-                                ? 'Verification result: Revoked — this credential is no longer valid.'
-                                : badge.status === 'valid'
-                                    ? 'Verification successful: Talentry found this active credential record. This does not cryptographically validate a downloaded file.'
-                                    : 'A record was found, but its verification status is unavailable. Contact the issuer.'}
+                        <h2>
+                            {badge.status === 'valid'
+                                ? 'Verified Credential — Active & Valid'
+                                : badge.status === 'revoked'
+                                    ? 'Credential Revoked — No Longer Valid'
+                                    : 'Verification Status Unavailable'}
+                        </h2>
+                        <p>
+                            {badge.status === 'valid'
+                                ? `Officially issued and verified by ${issuerName}.`
+                                : badge.status === 'revoked'
+                                    ? `This credential was issued by ${issuerName}${badge.revoked_at ? ` and revoked on ${formatDate(badge.revoked_at)}` : ' but is no longer valid'}.`
+                                    : `A credential record was found, but its current status could not be confirmed. Contact ${issuerName}.`}
                         </p>
-                        <p><strong>Verification Status:</strong> <Badge status={badge.status || 'unknown'} /></p>
-                        <p><strong>Title:</strong> {badge.title}</p>
-                        <p><strong>Type:</strong> {badge.type}</p>
-                        <p><strong>File Type:</strong> {badge.file_type}</p>
-                        <p><strong>Description:</strong> {badge.description}</p>
-                        <p><strong>Issuer:</strong> {badge.company?.name ?? '-'}</p>
-                        <p><strong>Holder:</strong> {badge.student?.name ?? '-'}</p>
-                        <p><strong>Issued At:</strong> {formatDate(badge.issued_at)}</p>
-                        {badge.status === 'revoked' && (
-                            <p><strong>Revoked At:</strong> {formatDate(badge.revoked_at)}</p>
-                        )}
-                        <p><strong>Verification Code:</strong> {hash}</p>
                     </div>
-                    <div>
-                        {badge.file_url && badge.file_type === 'image' && (
+                </section>
+
+                <div className="verify-content-grid">
+                    <div className="verify-details">
+                        <dl className="verify-metadata-grid">
+                            <div className="verify-metadata-item verify-metadata-item--holder">
+                                <dt>Holder</dt>
+                                <dd>{badge.student?.name || 'Not provided'}</dd>
+                            </div>
+                            <div className="verify-metadata-item">
+                                <dt>Issuer</dt>
+                                <dd>{badge.company?.name || 'Not provided'}</dd>
+                            </div>
+                            <div className="verify-metadata-item">
+                                <dt>Issued At</dt>
+                                <dd>{formatDate(badge.issued_at)}</dd>
+                            </div>
+                            <div className="verify-metadata-item">
+                                <dt>Status</dt>
+                                <dd><Badge status={badge.status || 'unknown'} /></dd>
+                            </div>
+                        </dl>
+
+                        <section className="verify-description">
+                            <h2>Description</h2>
+                            <p>{badge.description || 'No description provided.'}</p>
+                        </section>
+
+                        <section className="verify-code-section">
+                            <h2>Verification Code</h2>
+                            <div className="verify-code-control">
+                                <textarea
+                                    className="verify-code-input"
+                                    aria-label="Verification code"
+                                    readOnly
+                                    value={hash || ''}
+                                    rows={2}
+                                    wrap="soft"
+                                    onFocus={(event) => event.target.select()}
+                                />
+                                <button
+                                    className="verify-copy-button"
+                                    type="button"
+                                    onClick={copyVerificationCode}
+                                >
+                                    {copyStatus.startsWith('Verification code copied') ? 'Copied' : 'Copy'}
+                                </button>
+                            </div>
+                            {copyStatus && <p className="verify-copy-status" role="status">{copyStatus}</p>}
+                        </section>
+                    </div>
+
+                    <aside className="verify-artifact" aria-label="Credential preview">
+                        {badge.file_url && badge.file_type === 'image' ? (
                             <img
                                 src={badge.file_url}
-                                alt={badge.title}
-                                style={{ width: '100%', maxWidth: 400, height: 'auto', border: '1px solid #ddd', borderRadius: 8, display: 'block', margin: '0 auto' }}
+                                alt={`${badge.title} credential`}
+                                className="verify-artifact-image"
                             />
-                        )}
-                        {badge.file_url && badge.file_type === 'pdf' && (
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 20, background: '#f5f5f5', borderRadius: 8 }}>
-                                <span style={{ fontSize: 24 }}>📄</span>
-                                <span style={{ color: '#666' }}>PDF Certificate</span>
+                        ) : badge.file_url && badge.file_type === 'pdf' ? (
+                            <div className="verify-artifact-placeholder">
+                                <span className="verify-artifact-file-icon" aria-hidden="true">PDF</span>
+                                <span>PDF Certificate</span>
+                            </div>
+                        ) : (
+                            <div className="verify-artifact-placeholder">
+                                <span>No certificate preview available</span>
                             </div>
                         )}
-                        {!badge.file_url && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 20, background: '#f5f5f5', borderRadius: 8, color: '#999' }}>
-                                No image available
-                            </div>
-                        )}
-                    </div>
+                    </aside>
                 </div>
+
+                <footer className="verify-footer">
+                    Talentry provides this verification page using credential information supplied by the issuer.
+                </footer>
             </Card>
-        </div>
+        </main>
     );
 }
