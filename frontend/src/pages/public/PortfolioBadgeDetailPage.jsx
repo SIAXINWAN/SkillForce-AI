@@ -84,7 +84,6 @@ export default function PortfolioBadgeDetailPage() {
                             {badge.status === 'revoked' && (
                                 <p><strong>Revoked At:</strong> {formatDate(badge.revoked_at)}</p>
                             )}
-                            <p><strong>Verification Code:</strong> {badge.verification_hash}</p>
                         </div>
                         <div>
                             {badge.file_url && badge.file_type === 'image' && (

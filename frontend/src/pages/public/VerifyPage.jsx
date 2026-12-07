@@ -11,7 +11,6 @@ export default function VerifyPage() {
     const [badge, setBadge] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [copyStatus, setCopyStatus] = useState('');
 
     useEffect(() => {
         let isMounted = true;
@@ -31,19 +30,6 @@ export default function VerifyPage() {
         loadBadge();
         return () => { isMounted = false; };
     }, [hash]);
-
-    const copyVerificationCode = async () => {
-        setCopyStatus('');
-        try {
-            if (!navigator.clipboard?.writeText) {
-                throw new Error('Clipboard access is unavailable.');
-            }
-            await navigator.clipboard.writeText(hash);
-            setCopyStatus('Verification code copied to clipboard.');
-        } catch {
-            setCopyStatus('Copy failed. Select the code and copy it manually.');
-        }
-    };
 
     if (loading) {
         return <CreativeLoader fullScreen message="Verifying credential..." />;
@@ -127,29 +113,6 @@ export default function VerifyPage() {
                         <section className="verify-description">
                             <h2>Description</h2>
                             <p>{badge.description || 'No description provided.'}</p>
-                        </section>
-
-                        <section className="verify-code-section">
-                            <h2>Verification Code</h2>
-                            <div className="verify-code-control">
-                                <textarea
-                                    className="verify-code-input"
-                                    aria-label="Verification code"
-                                    readOnly
-                                    value={hash || ''}
-                                    rows={2}
-                                    wrap="soft"
-                                    onFocus={(event) => event.target.select()}
-                                />
-                                <button
-                                    className="verify-copy-button"
-                                    type="button"
-                                    onClick={copyVerificationCode}
-                                >
-                                    {copyStatus.startsWith('Verification code copied') ? 'Copied' : 'Copy'}
-                                </button>
-                            </div>
-                            {copyStatus && <p className="verify-copy-status" role="status">{copyStatus}</p>}
                         </section>
                     </div>
 
