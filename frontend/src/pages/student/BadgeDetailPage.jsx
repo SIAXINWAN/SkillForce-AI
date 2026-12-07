@@ -58,6 +58,9 @@ export default function BadgeDetailPage() {
     };
 
     const badgeLink = user && badge ? `${window.location.origin}/portfolio/${user.id}/${badge.id}` : '';
+    const verificationLink = badge?.verification_hash
+        ? `${window.location.origin}/verify/${encodeURIComponent(badge.verification_hash)}`
+        : '';
 
     const downloadBadge = async () => {
         try {
@@ -154,9 +157,10 @@ export default function BadgeDetailPage() {
                                     type="button"
                                     className="badge-share-dropdown-option"
                                     onClick={() => {
-                                        copyToClipboard(badgeLink);
+                                        copyToClipboard(verificationLink, 'Verification link copied to clipboard.');
                                         setShareOpen(false);
                                     }}
+                                    disabled={!verificationLink}
                                     style={{ display: 'flex', alignItems: 'center', gap: 10 }}
                                 >
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -331,30 +335,39 @@ export default function BadgeDetailPage() {
                                     {badge.verification_hash || '-'}
                                 </code>
                                 {badge.verification_hash && (
-                                    <button
-                                        type="button"
-                                        title="Copy Verification Hash"
-                                        onClick={() => copyToClipboard(badge.verification_hash, 'Verification hash copied to clipboard.')}
-                                        style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: 4,
-                                            padding: '4px 10px',
-                                            borderRadius: 6,
-                                            border: '1px solid #86efac',
-                                            background: '#ffffff',
-                                            color: '#15803d',
-                                            fontSize: 12,
-                                            fontWeight: 600,
-                                            cursor: 'pointer',
-                                        }}
-                                    >
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                                        </svg>
-                                        Copy
-                                    </button>
+                                    <>
+                                        <Button
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={() => navigate(`/verify/${encodeURIComponent(badge.verification_hash)}`)}
+                                        >
+                                            Verify Now
+                                        </Button>
+                                        <button
+                                            type="button"
+                                            title="Copy Verification Code"
+                                            onClick={() => copyToClipboard(badge.verification_hash, 'Verification code copied to clipboard.')}
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: 4,
+                                                padding: '4px 10px',
+                                                borderRadius: 6,
+                                                border: '1px solid #86efac',
+                                                background: '#ffffff',
+                                                color: '#15803d',
+                                                fontSize: 12,
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                            </svg>
+                                            Copy Code
+                                        </button>
+                                    </>
                                 )}
                             </div>
                         </div>
