@@ -13,15 +13,6 @@ export default function PortfolioPublicPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    const imageUrl = (filePath) => {
-        if (!filePath) return null;
-        const base = import.meta.env.VITE_API_URL || '';
-        const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
-        const apiBase = cleanBase.replace(/\/api$/, '');
-        const cleanPath = filePath.replace(/^\//, '');
-        return `${apiBase}/storage/${cleanPath}`;
-    };
-
     const load = useCallback(async () => {
         try {
             const res = await client.get(`/public/portfolio/${student_id}`);
@@ -41,7 +32,6 @@ export default function PortfolioPublicPage() {
     }, [student_id]);
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         load();
     }, [load]);
 
@@ -70,9 +60,9 @@ export default function PortfolioPublicPage() {
                                 }}
                                 onClick={() => navigate(`/portfolio/${student_id}/${b.id}`)}
                             >
-                                {b.file_path && b.file_type === 'image' && (
+                                {b.file_url && b.file_type === 'image' && (
                                     <img
-                                        src={imageUrl(b.file_path)}
+                                        src={b.file_url}
                                         alt={b.title}
                                         style={{
                                             width: '100%',
@@ -83,7 +73,7 @@ export default function PortfolioPublicPage() {
                                         }}
                                     />
                                 )}
-                                {!b.file_path || b.file_type !== 'image' ? (
+                                {!b.file_url || b.file_type !== 'image' ? (
                                     <div style={{
                                         width: '100%',
                                         height: 200,
@@ -102,6 +92,7 @@ export default function PortfolioPublicPage() {
                                 <div style={{ fontWeight: 700, fontSize: 16, color: '#111' }}>{b.title}</div>
                                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                                     <Badge status={b.type} />
+                                    <Badge status={b.status} />
                                     <span style={{ fontSize: 12, color: '#666' }}>{b.file_type?.toUpperCase()}</span>
                                 </div>
                                 <div style={{ fontSize: 13, color: '#666', marginTop: 4 }}>

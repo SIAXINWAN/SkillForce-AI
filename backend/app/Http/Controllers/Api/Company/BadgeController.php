@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBadgeRequest;
 use App\Http\Resources\BadgeResource;
 use App\Models\Achievement;
-use App\Models\OrderAssignment;
 use App\Models\Worker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,10 +26,10 @@ class BadgeController extends Controller
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('achievements.title', 'like', "%{$search}%")
-                  ->orWhere('achievements.description', 'like', "%{$search}%")
-                  ->orWhereHas('worker.student', function ($q2) use ($search) {
-                      $q2->where('name', 'like', "%{$search}%");
-                  });
+                    ->orWhere('achievements.description', 'like', "%{$search}%")
+                    ->orWhereHas('worker.student', function ($q2) use ($search) {
+                        $q2->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -82,6 +81,30 @@ class BadgeController extends Controller
         return $this->success(new BadgeResource($badge), 'Badge retrieved successfully.');
     }
 
+    public function revoke(Request $request, string $id): JsonResponse
+    {
+        $badge = Achievement::query()
+            ->whereHas('worker', function ($q) use ($request) {
+                $q->where('company_id', $request->user()->id);
+            })
+            ->with(['worker.student', 'worker.company', 'assignment'])
+            ->findOrFail($id);
+
+        $wasAlreadyRevoked = $badge->status === 'revoked';
+
+        if (! $wasAlreadyRevoked) {
+            $badge->update([
+                'status' => 'revoked',
+                'revoked_at' => now(),
+            ]);
+        }
+
+        return $this->success(
+            new BadgeResource($badge->refresh()->load(['worker.student', 'worker.company', 'assignment'])),
+            $wasAlreadyRevoked ? 'Credential is already revoked.' : 'Credential revoked successfully.'
+        );
+    }
+
     public function download(Request $request, string $id)
     {
         $badge = Achievement::query()
@@ -90,13 +113,13 @@ class BadgeController extends Controller
             })
             ->findOrFail($id);
 
-        if (!$badge->file_path) {
+        if (! $badge->file_path) {
             return $this->error('No badge file found.', 404);
         }
 
         $path = Storage::disk('public')->path($badge->file_path);
 
-        if (!file_exists($path)) {
+        if (! file_exists($path)) {
             return $this->error('Badge file not found on disk.', 404);
         }
 

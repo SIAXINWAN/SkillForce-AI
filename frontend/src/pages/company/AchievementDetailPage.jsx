@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
@@ -10,7 +10,6 @@ import {
 
 export default function AchievementDetailPage() {
     const { id } = useParams();
-    const navigate = useNavigate();
     const { data: achievement, isLoading, isError, error: queryError, refetch } = useQuery({
         queryKey: ['company-achievement', id],
         queryFn: async () => (await client.get(`/company/badges/${id}`)).data.data,
@@ -51,6 +50,20 @@ export default function AchievementDetailPage() {
         }
     };
 
+    const revokeAchievement = async () => {
+        if (!window.confirm('Revoke this credential? Public verification will show that it is no longer valid.')) {
+            return;
+        }
+
+        try {
+            await client.patch(`/company/badges/${id}/revoke`);
+            setError('');
+            await refetch();
+        } catch (err) {
+            setError(parseApiError(err).message);
+        }
+    };
+
     if (isLoading || isError || !achievement) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !achievement)} error={isError ? parseApiError(queryError).message : 'Achievement not found.'} onRetry={refetch} />;
 
     return (
@@ -68,6 +81,7 @@ export default function AchievementDetailPage() {
                 <p><strong>Achievement ID:</strong> {achievement.id}</p>
                 <p><strong>Title:</strong> {achievement.title}</p>
                 <p><strong>Type:</strong> <Badge status={achievement.type} /></p>
+                <p><strong>Status:</strong> <Badge status={achievement.status} /></p>
                 <p><strong>File Type:</strong> {achievement.file_type}</p>
                 <p><strong>Description:</strong> {achievement.description}</p>
                 {achievement.feedback && <p><strong>Feedback:</strong> {achievement.feedback}</p>}
@@ -77,7 +91,14 @@ export default function AchievementDetailPage() {
                     <p><strong>Assignment:</strong> {achievement.assignment.title}</p>
                 )}
                 <p><strong>Issued At:</strong> {formatDate(achievement.issued_at)}</p>
-                <p><strong>Verification Hash:</strong> {achievement.verification_hash}</p>
+                <p><strong>Verification Code:</strong> {achievement.verification_hash}</p>
+                {achievement.status === 'revoked' ? (
+                    <p><strong>Revoked At:</strong> {formatDate(achievement.revoked_at)}</p>
+                ) : (
+                    <Button variant="danger" onClick={revokeAchievement}>
+                        Revoke Credential
+                    </Button>
+                )}
 
                 {achievement.file_path && (
                     <div style={{ marginTop: 16 }}>

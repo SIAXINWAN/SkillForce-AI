@@ -19,6 +19,8 @@ class BadgeResource extends JsonResource
             'file_path' => $this->file_path,
             'file_url' => $this->file_path ? url("storage/{$this->file_path}") : null,
             'verification_hash' => $this->verification_hash,
+            'status' => $this->status,
+            'revoked_at' => $this->revoked_at?->toISOString(),
             'issued_at' => $this->issued_at?->toISOString(),
             'created_at' => $this->created_at?->toISOString(),
             'company' => [

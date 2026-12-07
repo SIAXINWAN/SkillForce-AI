@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 class Achievement extends Model
 {
     protected $guarded = [];
+
     protected $casts = [
         'issued_at' => 'datetime',
+        'revoked_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];

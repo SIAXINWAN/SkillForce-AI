@@ -3,8 +3,8 @@ const COLORS = {
   shortlisted: 'blue', open: 'blue', in_progress: 'blue',
   interviewing: 'purple', submitted: 'purple',
   hold_kiv: 'orange', needs_correction: 'orange', correction_requested: 'orange',
-  hired: 'green', approved: 'green', completed: 'green', active: 'green',
-  rejected: 'red', cancelled: 'red', suspended: 'red', closed: 'red',
+  hired: 'green', approved: 'green', completed: 'green', active: 'green', valid: 'green',
+  rejected: 'red', cancelled: 'red', suspended: 'red', closed: 'red', revoked: 'red',
   passed: 'green', failed: 'red', not_done: 'gray',
   inactive: 'gray', uploaded: 'green', missing: 'red', paid: 'green',
   // Availability colors

@@ -666,7 +666,7 @@ POST `/company/assignments/{id}/review`:
 
 ## 10. Badges / Achievements (M6) — Done
 
-Badges and certificates are issued by companies to workers (students). They share the same `achievements` table; `type` distinguishes `badge` (image) from `certificate` (image or PDF). Each issued item gets a unique `verification_hash` for public verification.
+Badges and certificates are issued by companies to workers (students). They share the same `achievements` table; `type` distinguishes `badge` (image) from `certificate` (image or PDF). Each issued item gets a unique random `verification_hash` used as an online record lookup code; it is not a cryptographic signature of the uploaded file. New credentials have `status: valid`; companies can revoke them, after which public verification reports `status: revoked`.
 
 ### Achievement object
 
@@ -680,6 +680,8 @@ Badges and certificates are issued by companies to workers (students). They shar
   "file_type": "image",
   "file_path": "badges/6vv76zIFRVmpo80ggfGmnFwbgeKwoMkjeqfaSUtm.jpg",
   "verification_hash": "bjNgqwC7Ba9k56KmaZSfBtkbj70P6nQx",
+  "status": "valid",
+  "revoked_at": null,
   "issued_at": "2026-11-15T11:48:30.000000Z",
   "created_at": "2026-11-15T11:47:54.000000Z",
   "company": {
@@ -724,6 +726,7 @@ assignment_id=6
 ```
 
 | GET | /company/badges/{id} | - | 404 if not own worker's achievement |
+| PATCH | /company/badges/{id}/revoke | - | Revokes own credential; repeated requests are safe |
 | GET | /company/badges/{id}/download | - | Returns file as download. Sets `Content-Disposition` header |
 
 ### Student (role:student)
@@ -738,12 +741,13 @@ assignment_id=6
 
 | Method | URL | Notes |
 |--------|-----|-------|
-| GET | /api/badges/{hash}/verify | Public verification by `verification_hash`. Returns full achievement object |
+| GET | /api/badges/{hash}/verify | Public online record lookup. Returns credential title, status, issue date, holder and issuer names, and file URL. Does not expose emails, feedback, or internal storage paths |
 | GET | /api/public/portfolio/{student_id} | Public portfolio list for a student. Paginated. Supports `?type=` filter |
 | GET | /api/public/portfolio/{student_id}/{badge_id} | Public single badge detail for a student |
 | GET | /api/public/portfolio/{student_id}/{badge_id}/download | Public badge file download |
 
 **Note:** All public endpoints are prefixed with `/api/` in the URL but are served without authentication middleware. The frontend axios client already sets `baseURL` to `/api`, so frontend calls use `/public/portfolio/...` etc.
+Public portfolio and verification responses omit holder/issuer email addresses and internal record relationships. A `valid` response means the code matches a current system record; it does not cryptographically verify downloaded file contents.
 
 ## 11. Expense Receipts (M4) — Done
 
