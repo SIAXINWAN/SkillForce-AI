@@ -64,11 +64,7 @@ class ApplicationController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        $application = $this->findOwned($request, $id);
-        $data = $this->transform($application);
-        $data['has_other_active_full_time_employment'] = $this->hasOtherActiveFullTimeEmployment($application);
-
-        return $this->success($data);
+        return $this->success($this->transform($this->findOwned($request, $id)));
     }
 
     // GET /company/applications/{id}/resume
@@ -391,6 +387,9 @@ class ApplicationController extends Controller
         }
         $application->refresh();
 
-        return (new ApplicationResource($application))->resolve();
+        $data = (new ApplicationResource($application))->resolve();
+        $data['has_other_active_full_time_employment'] = $this->hasOtherActiveFullTimeEmployment($application);
+
+        return $data;
     }
 }

@@ -280,7 +280,7 @@ class M2JobApplicationAndReviewTest extends TestCase
         $application = Application::create([
             'job_vacancy_id' => $this->job->id,
             'student_id' => $this->student->id,
-            'status' => 'interviewing',
+            'status' => 'shortlisted',
         ]);
 
         Sanctum::actingAs($this->company);
@@ -289,8 +289,16 @@ class M2JobApplicationAndReviewTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.has_other_active_full_time_employment', true);
 
+        $this->patchJson("/api/company/applications/{$application->id}/status", [
+            'status' => 'interviewing',
+            'interview_at' => now()->addDay()->toISOString(),
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.has_other_active_full_time_employment', true);
+
         $this->patchJson("/api/company/applications/{$application->id}/status", ['status' => 'hired'])
             ->assertOk()
+            ->assertJsonPath('data.has_other_active_full_time_employment', true)
             ->assertJsonPath('message', 'Note: Candidate currently holds an active full-time role at another company');
     }
 
@@ -323,6 +331,7 @@ class M2JobApplicationAndReviewTest extends TestCase
 
         $this->patchJson("/api/company/applications/{$application->id}/status", ['status' => 'hired'])
             ->assertOk()
+            ->assertJsonPath('data.has_other_active_full_time_employment', false)
             ->assertJsonPath('message', 'Application status updated');
     }
 
@@ -348,6 +357,7 @@ class M2JobApplicationAndReviewTest extends TestCase
 
         $this->patchJson("/api/company/applications/{$application->id}/status", ['status' => 'hired'])
             ->assertOk()
+            ->assertJsonPath('data.has_other_active_full_time_employment', false)
             ->assertJsonPath('message', 'Application status updated');
     }
 
