@@ -86,6 +86,23 @@ class M2JobApplicationAndReviewTest extends TestCase
             ->assertJsonCount(0, 'data.items');
     }
 
+    public function test_student_can_search_jobs_by_company_display_name(): void
+    {
+        CompanyProfile::where('user_id', $this->company->id)
+            ->update(['company_name' => 'Solar Brand Name']);
+
+        Sanctum::actingAs($this->student);
+
+        $this->getJson('/api/student/jobs?search=Solar%20Brand')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.company.name', 'Solar Brand Name');
+
+        $this->getJson('/api/student/jobs?search=SolarTech')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items');
+    }
+
     public function test_02_student_can_view_job_details(): void
     {
         Sanctum::actingAs($this->student);

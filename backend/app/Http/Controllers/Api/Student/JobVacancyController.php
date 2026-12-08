@@ -17,7 +17,11 @@ class JobVacancyController extends Controller
         if ($search = $request->query('search')) {
             $query->where(fn($q) => $q
                 ->where('title', 'like', "%{$search}%")
-                ->orWhere('location', 'like', "%{$search}%"));
+                ->orWhere('location', 'like', "%{$search}%")
+                ->orWhereHas('company', fn($company) => $company
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhereHas('companyProfile', fn($profile) => $profile
+                        ->where('company_name', 'like', "%{$search}%"))));
         }
         if ($type = $request->query('employment_type')) {
             $query->where('employment_type', $type);
