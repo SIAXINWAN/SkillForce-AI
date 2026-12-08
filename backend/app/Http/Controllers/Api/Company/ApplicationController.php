@@ -321,8 +321,19 @@ class ApplicationController extends Controller
         return Worker::query()
             ->where('student_id', $application->student_id)
             ->where('status', 'active')
-            ->where('employment_type', 'full_time')
             ->where('company_id', '!=', $application->jobVacancy->company_id)
+            ->where(function ($query) {
+                $query->where('employment_type', 'full_time')
+                    ->orWhereExists(function ($subquery) {
+                        $subquery->selectRaw('1')
+                            ->from('applications')
+                            ->join('job_vacancies', 'applications.job_vacancy_id', '=', 'job_vacancies.id')
+                            ->whereColumn('applications.student_id', 'workers.student_id')
+                            ->whereColumn('job_vacancies.company_id', 'workers.company_id')
+                            ->where('applications.status', 'hired')
+                            ->where('job_vacancies.employment_type', 'full_time');
+                    });
+            })
             ->exists();
     }
 

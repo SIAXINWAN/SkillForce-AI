@@ -361,6 +361,45 @@ class M2JobApplicationAndReviewTest extends TestCase
             ->assertJsonPath('message', 'Application status updated');
     }
 
+    public function test_hired_full_time_job_is_detected_when_active_worker_type_is_stale(): void
+    {
+        $otherCompany = User::create([
+            'name' => 'Other Employer',
+            'email' => 'other-employer@skillforce.test',
+            'password' => 'password',
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+        Worker::create([
+            'company_id' => $otherCompany->id,
+            'student_id' => $this->student->id,
+            'employment_type' => 'part_time',
+            'status' => 'active',
+        ]);
+
+        $otherJob = $this->job->replicate();
+        $otherJob->company_id = $otherCompany->id;
+        $otherJob->title = 'Full-time Role at Other Employer';
+        $otherJob->employment_type = 'full_time';
+        $otherJob->save();
+        Application::create([
+            'job_vacancy_id' => $otherJob->id,
+            'student_id' => $this->student->id,
+            'status' => 'hired',
+        ]);
+
+        $application = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'interviewing',
+        ]);
+        Sanctum::actingAs($this->company);
+
+        $this->getJson("/api/company/applications/{$application->id}")
+            ->assertOk()
+            ->assertJsonPath('data.has_other_active_full_time_employment', true);
+    }
+
     public function test_08_company_cannot_access_other_companies_applications(): void
     {
         $otherCompany = User::create([
