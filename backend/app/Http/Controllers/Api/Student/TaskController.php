@@ -7,17 +7,42 @@ use App\Http\Requests\TaskProgressRequest;
 use App\Http\Requests\TaskSubmitRequest;
 use App\Http\Resources\TaskResource;
 use App\Models\OrderAssignment;
+use App\Models\Worker;
 use App\Services\AssignmentRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TaskController extends Controller
 {
+    public function companies(Request $request): JsonResponse
+    {
+        $companies = Worker::query()
+            ->where('student_id', $request->user()->id)
+            ->where('status', 'active')
+            ->with('company.companyProfile')
+            ->select('company_id')
+            ->get()
+            ->unique('company_id')
+            ->map(fn ($worker) => [
+                'id' => $worker->company_id,
+                'name' => $worker->company?->companyProfile?->company_name ?? $worker->company?->name ?? 'Company',
+            ])
+            ->values();
+
+        return $this->success($companies);
+    }
+
     public function index(Request $request): JsonResponse
     {
+        $companyId = $request->query('company_id');
         $query = OrderAssignment::query()
-            ->whereHas('worker', fn($q) => $q->where('student_id', $request->user()->id))
-            ->with(['clientOrder', 'worker.student', 'reviews']);
+            ->whereHas('worker', function ($q) use ($request, $companyId) {
+                $q->where('student_id', $request->user()->id);
+                if ($companyId) {
+                    $q->where('company_id', $companyId);
+                }
+            })
+            ->with(['clientOrder.company.companyProfile', 'worker.student', 'reviews']);
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);
@@ -44,7 +69,7 @@ class TaskController extends Controller
     {
         $assignment = OrderAssignment::query()
             ->whereHas('worker', fn($q) => $q->where('student_id', $request->user()->id))
-            ->with(['clientOrder', 'worker.student', 'reviews.reviewer'])
+            ->with(['clientOrder.company.companyProfile', 'worker.student', 'reviews.reviewer'])
             ->findOrFail($id);
 
         return $this->success(new TaskResource($assignment), 'Task retrieved');

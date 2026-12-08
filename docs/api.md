@@ -591,7 +591,8 @@ All endpoints require `role:student` unless noted.
 
 | Method | URL                          | Body / Query                                                     | Notes                                                                                      |
 |--------|------------------------------|------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| GET    | /student/tasks               | `?status=&search=&page=`                                         | My assignments, paginated. Default excludes `cancelled`. `search` matches title/details/client name |
+| GET    | /student/work-companies      | -                                                                | Active companies where the student is a worker; used for conditional company filters      |
+| GET    | /student/tasks               | `?status=&search=&company_id=&page=`                             | My assignments, paginated. Default excludes `cancelled`. `search` matches title/details/client name |
 | GET    | /student/tasks/{id}          | -                                                                | Task detail with review history. 404 if not own task                                       |
 | PATCH  | /student/tasks/{id}/progress | `{ "progress_percent": 0-100, "student_notes?": "..." }`         | 0-100. Task must be in `assigned`, `in_progress`, or `needs_correction` status             |
 | POST   | /student/tasks/{id}/submit   | `{ "student_notes?": "..." }`                                    | status becomes `submitted`. `progress_percent` locked to `100`. Students can never approve |
@@ -768,7 +769,7 @@ description=Electrical wiring materials
 ```
 
 | GET | /student/tasks/{id}/receipts | - | Receipts for a specific task |
-| GET | /student/receipts | `?page=` | Own receipts, paginated |
+| GET | /student/receipts | `?company_id=&page=` | Own receipts, paginated; optional company filter |
 | GET | /student/receipts/{id} | - | Receipt detail |
 | GET | /student/receipts/{id}/download | - | Download receipt file |
 | GET | /student/receipts/{id}/download-proof | - | Download proof file (payment proof) |

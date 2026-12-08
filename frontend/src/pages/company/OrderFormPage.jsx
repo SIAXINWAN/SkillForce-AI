@@ -196,12 +196,12 @@ export default function OrderFormPage() {
                             />
                         </div>
                     </div>
-                    <div style={{marginTop: 20, display: 'flex', gap: 8}}>
-                        <Button type="submit" variant="primary" disabled={saving}>
-                            {saving ? 'Saving...' : isEdit ? 'Update Order' : 'Create Order'}
-                        </Button>
+                    <div style={{marginTop: 20, display: 'flex', justifyContent: 'flex-end', gap: 8}}>
                         <Button variant="secondary" onClick={() => navigate(isEdit ? `/company/orders/${id}` : '/company/orders')}>
                             Cancel
+                        </Button>
+                        <Button type="submit" variant="primary" disabled={saving}>
+                            {saving ? 'Saving...' : isEdit ? 'Update Order' : 'Create Order'}
                         </Button>
                     </div>
                 </form>

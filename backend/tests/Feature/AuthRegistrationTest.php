@@ -33,6 +33,8 @@ class AuthRegistrationTest extends TestCase
             'password' => 'Secret123!',
             'password_confirmation' => 'Secret123!',
             'role' => 'student',
+            'terms_accepted' => true,
+            'terms_version' => 'talentry-terms-v1.0-2026-12-08',
         ]);
 
         $response->assertStatus(201)

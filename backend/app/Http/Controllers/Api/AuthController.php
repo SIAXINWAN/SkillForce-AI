@@ -71,6 +71,8 @@ class AuthController extends Controller
                 'password' => $data['password'],
                 'role' => $data['role'],
                 'email_verified_at' => now(),
+                'terms_accepted_at' => now(),
+                'terms_version' => $data['terms_version'],
             ]);
 
             if ($data['role'] === 'company') {
@@ -102,6 +104,8 @@ class AuthController extends Controller
                 'password' => $data['password'],
                 'role' => $data['role'],
                 'email_verified_at' => now(),
+                'terms_accepted_at' => now(),
+                'terms_version' => $data['terms_version'],
             ]);
 
             if ($data['role'] === 'company') {

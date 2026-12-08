@@ -140,35 +140,76 @@ export default function AssignmentCreatePage() {
 
             <Card title="Create Assignment">
                 <form onSubmit={handleSubmit}>
-                    <div style={{marginBottom: 12}}>
-                        <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
-                            Worker <span style={{color: '#dc2626'}}>*</span>
+                    <div style={{ marginBottom: 14 }}>
+                        <label style={{ display: 'block', marginBottom: 6, fontWeight: 600 }}>
+                            Worker <span style={{ color: '#dc2626' }}>*</span>
                         </label>
-                        <Input
-                            label="Filter workers by position"
-                            name="position_filter"
-                            value={positionFilter}
-                            onChange={onPositionFilterChange}
-                            placeholder="e.g. Junior Solar Technician"
-                        />
-                        <Select
-                            name="worker_id"
-                            value={form.worker_id}
-                            onChange={onChange}
-                            required
-                            options={[
-                                { value: '', label: 'Select worker...' },
-                                ...filteredWorkers.map((w) => ({
-                                    value: w.id,
-                                    label: `${w.student?.name ?? w.student_name ?? '-'} — ${w.position || 'Position not specified'}`,
-                                })),
-                            ]}
-                        />
-                        {form.worker_id && (
-                            <p style={{margin: '6px 0 0', color: '#64748b', fontSize: 13}}>
-                                Position: {workers.find((worker) => String(worker.id) === String(form.worker_id))?.position || 'Not specified'}
-                            </p>
-                        )}
+                        {(() => {
+                            const uniquePositions = Array.from(
+                                new Set(workers.map((w) => (w.position || '').trim()).filter(Boolean))
+                            );
+                            const hasUnspecified = workers.some((w) => !(w.position || '').trim());
+                            const positionOptions = [
+                                { value: '', label: 'All Positions' },
+                                ...uniquePositions.map((pos) => ({ value: pos, label: pos })),
+                                ...(hasUnspecified ? [{ value: '__unspecified__', label: 'Unspecified / General' }] : []),
+                            ];
+
+                            const nextFilteredWorkers = workers.filter((w) => {
+                                if (!positionFilter) return true;
+                                if (positionFilter === '__unspecified__') return !(w.position || '').trim();
+                                return (w.position || '').trim() === positionFilter;
+                            });
+
+                            const selectedWorker = workers.find((w) => String(w.id) === String(form.worker_id));
+
+                            return (
+                                <>
+                                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                                        <div className="md:col-span-4">
+                                            <Select
+                                                name="position_filter"
+                                                value={positionFilter}
+                                                onChange={(e) => {
+                                                    const nextPos = e.target.value;
+                                                    setPositionFilter(nextPos);
+                                                    const matched = workers.filter((w) => {
+                                                        if (!nextPos) return true;
+                                                        if (nextPos === '__unspecified__') return !(w.position || '').trim();
+                                                        return (w.position || '').trim() === nextPos;
+                                                    });
+                                                    if (form.worker_id && !matched.some((w) => String(w.id) === String(form.worker_id))) {
+                                                        setForm((f) => ({ ...f, worker_id: '' }));
+                                                    }
+                                                }}
+                                                options={positionOptions}
+                                            />
+                                        </div>
+                                        <div className="md:col-span-8">
+                                            <Select
+                                                name="worker_id"
+                                                value={form.worker_id}
+                                                onChange={onChange}
+                                                required
+                                                options={[
+                                                    { value: '', label: 'Select worker...' },
+                                                    ...nextFilteredWorkers.map((w) => {
+                                                        const name = w.student?.name ?? w.student_name ?? '-';
+                                                        const pos = w.position || 'General Worker';
+                                                        const avail = w.availability === 'busy' ? 'Busy' : 'Available';
+                                                        const activeCount = w.active_assignments_count ?? 0;
+                                                        return {
+                                                            value: w.id,
+                                                            label: `${name} — ${pos} · ${avail} (${activeCount} active)`,
+                                                        };
+                                                    }),
+                                                ]}
+                                            />
+                                        </div>
+                                    </div>
+                                </>
+                            );
+                        })()}
                     </div>
                     <div style={{marginBottom: 12}}>
                         <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
@@ -214,12 +255,12 @@ export default function AssignmentCreatePage() {
                             placeholder="Dispatch notes for the worker..."
                         />
                     </div>
-                    <div style={{marginTop: 20, display: 'flex', gap: 8}}>
-                        <Button type="submit" variant="primary" disabled={saving}>
-                            {saving ? 'Creating...' : 'Create Assignment'}
-                        </Button>
+                    <div style={{marginTop: 20, display: 'flex', justifyContent: 'flex-end', gap: 8}}>
                         <Button variant="secondary" onClick={() => navigate(`/company/orders/${id}`)}>
                             Cancel
+                        </Button>
+                        <Button type="submit" variant="primary" disabled={saving}>
+                            {saving ? 'Creating...' : 'Create Assignment'}
                         </Button>
                     </div>
                 </form>

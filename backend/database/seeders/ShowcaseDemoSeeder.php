@@ -503,8 +503,9 @@ SVG;
             'showcase/receipt-ppe.svg' => ['MYSAFETY PPE TRADING', 'INV-2026-9102', 'MC4 Connectors &amp; PPE Gear', 'RM 145.00'],
         ];
 
+        $receiptDisk = Storage::disk('private');
         foreach ($receipts as $path => [$vendor, $inv, $item, $total]) {
-            if (! $disk->exists($path)) {
+            if (! $receiptDisk->exists($path)) {
                 $svg = <<<SVG
 <svg xmlns="http://www.w3.org/2000/svg" width="380" height="480" viewBox="0 0 380 480">
   <rect width="380" height="480" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
@@ -518,7 +519,7 @@ SVG;
   <text x="190" y="440" text-anchor="middle" font-family="monospace" font-size="11" fill="#94a3b8">Thank you for your business</text>
 </svg>
 SVG;
-                $disk->put($path, $svg);
+                $receiptDisk->put($path, $svg);
             }
         }
     }

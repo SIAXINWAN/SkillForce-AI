@@ -32,28 +32,6 @@ class AssessmentController extends Controller
         $modules = $application->jobVacancy->assessmentModules->map(function ($m) use ($results) {
             $result = $results->get($m->id);
 
-            // Self-healing check: if result is pending VLM processing for > 10s, finalize it immediately
-            if (
-                $result
-                && ($result->raw_result['vlm_status'] ?? null) === 'processing'
-                && ($result->raw_result['inference_status'] ?? null) !== 'queued'
-            ) {
-                $completedAt = $result->completed_at ? \Carbon\Carbon::parse($result->completed_at) : null;
-                if ($completedAt && $completedAt->diffInSeconds(now()) >= 10) {
-                    $healed = ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
-                        $result->id,
-                        $m->id,
-                        $result->raw_result['keyframes_payload'] ?? [],
-                        $result->raw_result['metrics'] ?? ['score' => $result->skillcam_score, 'passed' => $result->passed],
-                        $result->raw_result['keyframe_urls'] ?? [],
-                        $result->raw_result['video_path'] ?? null
-                    );
-                    if ($healed) {
-                        $result = $healed;
-                    }
-                }
-            }
-
             return [
                 'id' => $m->id,
                 'name' => $m->name,
@@ -87,6 +65,8 @@ class AssessmentController extends Controller
         return $this->success([
             'application_id' => $application->id,
             'application_status' => $application->status,
+            'skillcam_consent_at' => $application->skillcam_consent_at?->toISOString(),
+            'skillcam_consent_version' => $application->skillcam_consent_version,
             'closing_date' => $application->jobVacancy?->closing_date?->format('Y-m-d'),
             'closing_date_passed' => $application->isClosingDatePassed(),
             'assessments_submitted_at' => $application->assessments_submitted_at?->toISOString(),
@@ -110,6 +90,10 @@ class AssessmentController extends Controller
         $application = $request->user()->applications()
             ->with('jobVacancy.assessmentModules')
             ->findOrFail($id);
+
+        if (! $application->skillcam_consent_at || ! $application->skillcam_consent_version) {
+            return $this->error('Please review and accept the Privacy & AI Assessment Policy before recording an assessment.', 403);
+        }
 
         if ($application->areAssessmentsLocked()) {
             return $this->error('Assessment has already been submitted or closed for this application.', 422);
@@ -227,7 +211,7 @@ class AssessmentController extends Controller
             throw $exception;
         }
 
-        ProcessSkillCamInferenceJob::dispatchAfterResponse($result->id, $module->id, $videoPath);
+        ProcessSkillCamInferenceJob::dispatch($result->id, $module->id, $videoPath);
         $application->update([
             'job_match_percent' => JobMatchCalculator::calculate(
                 $this->moduleArrays($application),
@@ -372,7 +356,7 @@ class AssessmentController extends Controller
                 ], $updateData));
             });
 
-            ProcessGeminiVlmEvaluationJob::dispatchAfterResponse(
+            ProcessGeminiVlmEvaluationJob::dispatch(
                 $result->id,
                 $module->id,
                 [],

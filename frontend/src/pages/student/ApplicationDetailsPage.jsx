@@ -191,7 +191,11 @@ export default function ApplicationDetailsPage() {
 
         {requiresAssessment && (
           <div style={{ marginTop: 'var(--space-3)' }}>
-            {application.status === 'rejected' ? (
+            {application.status === 'withdrawn' ? (
+              <div style={{ fontSize: '13px', color: '#64748b', background: '#f8fafc', border: '1px solid #e2e8f0', padding: '8px 12px', borderRadius: '6px', display: 'inline-block' }}>
+                You withdrew this application. You can apply for other open positions from the Job Board.
+              </div>
+            ) : application.status === 'rejected' ? (
               hasAssessmentResults ? (
                 <Button variant="default" onClick={() => navigate(`/student/applications/${id}/assessment`)}>
                   👁 View Completed Assessment Results
@@ -240,16 +244,22 @@ export default function ApplicationDetailsPage() {
               {
                 key: 'skillcam_score',
                 header: 'SkillCam Score',
-                render: (row) => (
-                  <strong style={{ color: row.passed ? 'var(--color-success)' : 'var(--color-danger)' }}>
-                    {row.skillcam_score}%
-                  </strong>
-                ),
+                render: (row) => row.vlm_status === 'processing'
+                  ? <span style={{ color: '#1d4ed8', fontWeight: 600 }}>Processing</span>
+                  : row.skillcam_score == null
+                    ? <span style={{ color: '#64748b' }}>—</span>
+                    : <strong style={{ color: row.passed === true ? 'var(--color-success)' : row.passed === false ? 'var(--color-danger)' : '#334155' }}>
+                      {row.skillcam_score}%
+                    </strong>,
               },
               {
                 key: 'passed',
                 header: 'Result',
-                render: (row) => <Badge status={row.passed ? 'passed' : 'failed'} />,
+                render: (row) => row.vlm_status === 'processing'
+                  ? <Badge status="pending" />
+                  : row.passed == null
+                    ? <span style={{ color: '#64748b' }}>Pending</span>
+                    : <Badge status={row.passed ? 'passed' : 'failed'} />,
               },
             ]}
             rows={application.assessment_results || []}

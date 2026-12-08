@@ -6,7 +6,7 @@ import { parseApiError } from '../../utils/apiError';
 import { formatDateTime } from '../../utils/format';
 import { companyApplicationQuery } from '../../queries/navigationQueries';
 import { ResumeFileActions } from '../../components/resume';
-import { Alert, Button, Card, DetailPageShell, Modal, PageHeader, Textarea } from '../../components/ui';
+import { Alert, Badge, Button, Card, DetailPageShell, Modal, PageHeader, Textarea } from '../../components/ui';
 
 function summarizeTimeline(timeline) {
   if (!timeline || timeline.length === 0) return [];
@@ -520,7 +520,11 @@ export default function ApplicantDetailsPage() {
 
   if (isLoading || isError || !data) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !data)} error={isError ? parseApiError(queryError).message : error || 'Applicant not found.'} onRetry={refetch} />;
   const hired = data.status === 'hired';
-  const awaitingFinalAssessment = Boolean(data.job?.has_assessment_modules && !data.assessments_submitted_at);
+  const awaitingFinalAssessment = Boolean(
+    data.job?.has_assessment_modules
+      && !data.assessments_submitted_at
+      && data.status !== 'withdrawn'
+  );
 
   return (
     <>
@@ -535,6 +539,12 @@ export default function ApplicantDetailsPage() {
       <Alert>{error}</Alert>
       <Card>
         <h2>{data.student?.name}</h2>
+        <div style={{ margin: '6px 0 10px' }}><Badge status={status} /></div>
+        {status === 'withdrawn' && (
+          <div role="status" style={{ marginBottom: 14, padding: '12px 14px', borderRadius: 8, background: '#f8fafc', border: '1px solid #cbd5e1', color: '#334155', fontSize: 13.5, lineHeight: 1.5 }}>
+            <strong>The student withdrew this application.</strong> The candidate is no longer active in this hiring pipeline. A withdrawal notification is also available in company notifications.
+          </div>
+        )}
         <p className="text-muted">
           {[data.student?.email, data.student?.institution, data.student?.programme].filter(Boolean).join(' · ')}
         </p>
@@ -851,6 +861,12 @@ export default function ApplicantDetailsPage() {
                         {row.ai_evaluation.summary}
                       </div>
                     )}
+                    {row.processing_diagnostic?.message && (
+                      <div role="status" style={{ fontSize: '12px', color: '#92400e', marginTop: 6, padding: '6px 8px', background: '#fffbeb', borderRadius: 6 }}>
+                        <strong>{row.processing_diagnostic.stage}:</strong> {row.processing_diagnostic.message}
+                        {row.processing_diagnostic.failed_at ? ` (${new Date(row.processing_diagnostic.failed_at).toLocaleString()})` : ''}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1047,6 +1063,7 @@ export default function ApplicantDetailsPage() {
                 {!awaitingFinalAssessment && status === 'hired' && '🎉 Candidate has been successfully hired! Worker profile is active.'}
                 {!awaitingFinalAssessment && status === 'hold_kiv' && 'Candidate is in reserve. You can resume them back to Shortlisted or Review.'}
                 {!awaitingFinalAssessment && status === 'rejected' && 'Application is closed. You can reconsider and reopen review if necessary.'}
+                {!awaitingFinalAssessment && status === 'withdrawn' && 'The student withdrew this application. Hiring actions are unavailable.'}
               </div>
               {status === 'interviewing' && data.has_other_active_full_time_employment && (
                 <div
@@ -2078,7 +2095,8 @@ export default function ApplicantDetailsPage() {
                     {results.map((m) => {
                       const w = m.weight ?? 1;
                       const s = m.skillcam_score;
-                      const pts = s === null ? null : Math.round(s * w * 10) / 10;
+                      const isProcessing = m.vlm_status === 'processing';
+                      const pts = s == null ? null : Math.round(s * w * 10) / 10;
                       return (
                         <tr key={m.id || m.assessment_module_id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                           <td style={{ padding: '10px 12px', fontWeight: 600 }}>
@@ -2089,8 +2107,8 @@ export default function ApplicantDetailsPage() {
                               </span>
                             )}
                           </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: m.passed ? '#16a34a' : '#dc2626' }}>
-                            {s === null ? 'Pending review' : `${s}%`}
+                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: isProcessing ? '#1d4ed8' : m.passed === true ? '#16a34a' : m.passed === false ? '#dc2626' : '#64748b' }}>
+                            {isProcessing ? 'Processing' : s == null ? 'Pending review' : `${s}%`}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 600, color: '#475569' }}>
                             {w}
@@ -2105,19 +2123,23 @@ export default function ApplicantDetailsPage() {
                                 borderRadius: 4,
                                 fontSize: '11px',
                                 fontWeight: 700,
-                                background: m.vlm_status === 'pending_review'
-                                  ? '#fffbeb'
+                                background: isProcessing
+                                  ? '#eff6ff'
+                                  : m.vlm_status === 'pending_review'
+                                    ? '#fffbeb'
                                   : m.passed
                                     ? '#f0fdf4'
                                     : '#fef2f2',
-                                color: m.vlm_status === 'pending_review'
+                                color: isProcessing ? '#1d4ed8' : m.vlm_status === 'pending_review'
                                   ? '#b45309'
                                   : m.passed
                                     ? '#16a34a'
                                     : '#dc2626',
                               }}
                             >
-                              {m.vlm_status === 'pending_review'
+                              {isProcessing
+                                ? 'PROCESSING'
+                                : m.vlm_status === 'pending_review'
                                 ? 'PENDING REVIEW'
                                 : m.passed
                                   ? 'PASSED'

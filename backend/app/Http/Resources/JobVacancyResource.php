@@ -41,10 +41,12 @@ class JobVacancyResource extends JsonResource
                 ])->values()
             ),
             'applications_count' => $this->whenCounted('applications'),
-            'has_applied' => $this->when(isset($this->has_applied), fn() => (bool) $this->has_applied),
-            'my_application_id' => $this->whenLoaded('applications', fn() => $this->applications->first()?->id),
+            'has_applied' => $this->when(isset($this->has_applied), fn() => (bool) $this->has_applied
+                || $this->applications?->contains(fn ($application) => $application->status !== 'withdrawn') === true),
+            'my_application_id' => $this->whenLoaded('applications', fn() => $this->applications->firstWhere('status', '!=', 'withdrawn')?->id
+                ?? $this->applications->first()?->id),
             'my_application_status' => $this->whenLoaded('applications', function () {
-                $status = $this->applications->first()?->status;
+                $status = $this->applications->firstWhere('status', '!=', 'withdrawn')?->status;
                 if (!$status) {
                     return null;
                 }

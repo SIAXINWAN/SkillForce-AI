@@ -192,6 +192,10 @@ export default function AppLayout() {
   const isStudent = user.role === 'student';
   const drawerKey = `talentry-drawer-collapsed-${user.role}`;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(drawerKey) === 'true');
+  const [collapsedSections, setCollapsedSections] = useState({});
+  const toggleSection = (section) => {
+    setCollapsedSections((prev) => ({ ...prev, [section]: !prev[section] }));
+  };
 
   const toggleDrawer = () => {
     setCollapsed((current) => {
@@ -298,15 +302,42 @@ export default function AppLayout() {
         <div className="sidebar-content">
           {/* Main Navigation Menu (Includes Account -> My Profile) */}
           <div className="sidebar-nav">
-            {menuItems.map((m, idx) => {
+            {(() => {
+              let currentSection = null;
+              return menuItems.map((m, idx) => {
               if (m.section) {
+                currentSection = m.section;
+                const isSectionCollapsed = Boolean(collapsedSections[m.section]);
                 return collapsed ? (
                   <div key={`sec-${idx}`} className="sidebar-divider" />
                 ) : (
-                  <div key={`sec-${idx}`} className="sidebar-section-title">
-                    {m.section}
+                  <div
+                    key={`sec-${idx}`}
+                    className="sidebar-section-title"
+                    onClick={() => toggleSection(m.section)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleSection(m.section);
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <span>{m.section}</span>
+                    <span style={{ fontSize: 10, opacity: 0.7 }}>{isSectionCollapsed ? '▸' : '▾'}</span>
                   </div>
                 );
+              }
+              if (!collapsed && currentSection && collapsedSections[currentSection]) {
+                return null;
               }
               const isCandidatesActive = (m.label === 'Candidates' || m.label === 'My Applications') && (
                 location.pathname.startsWith('/company/applications') ||
@@ -369,7 +400,8 @@ export default function AppLayout() {
                   <span className="sidebar-link-label">{m.label}</span>
                 </NavLink>
               );
-            })}
+            });
+            })()}
           </div>
 
           {/* Simple Bottom: Logout & Slogan with unified background, natural flow */}

@@ -29,6 +29,7 @@ class Application extends Model
         return [
             'interview_at' => 'datetime',
             'assessments_submitted_at' => 'datetime',
+            'skillcam_consent_at' => 'datetime',
         ];
     }
 
@@ -43,7 +44,7 @@ class Application extends Model
         if ($this->assessments_submitted_at !== null) {
             return true;
         }
-        if (in_array($this->status, ['interviewing', 'hired', 'rejected'], true)) {
+        if (in_array($this->status, ['interviewing', 'hired', 'rejected', 'withdrawn'], true)) {
             return true;
         }
         return $this->isClosingDatePassed();

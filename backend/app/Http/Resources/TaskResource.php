@@ -25,6 +25,12 @@ class TaskResource extends JsonResource
                 'client_name' => $this->clientOrder->client_name,
                 'status' => $this->clientOrder->status,
             ]),
+            'company' => $this->whenLoaded('clientOrder', fn() => [
+                'id' => $this->clientOrder->company?->id,
+                'name' => $this->clientOrder->company?->companyProfile?->company_name
+                    ?? $this->clientOrder->company?->name
+                    ?? 'Company',
+            ]),
             'worker' => $this->whenLoaded('worker', fn() => [
                 'id' => $this->worker->id,
                 'student_name' => $this->worker->student?->name,

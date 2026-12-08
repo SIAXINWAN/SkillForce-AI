@@ -10,7 +10,7 @@ class User extends Authenticatable
 {
     use HasApiTokens, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'role', 'status', 'email_verified_at'];
+    protected $fillable = ['name', 'email', 'password', 'role', 'status', 'email_verified_at', 'terms_accepted_at', 'terms_version'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -20,6 +20,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -38,6 +39,11 @@ class User extends Authenticatable
     public function worker()
     {
         return $this->hasOne(Worker::class, 'student_id');
+    }
+
+    public function workers()
+    {
+        return $this->hasMany(Worker::class, 'student_id');
     }
 
     public function isSuperadmin(): bool

@@ -16,7 +16,6 @@ export default function LoginPage() {
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const location = useLocation();
-  const fromPath = location.state?.from?.pathname;
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -42,12 +41,7 @@ export default function LoginPage() {
       // Brief pause at 100% so user sees completion before navigating
       await new Promise((resolve) => setTimeout(resolve, 250));
 
-      const isValidDestination = fromPath && (
-        (user.role === 'company' && fromPath.startsWith('/company')) ||
-        (user.role === 'student' && fromPath.startsWith('/student')) ||
-        (user.role === 'superadmin' && fromPath.startsWith('/admin'))
-      );
-      navigate(isValidDestination ? fromPath : HOME[user.role], { replace: true });
+      navigate(HOME[user.role], { replace: true });
     } catch (err) {
       clearInterval(timer);
       setError(parseApiError(err));

@@ -31,7 +31,9 @@ class JobVacancyController extends Controller
         }
         if ($request->boolean('hide_applied')) {
             $studentId = $request->user()->id;
-            $query->whereDoesntHave('applications', fn ($q) => $q->where('student_id', $studentId));
+            $query->whereDoesntHave('applications', fn ($q) => $q
+                ->where('student_id', $studentId)
+                ->where('status', '!=', 'withdrawn'));
         }
         $minSalary = $request->query('min_salary');
         if ($minSalary !== null && $minSalary !== '' && is_numeric($minSalary)) {
@@ -54,7 +56,7 @@ class JobVacancyController extends Controller
             });
         }
 
-        return $this->paginated($query->latest('id')->paginate(15), JobVacancyResource::class);
+        return $this->paginated($query->latest('id')->paginate(12), JobVacancyResource::class);
     }
 
     public function show(Request $request, string $id): JsonResponse
@@ -72,8 +74,11 @@ class JobVacancyController extends Controller
             ->with([
                 'company.companyProfile',
                 'assessmentModules',
-                'applications' => fn($q) => $q->where('student_id', $studentId)->select(['id', 'job_vacancy_id', 'student_id', 'status']),
+                'applications' => fn($q) => $q->where('student_id', $studentId)
+                    ->select(['id', 'job_vacancy_id', 'student_id', 'status']),
             ])
-            ->withExists(['applications as has_applied' => fn($q) => $q->where('student_id', $studentId)]);
+            ->withExists(['applications as has_applied' => fn($q) => $q
+                ->where('student_id', $studentId)
+                ->where('status', '!=', 'withdrawn')]);
     }
 }

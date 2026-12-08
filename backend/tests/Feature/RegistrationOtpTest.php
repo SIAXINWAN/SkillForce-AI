@@ -84,6 +84,8 @@ class RegistrationOtpTest extends TestCase
             'password' => 'StrongPass123!',
             'password_confirmation' => 'StrongPass123!',
             'role' => 'student',
+            'terms_accepted' => true,
+            'terms_version' => 'talentry-terms-v1.0-2026-12-08',
         ]);
 
         $response->assertStatus(200)
@@ -104,6 +106,8 @@ class RegistrationOtpTest extends TestCase
             'password' => 'StrongPass123!',
             'password_confirmation' => 'StrongPass123!',
             'role' => 'student',
+            'terms_accepted' => true,
+            'terms_version' => 'talentry-terms-v1.0-2026-12-08',
         ];
 
         // First call: 200
@@ -124,6 +128,8 @@ class RegistrationOtpTest extends TestCase
             'password' => 'StrongPass123!',
             'password_confirmation' => 'StrongPass123!',
             'role' => 'student',
+            'terms_accepted' => true,
+            'terms_version' => 'talentry-terms-v1.0-2026-12-08',
         ];
 
         // 1. Without sending OTP first (expired or non-existent)
@@ -152,6 +158,8 @@ class RegistrationOtpTest extends TestCase
             'password' => 'StrongPass123!',
             'password_confirmation' => 'StrongPass123!',
             'role' => 'student',
+            'terms_accepted' => true,
+            'terms_version' => 'talentry-terms-v1.0-2026-12-08',
         ]);
 
         $response->assertStatus(201)
@@ -184,6 +192,8 @@ class RegistrationOtpTest extends TestCase
             'password' => 'EnterprisePass999!',
             'password_confirmation' => 'EnterprisePass999!',
             'role' => 'company',
+            'terms_accepted' => true,
+            'terms_version' => 'talentry-terms-v1.0-2026-12-08',
         ]);
 
         $response->assertStatus(201)

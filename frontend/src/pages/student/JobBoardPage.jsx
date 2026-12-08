@@ -228,7 +228,9 @@ export default function JobBoardPage() {
                       ? `Contract (${row.contract_duration} months)`
                       : row.employment_type.replace('_', ' ')}
                   </span>
-                  {row.my_application_status === 'hired' ? (
+                  {row.my_application_status === 'withdrawn' ? (
+                    <span className="job-card-status open">Withdrawn · Apply again</span>
+                  ) : row.my_application_status === 'hired' ? (
                     <span className="job-card-status hired">Hired</span>
                   ) : row.my_application_status === 'interviewing' ? (
                     <span className="job-card-status interviewing">Interviewing</span>
@@ -261,7 +263,7 @@ export default function JobBoardPage() {
                 </div>
 
                 <div className="job-card-footer">
-                  <span>{row.has_applied ? 'View details' : 'Apply now'}</span>
+                  <span>{row.my_application_status === 'withdrawn' ? 'Apply again' : row.has_applied ? 'View details' : 'Apply now'}</span>
                   <span aria-hidden="true">→</span>
                 </div>
               </button>

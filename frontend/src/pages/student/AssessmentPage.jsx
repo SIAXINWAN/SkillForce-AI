@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
@@ -10,17 +11,40 @@ const loadSkillCamRunner = () => import('../../components/skillcam/SkillCamRunne
 const loadSkillCamVideoRunner = () => import('../../components/skillcam/SkillCamVideoRunner');
 const SkillCamRunner = lazy(loadSkillCamRunner);
 const SkillCamVideoRunner = lazy(loadSkillCamVideoRunner);
+const SKILLCAM_POLICY_VERSION = 'skillcam-ai-v1.0-2026-12-08';
+
+function InfoIconButton({ label, onClick }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      style={{ width: 20, height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', border: '1px solid #cbd5e1', background: '#fff', color: '#2563eb', padding: 0, cursor: 'pointer', fontSize: 12, fontWeight: 700, lineHeight: 1, flexShrink: 0 }}
+    >
+      i
+    </button>
+  );
+}
 
 export default function AssessmentPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState('');
+  const [openResultInfo, setOpenResultInfo] = useState(null);
   const processingModuleIdsRef = useRef(new Set());
   const [submitError, setSubmitError] = useState('');
   const [active, setActive] = useState(null);
   const [confirmModule, setConfirmModule] = useState(null);
+  const [policyModule, setPolicyModule] = useState(null);
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const [withdrawModule, setWithdrawModule] = useState(null);
   const [confirmFinalSubmit, setConfirmFinalSubmit] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
+  const [consentError, setConsentError] = useState('');
+  const [consentBusy, setConsentBusy] = useState(false);
+  const [withdrawBusy, setWithdrawBusy] = useState(false);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -82,7 +106,7 @@ export default function AssessmentPage() {
         if (isBestPolicy && attemptCount > 1) {
           if (res?.is_new_best) {
             setNotice(
-              `AI scoring complete for "${completedModule.title}": You scored ${latestScore}% — New Best Score!`
+              `AI scoring complete for "${completedModule.title}": You scored ${latestScore}% \u2014 New Best Score!`
             );
           } else {
             setNotice(
@@ -115,6 +139,62 @@ export default function AssessmentPage() {
 
   const error = submitError || (queryError ? parseApiError(queryError).message : '');
 
+  const recordConsentAndContinue = async () => {
+    if (!consentChecked || !policyModule || consentBusy) return;
+    setConsentBusy(true);
+    setConsentError('');
+    try {
+      const response = await client.post(`/student/applications/${id}/skillcam-consent`, { policy_version: SKILLCAM_POLICY_VERSION });
+      const m = policyModule;
+      queryClient.setQueryData(['student-application-assessment', id], (current) => ({
+        ...current,
+        skillcam_consent_at: response.data.data.skillcam_consent_at,
+        skillcam_consent_version: response.data.data.skillcam_consent_version,
+      }));
+      setPolicyModule(null);
+      setConfirmModule(m);
+    } catch (err) {
+      setConsentError(parseApiError(err).message || 'We could not save your consent. Please try again.');
+    } finally {
+      setConsentBusy(false);
+    }
+  };
+
+  const withdrawApplication = async () => {
+    if (withdrawBusy) return;
+    setWithdrawBusy(true);
+    setConsentError('');
+    try {
+      await client.patch(`/student/applications/${id}/withdraw`);
+      await queryClient.invalidateQueries({ queryKey: ['/student/applications'] });
+      await queryClient.invalidateQueries({ queryKey: ['student-application', String(id)] });
+      await queryClient.invalidateQueries({ queryKey: ['student-application-assessment', id] });
+      navigate('/student/applications', { replace: true });
+    } catch (err) {
+      setConsentError(parseApiError(err).message || 'We could not withdraw this application. Please try again.');
+    } finally {
+      setWithdrawBusy(false);
+    }
+  };
+
+  const requestWithdraw = () => {
+    setWithdrawModule(policyModule);
+    setPolicyModule(null);
+    setConfirmWithdraw(true);
+    setConsentError('');
+  };
+
+  const cancelWithdrawConfirmation = () => {
+    setConfirmWithdraw(false);
+    setPolicyModule(withdrawModule);
+  };
+
+  const startAssessment = () => {
+    if (!confirmModule) return;
+    setActive(confirmModule);
+    setConfirmModule(null);
+  };
+
   const handleCompleted = (payload) => {
     const r = payload.result;
     const isVlmProcessing =
@@ -133,7 +213,7 @@ export default function AssessmentPage() {
       );
     } else if (isVlmProcessing) {
       setNotice(
-        'Video demonstration uploaded! Gemini Video AI is analyzing your recording — your score will appear automatically in a few seconds.' +
+        'Video demonstration uploaded! Gemini Video AI is analyzing your recording \u2014 your score will appear automatically in a few seconds.' +
           (payload.assessment_complete
             ? ' All required modules are submitted.'
             : ' Complete all required modules to finish your assessment.')
@@ -152,7 +232,7 @@ export default function AssessmentPage() {
 
   if (loading || queryError || !data) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !data)} error={(queryError ? parseApiError(queryError).message : '') || 'Assessment not found.'} onRetry={load} />;
 
-  const closed = Boolean(data.assessments_locked) || ['interviewing', 'hired', 'rejected'].includes(data.application_status);
+  const closed = Boolean(data.assessments_locked) || ['interviewing', 'hired', 'rejected', 'withdrawn'].includes(data.application_status);
   const isSubmitted = Boolean(data.assessments_submitted_at);
   const canFinalSubmit = Boolean(data.assessment_complete) && !closed && !isSubmitted;
 
@@ -187,6 +267,22 @@ export default function AssessmentPage() {
     );
   }
 
+  const toggleInfoPopover = (event, details) => {
+    event.stopPropagation();
+    if (openResultInfo?.id === details.id && openResultInfo?.kind === details.kind) {
+      setOpenResultInfo(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const width = details.kind === 'review' ? 320 : 290;
+    const estimatedHeight = details.kind === 'review' ? 230 : 190;
+    const left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.right - width));
+    const top = rect.top > estimatedHeight + 20
+      ? rect.top - estimatedHeight - 10
+      : Math.min(window.innerHeight - estimatedHeight - 12, rect.bottom + 10);
+    setOpenResultInfo({ ...details, position: { top: Math.max(12, top), left } });
+  };
+
   const columns = [
     {
       key: 'name',
@@ -200,7 +296,7 @@ export default function AssessmentPage() {
               style={{
                 fontSize: '11px',
                 fontWeight: 600,
-                color: r.is_required ? '#1d4ed8' : '#64748b',
+                color: r.is_required ? '#dc2626' : '#64748b',
                 whiteSpace: 'nowrap',
               }}
             >
@@ -263,7 +359,7 @@ export default function AssessmentPage() {
               border: `1px solid ${isSingle ? '#cbd5e1' : isBest ? '#86efac' : '#fde68a'}`,
             }}
           >
-            {isSingle ? '1 Attempt Only' : isBest ? '🏆 Retakes (Best Score)' : '⚠️ Retakes (Last Score)'}
+            {isSingle ? '1 Attempt Only' : isBest ? 'Retakes (Best Score)' : 'Retakes (Last Score)'}
           </span>
         );
       },
@@ -277,12 +373,15 @@ export default function AssessmentPage() {
         }
         if (r.result.vlm_status === 'pending_review') {
           return (
-            <span
-              className="badge"
-              style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fcd34d' }}
-            >
-              Pending Manual Review
-            </span>
+            <div style={{ width: '100%', minWidth: 150, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 20px', alignItems: 'center', gap: 8 }}>
+              <span className="badge whitespace-nowrap" style={{ justifySelf: 'start', background: '#fffbeb', color: '#b45309', border: '1px solid #fcd34d', whiteSpace: 'nowrap' }}>
+                Pending Review
+              </span>
+              <InfoIconButton
+                label="Why is this pending review?"
+                onClick={(event) => toggleInfoPopover(event, { id: r.id, kind: 'review', title: r.name, canRetake: (r.attempt_limit ?? 'one') !== 'one' && !closed })}
+              />
+            </div>
           );
         }
         if (r.result.vlm_status === 'processing') {
@@ -294,39 +393,28 @@ export default function AssessmentPage() {
         const bestScore = r.result.best_score ?? r.result.skillcam_score;
         const latestScore = r.result.latest_score ?? r.result.skillcam_score;
 
-        if (isBestPolicy && attemptCount > 1) {
-          return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <Badge status={r.result.passed ? 'passed' : 'failed'} />
-                <span style={{ fontWeight: 600 }}>Best: {bestScore}%</span>
-                {r.result.is_new_best && (
-                  <span
-                    style={{
-                      fontSize: '10.5px',
-                      fontWeight: 700,
-                      padding: '1px 6px',
-                      borderRadius: 4,
-                      background: '#dcfce7',
-                      color: '#15803d',
-                      border: '1px solid #86efac',
-                    }}
-                  >
-                    New Best!
-                  </span>
-                )}
-              </div>
-              <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                Latest: {latestScore}% (Attempt #{attemptCount})
-              </span>
-            </div>
-          );
-        }
-
         return (
-          <>
-            <Badge status={r.result.passed ? 'passed' : 'failed'} /> {r.result.skillcam_score}%
-          </>
+          <div style={{ width: '100%', minWidth: 150, display: 'grid', gridTemplateColumns: isBestPolicy ? 'minmax(0, 1fr) 20px' : 'minmax(0, 1fr)', alignItems: 'center', gap: 8 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' }}>
+              <Badge status={r.result.passed ? 'passed' : 'failed'} />
+              <span className="font-bold text-slate-900">{r.result.skillcam_score}%</span>
+            </span>
+            {isBestPolicy && (
+              <InfoIconButton
+                label="View best score details"
+                onClick={(event) => toggleInfoPopover(event, {
+                  id: r.id,
+                  kind: 'score',
+                  title: r.name,
+                  rule: isBestPolicy ? 'Best Score' : 'Last Score',
+                  bestScore,
+                  latestScore,
+                  attemptCount,
+                  isNewBest: Boolean(r.result.is_new_best),
+                })}
+              />
+            )}
+          </div>
         );
       },
     },
@@ -356,7 +444,11 @@ export default function AssessmentPage() {
                     console.warn('SkillCam model preload failed; it will load when the assessment opens.', err);
                   });
               }
-              setConfirmModule(r);
+              const hasCurrentConsent = data.skillcam_consent_version === SKILLCAM_POLICY_VERSION && Boolean(data.skillcam_consent_at);
+              setConsentChecked(false);
+              setConsentError('');
+              if (hasCurrentConsent) setConfirmModule(r);
+              else setPolicyModule(r);
             }}
           >
             {closed && !r.result ? 'Closed' : singleAttempt && r.result ? 'Completed' : r.result ? 'Retake' : 'Start'}
@@ -397,7 +489,7 @@ export default function AssessmentPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <div>
               <strong style={{ color: '#166534', fontSize: 14.5 }}>
-                ✓ Assessment Submitted &amp; Locked
+                &#10003; Assessment Submitted &amp; Locked
               </strong>
               <div style={{ fontSize: 13, color: '#15803d', marginTop: 2 }}>
                 Your final SkillCam scores have been sent to the employer. Retakes are now locked.
@@ -473,11 +565,7 @@ export default function AssessmentPage() {
           onClose={() => setConfirmFinalSubmit(false)}
           actions={
             <>
-              <Button
-                variant="primary"
-                onClick={() => finalSubmitMutation.mutate()}
-                disabled={finalSubmitMutation.isPending}
-              >
+              <Button variant="primary" onClick={() => finalSubmitMutation.mutate()} disabled={finalSubmitMutation.isPending}>
                 {finalSubmitMutation.isPending ? 'Submitting...' : 'Confirm & Lock Scores'}
               </Button>
             </>
@@ -492,30 +580,60 @@ export default function AssessmentPage() {
         </Modal>
       )}
 
-      {/* Confirmation & Instruction Dialog before starting */}
-      {confirmModule && (
+      {/* Ask for SkillCam video consent once per application and policy version */}
+      {policyModule && (
         <Modal
-          title={`Ready to start: ${confirmModule.name}`}
-          onClose={() => setConfirmModule(null)}
-          onConfirm={() => {
-            const m = confirmModule;
-            setConfirmModule(null);
-            setActive(m);
-          }}
-          confirmText="▶ I'm Ready — Open Camera"
-          confirmVariant="primary"
+          title="Privacy & AI Assessment Consent"
+          onClose={() => setPolicyModule(null)}
           actions={
             <>
-              <Button onClick={() => setConfirmModule(null)}>Cancel</Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  const m = confirmModule;
-                  setConfirmModule(null);
-                  setActive(m);
-                }}
-              >
-                ▶ I&apos;m Ready — Open Camera
+              <Button variant="danger" onClick={requestWithdraw} disabled={withdrawBusy || consentBusy}>
+                Withdraw Application
+              </Button>
+              <Button onClick={() => setPolicyModule(null)} disabled={consentBusy}>Back</Button>
+              <Button variant="primary" onClick={recordConsentAndContinue} disabled={!consentChecked || consentBusy || withdrawBusy}>
+                {consentBusy ? 'Saving...' : 'Agree & Continue'}
+              </Button>
+            </>
+          }
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ padding: '12px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, color: '#1e3a8a', fontSize: 13, lineHeight: 1.55 }}>
+              <strong>Privacy &amp; AI Assessment Notice</strong>
+              <ul style={{ margin: '7px 0 0', paddingLeft: 19 }}>
+                <li>Your video and selected frames will be uploaded for this practical assessment. Depending on the assessment configuration, video or frames may be processed by Google Gemini and other service providers acting for Talentry.</li>
+                <li>AI scores and confidence values are advisory only. The hiring company reviews your application and makes the final hiring decision.</li>
+                <li>Your camera starts only after you agree and continue to the assessment. If you do not agree, you may withdraw this application or apply for another job without a SkillCam requirement.</li>
+              </ul>
+            </div>
+            <details style={{ fontSize: 12.5, color: '#475569', lineHeight: 1.55 }}>
+              <summary style={{ cursor: 'pointer', color: '#1d4ed8', fontWeight: 600 }}>Read the full policy summary</summary>
+              <div style={{ padding: '8px 4px 0' }}>
+                <p>Talentry uses your application details, assessment recording, selected frames, and assessment outputs to operate the assessment and let the hiring company review your application. Video is uploaded to Talentry and may be processed by Google Gemini, depending on the assessment configuration.</p>
+                <p>AI results can be inaccurate or incomplete and are not a hiring decision. The hiring company is responsible for human review and the final decision.</p>
+                <p>If you do not agree, withdraw this application while it is still under review. Talentry currently does not promise another assessment method; you can apply for another job without a SkillCam requirement. Withdrawing consent later stops future processing that relies on it where feasible, but does not undo prior processing.</p>
+                <p>Talentry retains recordings and results for as long as needed for assessment, recruitment review, service operation, credential verification, and applicable legal obligations. You may request access, correction, consent withdrawal, or deletion through Talentry&apos;s published privacy contact details.</p>
+              </div>
+            </details>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 13, lineHeight: 1.5, color: '#334155', cursor: 'pointer' }}>
+              <input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} style={{ marginTop: 3, flexShrink: 0 }} />
+              <span>I have read the Privacy &amp; AI Assessment Policy and agree to the processing of my assessment video and selected frames as described above.</span>
+            </label>
+            {consentError && <Alert variant="error">{consentError}</Alert>}
+          </div>
+        </Modal>
+      )}
+
+      {/* Assessment instructions shown each time; privacy consent is handled separately above. */}
+      {confirmModule && (
+        <Modal
+          title={`Review before you start: ${confirmModule.name}`}
+          onClose={() => setConfirmModule(null)}
+          actions={
+            <>
+              <Button onClick={() => setConfirmModule(null)} disabled={withdrawBusy}>Back</Button>
+              <Button variant="primary" onClick={startAssessment} disabled={withdrawBusy}>
+                Open Camera
               </Button>
             </>
           }
@@ -574,7 +692,7 @@ export default function AssessmentPage() {
                       fontSize: '13px',
                     }}
                   >
-                    🔒 1 Single Attempt Only
+                    1 Single Attempt Only
                   </span>
                   <div style={{ fontSize: '12px', color: '#64748b', marginTop: 4 }}>
                     Once submitted, your result cannot be retaken. Make sure you are fully ready.
@@ -594,7 +712,7 @@ export default function AssessmentPage() {
                       boxShadow: '0 2px 4px rgba(22, 163, 74, 0.25)',
                     }}
                   >
-                    🏆 Retakes Keep Best Score
+                    Retakes Keep Best Score
                   </span>
                   <div style={{ fontSize: '12px', color: '#15803d', marginTop: 4, fontWeight: 600 }}>
                     You can practice and retake freely. The system will ALWAYS keep your highest passing score!
@@ -614,7 +732,7 @@ export default function AssessmentPage() {
                       boxShadow: '0 2px 4px rgba(217, 119, 6, 0.25)',
                     }}
                   >
-                    ⚠️ Retakes Use Last Attempt Score
+                    Retakes Use Last Attempt Score
                   </span>
                   <div style={{ fontSize: '12px', color: '#b45309', marginTop: 4, fontWeight: 600 }}>
                     Notice: Each new attempt will overwrite your previous score with your newest result.
@@ -624,10 +742,71 @@ export default function AssessmentPage() {
             </div>
 
             <div style={{ fontSize: '12.5px', color: '#475569', lineHeight: 1.5 }}>
-              💡 Once you click <strong>&quot;Open Camera&quot;</strong>, the camera will initialize and display a 3-second countdown before recording. Ensure good lighting and stand clearly within the camera frame.
+              Once you click <strong>&quot;Open Camera&quot;</strong>, the camera will initialize and display a 3-second countdown before recording. Ensure good lighting and stand clearly within the camera frame.
             </div>
           </div>
         </Modal>
+      )}
+
+      {confirmWithdraw && (
+        <Modal
+          title="Confirm Application Withdrawal"
+          onClose={cancelWithdrawConfirmation}
+          actions={
+            <>
+              <Button onClick={cancelWithdrawConfirmation} disabled={withdrawBusy}>Keep Application</Button>
+              <Button variant="danger" onClick={withdrawApplication} disabled={withdrawBusy}>
+                {withdrawBusy ? 'Withdrawing...' : 'Confirm Withdrawal'}
+              </Button>
+            </>
+          }
+        >
+          <p style={{ margin: '0 0 10px', color: '#334155', lineHeight: 1.55 }}>
+            Withdraw this application? The company will be notified and the application will be marked as withdrawn.
+          </p>
+          <p style={{ margin: 0, color: '#64748b', fontSize: 13, lineHeight: 1.5 }}>
+            You can apply again later. If the role requires SkillCam, you will be asked for video-processing consent again before starting an assessment.
+          </p>
+          {consentError && <Alert variant="error" style={{ marginTop: 12 }}>{consentError}</Alert>}
+        </Modal>
+      )}
+      {openResultInfo && createPortal(
+        <>
+          <div aria-hidden="true" onMouseDown={() => setOpenResultInfo(null)} style={{ position: 'fixed', inset: 0, zIndex: 1090, background: 'transparent' }} />
+          <div
+            role="dialog"
+            aria-label={openResultInfo.kind === 'review' ? 'Pending review information' : 'Score details'}
+            onMouseDown={(event) => event.stopPropagation()}
+            style={{ position: 'fixed', zIndex: 1091, top: openResultInfo.position.top, left: openResultInfo.position.left, width: openResultInfo.kind === 'review' ? 320 : 290, maxWidth: 'calc(100vw - 24px)', maxHeight: '70vh', overflowY: 'auto', padding: 16, border: '1px solid #cbd5e1', borderRadius: 10, background: '#fff', boxShadow: '0 12px 30px rgba(15,23,42,.18)', color: '#334155', textAlign: 'left' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 10 }}>
+              <strong style={{ color: '#0f172a', fontSize: 14 }}>{openResultInfo.kind === 'review' ? 'About this review' : openResultInfo.title || 'Attempt Details'}</strong>
+              <button type="button" aria-label="Close information" onClick={() => setOpenResultInfo(null)} style={{ border: 0, background: 'transparent', color: '#64748b', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
+            </div>
+            {openResultInfo.kind === 'review' ? (
+              <>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>The video was saved, but the AI could not produce a reliable score this time. The company can review this attempt manually.</p>
+                <div style={{ marginTop: 10, padding: '9px 10px', borderRadius: 7, background: '#eff6ff', color: '#1e40af', fontSize: 12.5, lineHeight: 1.45 }}>
+                  {openResultInfo.canRetake
+                    ? 'You can try this assessment again using Retake. If AI scoring succeeds, the attempt rule shown in the table determines which score is kept.'
+                    : 'If another attempt is available, you can try again. Otherwise, the company will review this attempt.'}
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ padding: '9px 10px', borderRadius: 7, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 12.5, lineHeight: 1.45 }}>
+                  <strong>Scoring rule:</strong> {openResultInfo.rule}. {openResultInfo.rule === 'Best Score' ? 'Your highest score across attempts is kept.' : 'Your most recent score is used.'}
+                </div>
+                <div style={{ display: 'grid', gap: 7, marginTop: 10, fontSize: 13 }}>
+                  {openResultInfo.rule === 'Best Score' && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span style={{ color: '#64748b' }}>Best score</span><strong>{openResultInfo.bestScore}%</strong></div>}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span style={{ color: '#64748b' }}>Latest attempt</span><strong>{openResultInfo.latestScore}% (#{openResultInfo.attemptCount})</strong></div>
+                </div>
+                {openResultInfo.isNewBest && <div style={{ marginTop: 10, color: '#15803d', fontSize: 12.5, fontWeight: 600 }}>This attempt set a new best score.</div>}
+              </>
+            )}
+          </div>
+        </>,
+        document.body,
       )}
     </>
   );

@@ -23,12 +23,20 @@ export function companyCandidatesQuery(selectedJob = '', status = '', search = '
   };
 }
 
-export function studentTasksQuery(page = 1, search = '', status = '') {
+export function studentTasksQuery(page = 1, search = '', status = '', companyId = '') {
   return {
-    queryKey: ['student-tasks', { page, search, status }],
+    queryKey: ['student-tasks', { page, search, status, companyId }],
     queryFn: async () => (await client.get('/student/tasks', {
-      params: { page, search, status },
+      params: { page, search, status, company_id: companyId || undefined },
     })).data.data,
+  };
+}
+
+export function studentWorkCompaniesQuery() {
+  return {
+    queryKey: ['student-work-companies'],
+    queryFn: async () => (await client.get('/student/work-companies')).data.data || [],
+    staleTime: 3 * 60 * 1000,
   };
 }
 

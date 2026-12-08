@@ -61,10 +61,30 @@ export default function ApplicationListPage() {
     state: { application: row },
   });
 
+  const hasAssessmentModules = (row) => {
+    if (typeof row.job?.has_assessment_modules === 'boolean') return row.job.has_assessment_modules;
+    if (typeof row.job?.assessment_modules_count === 'number') return row.job.assessment_modules_count > 0;
+    if (typeof row.has_assessment === 'boolean') return row.has_assessment;
+    if (typeof row.job?.has_assessment === 'boolean') return row.job.has_assessment;
+    if (Array.isArray(row.job?.assessment_modules)) return row.job.assessment_modules.length > 0;
+    if (typeof row.assessment_modules_count === 'number') return row.assessment_modules_count > 0;
+    return false;
+  };
+
   const renderSkillCamAssessment = (row) => {
     const score = row.overall_score ?? row.skillcam_score ?? row.assessment_score ?? null;
+    const isProcessing = row.vlm_status === 'processing';
     const isPendingReview = row.assessment_status === 'pending_review' || row.vlm_status === 'pending_review';
-    const isSubmitted = Boolean(row.assessment_submitted_at || row.assessment_complete);
+    const isSubmitted = Boolean(row.assessments_submitted_at || row.assessment_submitted_at || row.assessment_complete);
+    const hasAssessment = hasAssessmentModules(row);
+
+    if (isProcessing) {
+      return (
+        <span className="badge" style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>
+          AI Processing
+        </span>
+      );
+    }
 
     if (isPendingReview) {
       return (
@@ -89,17 +109,36 @@ export default function ApplicationListPage() {
     }
 
     if (isSubmitted) {
-      return <Badge status="pending" />;
+      return (
+        <span
+          className="badge"
+          style={{ background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}
+        >
+          Submitted
+        </span>
+      );
     }
 
-    return (
-      <span
-        className="badge"
-        style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}
-      >
-        Action Required
-      </span>
-    );
+    if (row.assessments_locked) {
+      return <span style={{ color: '#64748b', fontSize: 13 }}>Closed / Expired</span>;
+    }
+
+    if (row.status === 'pending' && hasAssessment) {
+      return (
+        <span
+          className="badge"
+          style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}
+        >
+          Action Required
+        </span>
+      );
+    }
+
+    if (!hasAssessment) {
+      return <span style={{ color: '#94a3b8', fontSize: 13 }}>No Assessment</span>;
+    }
+
+    return <span style={{ color: '#64748b', fontSize: 13 }}>-</span>;
   };
 
   return (
@@ -198,7 +237,13 @@ export default function ApplicationListPage() {
                 key: 'actions',
                 header: 'Actions',
                 render: (row) => {
-                  const needsAssessment = !row.assessment_submitted_at && !row.assessment_complete && row.status !== 'rejected' && row.status !== 'hired';
+                  const needsAssessment =
+                    row.status === 'pending' &&
+                    !row.assessments_locked &&
+                    hasAssessmentModules(row) &&
+                    !row.assessments_submitted_at &&
+                    !row.assessment_submitted_at &&
+                    !row.assessment_complete;
                   return (
                     <Button
                       size="sm"

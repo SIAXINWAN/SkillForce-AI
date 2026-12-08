@@ -40,10 +40,14 @@ If the setup is successful, you will see the **SkillForce-AI Login Page**.
 1. Click **Start All** in Laragon.
 2. Terminal 1: `cd backend` → `php artisan serve`
 3. Terminal 2: `cd frontend` → `npm run dev`
+4. Terminal 3: `cd backend` → `php artisan queue:work database --queue=default --timeout=600 --tries=3`
+
+Keep the queue worker running while using SkillCam. Video evaluations are stored in the database queue and continue after the student leaves or closes the assessment page. Reopening the page reloads the saved status and result.
 
 ## Common Issues
 
 - **Frontend shows Network Error:** The backend `php artisan serve` is not running.
+- **SkillCam stays on Processing:** Make sure Terminal 3's Laravel queue worker is running; the browser does not perform the video evaluation.
 - **Backend errors after pulling updates:** Run `composer install` and `php artisan migrate`.
 - **Frontend errors after pulling updates:** Run `npm install`.
 

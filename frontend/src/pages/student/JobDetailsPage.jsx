@@ -147,7 +147,10 @@ export default function JobDetailsPage() {
   const appStatus = job.my_application_status;
   const isRejected = appStatus === 'rejected';
   const isHired = appStatus === 'hired';
-  const statusBadge = isHired
+  const canReapplyAfterWithdrawal = appStatus === 'withdrawn';
+  const statusBadge = canReapplyAfterWithdrawal
+    ? { cls: 'badge-gray', label: 'Withdrawn' }
+    : isHired
     ? { cls: 'badge-green', label: 'Hired' }
     : appStatus === 'interviewing'
       ? { cls: 'badge-purple', label: 'Interviewing' }
@@ -321,7 +324,7 @@ export default function JobDetailsPage() {
             ) : (
               <Button
                 variant="primary"
-                disabled={job.has_applied}
+                disabled={job.has_applied && !canReapplyAfterWithdrawal}
                 onClick={() => setOpen(true)}
                 style={{
                   width: 'auto',
@@ -332,7 +335,7 @@ export default function JobDetailsPage() {
                   flexShrink: 0,
                 }}
               >
-                {job.has_applied ? 'Already Applied' : 'Apply Now'}
+                {canReapplyAfterWithdrawal ? 'Apply Again' : job.has_applied ? 'Already Applied' : 'Apply Now'}
               </Button>
             )}
           </div>

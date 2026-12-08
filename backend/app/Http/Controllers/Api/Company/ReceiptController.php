@@ -75,16 +75,15 @@ class ReceiptController extends Controller
             return $this->error('No receipt file found.', 404);
         }
 
-        $path = Storage::disk('public')->path($receipt->receipt_file);
-
-        if (!file_exists($path)) {
+        $disk = Storage::disk(Storage::disk('private')->exists($receipt->receipt_file) ? 'private' : 'public');
+        if (!$disk->exists($receipt->receipt_file)) {
             return $this->error('Receipt file not found on disk.', 404);
         }
 
         $ext = pathinfo($receipt->receipt_file, PATHINFO_EXTENSION);
         $filename = "task_{$receipt->assignment_id}_receipt_{$receipt->id}." . $ext;
 
-        return response()->download($path, $filename, [
+        return $disk->download($receipt->receipt_file, $filename, [
             'Access-Control-Expose-Headers' => 'Content-Disposition',
         ]);
     }

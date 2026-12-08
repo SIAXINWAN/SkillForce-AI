@@ -29,6 +29,8 @@ class RegisterRequest extends FormRequest
             ],
             'role' => ['required', 'in:student,company'],
             'company_name' => ['required_if:role,company', 'nullable', 'string', 'min:2', 'max:150'],
+            'terms_accepted' => ['required', 'accepted'],
+            'terms_version' => ['required', 'in:talentry-terms-v1.0-2026-12-08'],
         ];
     }
 

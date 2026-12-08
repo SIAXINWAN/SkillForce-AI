@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export default function DelayedRouteFallback({ delay = 150 }) {
+export default function DelayedRouteFallback({ delay = 350 }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setVisible(true), delay);

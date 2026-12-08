@@ -15,25 +15,42 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApplicationController extends Controller
 {
+    private const SKILLCAM_POLICY_VERSION = 'skillcam-ai-v1.0-2026-12-08';
+
     // POST /student/jobs/{id}/apply (JSON, or multipart when a resume is attached)
     public function store(ApplicationApplyRequest $request, string $id): JsonResponse
     {
         $job = JobVacancy::open()->findOrFail($id);
 
-        try {
-            $application = Application::create([
-                'job_vacancy_id' => $job->id,
-                'student_id' => $request->user()->id,
+        $existingApplication = Application::where('job_vacancy_id', $job->id)
+            ->where('student_id', $request->user()->id)
+            ->first();
+
+        if ($existingApplication?->status === 'withdrawn') {
+            $existingApplication->update([
                 'status' => 'pending',
                 'cover_note' => $request->validated('cover_note'),
+                'skillcam_consent_at' => null,
+                'skillcam_consent_version' => null,
             ]);
-        } catch (UniqueConstraintViolationException) {
-            return $this->error('You have already applied for this job.', 422);
+            $application = $existingApplication->fresh();
+        } else {
+            try {
+                $application = Application::create([
+                    'job_vacancy_id' => $job->id,
+                    'student_id' => $request->user()->id,
+                    'status' => 'pending',
+                    'cover_note' => $request->validated('cover_note'),
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                return $this->error('You have already applied for this job.', 422);
+            }
         }
 
         if ($file = $request->file('resume')) {
@@ -96,6 +113,60 @@ class ApplicationController extends Controller
         $application = $request->user()->applications()->findOrFail($id);
 
         return $this->success($this->transform($application));
+    }
+
+    public function recordSkillCamConsent(Request $request, string $id): JsonResponse
+    {
+        $data = $request->validate([
+            'policy_version' => ['required', 'in:'.self::SKILLCAM_POLICY_VERSION],
+        ]);
+        $application = $request->user()->applications()->with('jobVacancy.assessmentModules')->findOrFail($id);
+
+        if (! in_array($application->status, ['pending', 'hold_kiv'], true) || $application->isClosingDatePassed()) {
+            return $this->error('Consent cannot be recorded because this application is no longer accepting assessments.', 422);
+        }
+        if ($application->jobVacancy?->assessmentModules->isEmpty()) {
+            return $this->error('This job does not require a SkillCam assessment.', 422);
+        }
+
+        $application->update([
+            'skillcam_consent_at' => now(),
+            'skillcam_consent_version' => $data['policy_version'],
+        ]);
+
+        return $this->success([
+            'skillcam_consent_at' => $application->skillcam_consent_at->toISOString(),
+            'skillcam_consent_version' => $application->skillcam_consent_version,
+        ], 'SkillCam assessment consent recorded');
+    }
+
+    public function withdraw(Request $request, string $id): JsonResponse
+    {
+        $application = $request->user()->applications()->with('jobVacancy')->findOrFail($id);
+
+        if (! in_array($application->status, ['pending', 'hold_kiv'], true)) {
+            return $this->error('This application can no longer be withdrawn.', 422);
+        }
+        $previousStatus = $application->status;
+        DB::transaction(function () use ($application, $previousStatus, $request) {
+            $application->update([
+                'status' => 'withdrawn',
+                'skillcam_consent_at' => null,
+                'skillcam_consent_version' => null,
+            ]);
+            $application->events()->create([
+                'type' => 'application_withdrawn',
+                'from_status' => $previousStatus,
+                'to_status' => 'withdrawn',
+                'title' => 'Application Withdrawn by Candidate',
+                'message' => "{$application->student?->name} withdrew their application for {$application->jobVacancy?->title}.",
+                'notify_company' => true,
+                'notify_student' => true,
+                'changed_by' => $request->user()->id,
+            ]);
+        });
+
+        return $this->success($this->transform($application), 'Application withdrawn');
     }
 
     // POST /student/applications/{id}/resume (add or replace, only while the application is under review)

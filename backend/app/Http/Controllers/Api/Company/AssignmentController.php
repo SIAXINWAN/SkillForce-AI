@@ -55,6 +55,10 @@ class AssignmentController extends Controller
         }
 
         $data = $request->safe()->only(['title', 'details', 'dispatch_date', 'dispatch_notes']);
+        $normalizedTitle = trim((string) ($data['title'] ?? ''));
+        if ($order->assignments()->whereRaw('LOWER(title) = ?', [mb_strtolower($normalizedTitle)])->exists()) {
+            return $this->error('An assignment with this title already exists in this order.', 422);
+        }
 
         $assignment = $order->assignments()->create([
             ...$data,

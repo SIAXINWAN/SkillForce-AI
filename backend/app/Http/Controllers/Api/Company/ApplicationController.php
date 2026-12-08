@@ -80,6 +80,9 @@ class ApplicationController extends Controller
         if ($application->status === 'hired') {
             return $this->error('A hired application can no longer be changed.', 422);
         }
+        if ($application->status === 'withdrawn') {
+            return $this->error('A withdrawn application can no longer be changed.', 422);
+        }
 
         $data = $request->validated();
         $oldStatus = $application->status;
@@ -164,7 +167,7 @@ class ApplicationController extends Controller
 
             // Hired students automatically become workers of the company
             if ($newStatus === 'hired') {
-                Worker::firstOrCreate(
+                $worker = Worker::firstOrCreate(
                     ['company_id' => $job->company_id, 'student_id' => $application->student_id],
                     [
                         'application_id' => $application->id,
@@ -174,6 +177,15 @@ class ApplicationController extends Controller
                         'start_date' => today(),
                     ]
                 );
+
+                // A new position or rehire at this company reactivates the single company worker.
+                if (! $worker->wasRecentlyCreated) {
+                    $worker->update([
+                        'status' => 'active',
+                        'employment_type' => $job->employment_type,
+                        'application_id' => $application->id,
+                    ]);
+                }
             }
         });
 
@@ -376,27 +388,6 @@ class ApplicationController extends Controller
             'assessmentResults.assessmentModule',
             'events' => fn ($q) => $q->latest('id'),
         ]);
-
-        // Self-healing check: if any result is stuck in 'processing' for > 10s, execute and finalize
-        foreach ($application->assessmentResults as $r) {
-            if (
-                ($r->raw_result['vlm_status'] ?? null) === 'processing'
-                && ($r->raw_result['inference_status'] ?? null) !== 'queued'
-            ) {
-                $completedAt = $r->completed_at ? \Carbon\Carbon::parse($r->completed_at) : null;
-                if ($completedAt && $completedAt->diffInSeconds(now()) >= 10) {
-                    \App\Jobs\ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
-                        $r->id,
-                        $r->assessment_module_id,
-                        $r->raw_result['keyframes_payload'] ?? [],
-                        $r->raw_result['metrics'] ?? ['score' => $r->skillcam_score, 'passed' => $r->passed],
-                        $r->raw_result['keyframe_urls'] ?? [],
-                        $r->raw_result['video_path'] ?? null
-                    );
-                }
-            }
-        }
-        $application->refresh();
 
         $data = (new ApplicationResource($application))->resolve();
         $data['has_other_active_full_time_employment'] = $this->hasOtherActiveFullTimeEmployment($application);
