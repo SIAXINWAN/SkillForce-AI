@@ -224,6 +224,7 @@ export default function ApplicantDetailsPage() {
   const [targetStage, setTargetStage] = useState(null);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [modalError, setModalError] = useState('');
+  const [fullTimeConflictAcknowledged, setFullTimeConflictAcknowledged] = useState(false);
   const [interviewAt, setInterviewAt] = useState('');
   const [interviewDetails, setInterviewDetails] = useState('');
 
@@ -394,6 +395,7 @@ export default function ApplicantDetailsPage() {
   const requestStatusChange = (newStatus) => {
     if (awaitingFinalAssessment) return;
     setModalError('');
+    setFullTimeConflictAcknowledged(false);
     setTargetStage(newStatus);
     if (newStatus === 'interviewing') {
       if (!interviewAt || new Date(interviewAt).getTime() <= Date.now()) {
@@ -1046,6 +1048,24 @@ export default function ApplicantDetailsPage() {
                 {!awaitingFinalAssessment && status === 'hold_kiv' && 'Candidate is in reserve. You can resume them back to Shortlisted or Review.'}
                 {!awaitingFinalAssessment && status === 'rejected' && 'Application is closed. You can reconsider and reopen review if necessary.'}
               </div>
+              {status === 'interviewing' && data.has_other_active_full_time_employment && (
+                <div
+                  role="status"
+                  style={{
+                    marginTop: 10,
+                    padding: '10px 12px',
+                    background: '#fffbeb',
+                    border: '1px solid #fcd34d',
+                    borderRadius: 8,
+                    color: '#92400e',
+                    fontSize: 13,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <strong>Availability check before making an offer</strong>
+                  <div>This candidate has an active full-time role at another company. Please confirm their availability before hiring.</div>
+                </div>
+              )}
             </div>
 
             {/* Stage Progression Buttons */}
@@ -1226,7 +1246,11 @@ export default function ApplicantDetailsPage() {
               <Button
                 variant={targetStage === 'rejected' ? 'danger' : 'primary'}
                 onClick={confirmStatusChange}
-                disabled={saving}
+                disabled={saving || (
+                  targetStage === 'hired'
+                  && data.has_other_active_full_time_employment
+                  && !fullTimeConflictAcknowledged
+                )}
                 style={{ fontWeight: 700 }}
               >
                 {saving ? 'Updating...' : `Confirm & Move to ${targetStage}`}
@@ -1237,9 +1261,45 @@ export default function ApplicantDetailsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {modalError && <Alert>{modalError}</Alert>}
             {targetStage === 'hired' && data.has_other_active_full_time_employment && (
-              <Alert type="warning">
-                This candidate currently has an active full-time role at another company. Please confirm their availability before proceeding.
-              </Alert>
+              <>
+                <div
+                  role="alert"
+                  style={{
+                    padding: '12px 14px',
+                    background: '#fffbeb',
+                    border: '1px solid #fcd34d',
+                    borderRadius: 8,
+                    color: '#92400e',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <strong>Availability confirmation required</strong>
+                  <div>This candidate has an active full-time role at another company. Confirm their availability before proceeding.</div>
+                </div>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 9,
+                    padding: '10px 12px',
+                    background: '#fff7ed',
+                    border: '1px solid #fed7aa',
+                    borderRadius: 8,
+                    color: '#7c2d12',
+                    fontSize: 13,
+                    lineHeight: 1.45,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={fullTimeConflictAcknowledged}
+                    onChange={(event) => setFullTimeConflictAcknowledged(event.target.checked)}
+                    style={{ marginTop: 3 }}
+                  />
+                  <span>I have confirmed the candidate's availability before making this offer.</span>
+                </label>
+              </>
             )}
 
             <div style={{ padding: '12px 16px', background: targetStage === 'rejected' ? '#fef2f2' : '#f0fdf4', borderRadius: 8, border: `1px solid ${targetStage === 'rejected' ? '#fecdd3' : '#bbf7d0'}` }}>
