@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {preloadStudentRoute} from '../../routes/studentRoutes';
+import {preloadStudentRoute} from '../../utils/preloadStudentRoute';
 import {studentTaskDetailQuery, studentTasksQuery, studentWorkCompaniesQuery} from '../../queries/navigationQueries';
 import {parseApiError} from '../../utils/apiError';
 import {collectSuggestions} from '../../utils/suggestions';

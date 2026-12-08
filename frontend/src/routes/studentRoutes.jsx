@@ -1,6 +1,6 @@
 import lazyRoute from '../utils/lazyRoute';
-import { Navigate, Route } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Route } from 'react-router-dom';
+import WorkerOnlyRoute from './WorkerOnlyRoute';
 const AssessmentPage = lazyRoute(() => import('../pages/student/AssessmentPage'));
 const DashboardPage = lazyRoute(() => import('../pages/common/DashboardPage'));
 const JobBoardPage = lazyRoute(() => import('../pages/student/JobBoardPage'));
@@ -19,29 +19,6 @@ const ApplicationResumePage = lazyRoute(() => import('../pages/student/Applicati
 const SubmitReceiptPage = lazyRoute(() => import('../pages/student/SubmitReceiptPage.jsx'));
 const ReceiptListPage = lazyRoute(() => import('../pages/student/ReceiptListPage.jsx'));
 const ReceiptDetailPage = lazyRoute(() => import('../pages/student/ReceiptDetailPage.jsx'));
-
-function WorkerOnlyRoute({ children }) {
-    const { user } = useAuth();
-    return user?.is_worker ? children : <Navigate to="/student" replace />;
-}
-
-export function preloadStudentRoute(path) {
-    if (path === '/student/applications/:id') return ApplicationDetailsPage.preload();
-    if (path === '/student/jobs/:id') return JobDetailsPage.preload();
-    if (path === '/student/tasks/:id') return TaskDetailPage.preload();
-    const routes = {
-        '/student': DashboardPage,
-        '/student/jobs': JobBoardPage,
-        '/student/applications': ApplicationListPage,
-        '/student/portfolio': PortfolioPage,
-        '/student/tasks': TaskBoardPage,
-        '/student/receipts': ReceiptListPage,
-        '/student/profile': ProfilePage,
-        '/student/notifications': NotificationsPage,
-    };
-    const route = routes[path];
-    return route ? route.preload() : Promise.resolve();
-}
 
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,

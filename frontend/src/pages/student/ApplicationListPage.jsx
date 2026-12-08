@@ -5,7 +5,7 @@ import usePagedList from '../../hooks/usePagedList';
 import { APPLICATION_STATUSES } from '../../utils/options';
 import { formatDate } from '../../utils/format';
 import { Alert, Badge, Button, Card, PageHeader, Pagination, Table, TableFilterBar } from '../../components/ui';
-import { preloadStudentRoute } from '../../routes/studentRoutes';
+import { preloadStudentRoute } from '../../utils/preloadStudentRoute';
 import { studentApplicationQuery } from '../../queries/navigationQueries';
 import { collectSuggestions } from '../../utils/suggestions';
 

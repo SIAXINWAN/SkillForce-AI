@@ -8,7 +8,7 @@ import { MALAYSIA_STATES } from '../../utils/malaysiaLocations';
 import { formatSalaryRange } from '../../utils/salary';
 import { collectSuggestions } from '../../utils/suggestions';
 import { Alert, Button, Card, Input, PageHeader, Pagination, Select } from '../../components/ui';
-import { preloadStudentRoute } from '../../routes/studentRoutes';
+import { preloadStudentRoute } from '../../utils/preloadStudentRoute';
 import { studentJobQuery } from '../../queries/navigationQueries';
 
 export default function JobBoardPage() {

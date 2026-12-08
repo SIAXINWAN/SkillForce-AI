@@ -7,7 +7,7 @@ import { NotificationProvider } from '../../context/NotificationContext';
 import { MENUS } from '../../utils/roles';
 import { preloadAdminRoute } from '../../routes/adminRoutes';
 import { preloadCompanyRoute } from '../../routes/companyRoutes';
-import { preloadStudentRoute } from '../../routes/studentRoutes';
+import { preloadStudentRoute } from '../../utils/preloadStudentRoute';
 import { prefetchNavigationQueries } from '../../utils/prefetchNavigation';
 import Modal from '../ui/Modal';
 import NotificationBell from './NotificationBell';
@@ -303,10 +303,13 @@ export default function AppLayout() {
           {/* Main Navigation Menu (Includes Account -> My Profile) */}
           <div className="sidebar-nav">
             {(() => {
-              let currentSection = null;
-              return menuItems.map((m, idx) => {
+              const entries = menuItems.map((m, idx) => ({
+                m,
+                idx,
+                currentSection: menuItems.slice(0, idx + 1).reverse().find((item) => item.section)?.section ?? null,
+              }));
+              return entries.map(({ m, idx, currentSection }) => {
               if (m.section) {
-                currentSection = m.section;
                 const isSectionCollapsed = Boolean(collapsedSections[m.section]);
                 return collapsed ? (
                   <div key={`sec-${idx}`} className="sidebar-divider" />
