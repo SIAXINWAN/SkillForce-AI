@@ -36,6 +36,7 @@ export default function usePagedList(url, initialFilters = {}, options = {}) {
   return {
     items: data?.items || [],
     pagination: data?.pagination || null,
+    responseData: data || null,
     filters,
     loading: isLoading, // Only true on very first load when no cached data exists!
     isFetching,

@@ -165,6 +165,38 @@ class M2JobApplicationAndReviewTest extends TestCase
             ->assertJsonPath('data.status', 'pending');
     }
 
+    public function test_student_application_status_counts_are_complete_and_include_hold_in_pending(): void
+    {
+        $statuses = ['pending', 'hold_kiv', 'shortlisted', 'interviewing', 'hired', 'rejected', 'withdrawn'];
+
+        foreach ($statuses as $index => $status) {
+            $job = $this->job;
+            if ($index > 0) {
+                $job = $this->job->replicate();
+                $job->title = "Junior Solar Technician {$index}";
+                $job->save();
+            }
+
+            Application::create([
+                'job_vacancy_id' => $job->id,
+                'student_id' => $this->student->id,
+                'status' => $status,
+            ]);
+        }
+
+        Sanctum::actingAs($this->student);
+
+        $this->getJson('/api/student/applications?status=shortlisted')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.status_counts.pending', 2)
+            ->assertJsonPath('data.status_counts.shortlisted', 1)
+            ->assertJsonPath('data.status_counts.interviewing', 1)
+            ->assertJsonPath('data.status_counts.hired', 1)
+            ->assertJsonPath('data.status_counts.rejected', 1)
+            ->assertJsonPath('data.status_counts.withdrawn', 1);
+    }
+
     public function test_05_company_can_view_candidates_pool_across_all_jobs(): void
     {
         Application::create([

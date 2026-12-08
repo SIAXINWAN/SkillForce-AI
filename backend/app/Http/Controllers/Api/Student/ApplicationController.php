@@ -59,6 +59,19 @@ class ApplicationController extends Controller
             });
         }
 
+        $statusCounts = (clone $query)
+            ->selectRaw("
+                CASE
+                    WHEN applications.status = 'hold_kiv' THEN 'pending'
+                    ELSE applications.status
+                END AS display_status,
+                COUNT(*) AS aggregate
+            ")
+            ->groupBy('display_status')
+            ->pluck('aggregate', 'display_status')
+            ->map(fn ($count) => (int) $count)
+            ->all();
+
         if ($status = $request->query('status')) {
             // "hold_kiv" is internal: students see it as pending and cannot filter by it
             $statuses = match ($status) {
@@ -69,7 +82,12 @@ class ApplicationController extends Controller
             $query->whereIn('status', $statuses);
         }
 
-        return $this->paginated($query->latest('id')->paginate(10), ApplicationResource::class);
+        return $this->paginated(
+            $query->latest('id')->paginate(10),
+            ApplicationResource::class,
+            'OK',
+            ['status_counts' => $statusCounts]
+        );
     }
 
     public function show(Request $request, string $id): JsonResponse

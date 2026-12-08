@@ -256,7 +256,7 @@ Rules:
 | Method | URL                        | Body / Query                             | Notes                                                               |
 |--------|----------------------------|------------------------------------------|---------------------------------------------------------------------|
 | POST   | /student/jobs/{id}/apply   | `{ "cover_note": "optional, max 2000" }` | 201. 404 if job is not open. 422 if already applied                 |
-| GET    | /student/applications      | `?status=&page=`                         | Own applications, paginated, includes `job`                         |
+| GET    | /student/applications      | `?status=&search=&page=`                 | Own applications, paginated, includes `job` and full-result `status_counts` (`hold_kiv` included in `pending`) |
 | GET    | /student/applications/{id} | -                                        | Own application with `job` and `assessment_results`. 404 if not own |
 
 ### Company

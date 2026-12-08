@@ -14,7 +14,7 @@ export default function ApplicationListPage() {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState('');
   const [knownRows, setKnownRows] = useState([]);
-  const { items: rows, pagination, filters, loading, error, updateFilters, changePage } = usePagedList(
+  const { items: rows, pagination, responseData, filters, loading, isFetching, error, updateFilters, changePage } = usePagedList(
     '/student/applications',
     { status, search: '' }
   );
@@ -35,12 +35,7 @@ export default function ApplicationListPage() {
   );
 
   const statusTabs = useMemo(() => {
-    const counts = rows.reduce((acc, row) => {
-      const key = row.status || 'pending';
-      acc[key] = (acc[key] || 0) + 1;
-      return acc;
-    }, {});
-
+    const counts = responseData?.status_counts;
     return [
       { value: '', label: 'All', count: status === '' ? (pagination?.total ?? rows.length) : null },
       ...APPLICATION_STATUSES
@@ -48,10 +43,10 @@ export default function ApplicationListPage() {
         .map((s) => ({
           value: s.value,
           label: s.label,
-          count: status === '' ? (counts[s.value] || 0) : (status === s.value ? (pagination?.total ?? rows.length) : null),
+          count: status === '' ? (counts ? (counts[s.value] || 0) : null) : (status === s.value ? (pagination?.total ?? rows.length) : null),
         })),
     ];
-  }, [rows, pagination?.total, status]);
+  }, [pagination?.total, responseData?.status_counts, rows.length, status]);
 
   const prefetchApplication = (row) => {
     Promise.all([
@@ -131,6 +126,7 @@ export default function ApplicationListPage() {
         >
           {statusTabs.map((tabItem) => {
             const active = status === tabItem.value;
+            const showCount = status === '' || status === tabItem.value;
             return (
               <button
                 key={tabItem.value || 'all'}
@@ -154,9 +150,11 @@ export default function ApplicationListPage() {
                 }}
               >
                 <span>{tabItem.label}</span>
-                {tabItem.count !== null && (
+                {showCount && (isFetching || tabItem.count !== null) && (
                   <span
                     style={{
+                      minWidth: 18,
+                      textAlign: 'center',
                       fontSize: '11.5px',
                       padding: '1px 6px',
                       borderRadius: 999,
@@ -164,7 +162,7 @@ export default function ApplicationListPage() {
                       color: active ? '#ffffff' : '#475569',
                     }}
                   >
-                    {tabItem.count}
+                    {isFetching ? '…' : tabItem.count}
                   </span>
                 )}
               </button>
