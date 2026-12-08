@@ -264,8 +264,8 @@ Rules:
 | Method | URL                               | Body / Query                                               | Notes                                                                                                                              |
 |--------|-----------------------------------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
 | GET    | /company/jobs/{id}/applications   | `?status=&search=&page=`                                   | Candidates of an own job. Sorted by `job_match_percent` desc (no score last). `search` matches student name. 404 if job is not own |
-| GET    | /company/applications/{id}        | -                                                          | Candidate detail with `student`, `job`, `assessment_results`, `company_notes`                                                      |
-| PATCH  | /company/applications/{id}/status | `{ "status": "shortlisted", "company_notes": "optional" }` | `status` required. Omit `company_notes` to keep the old notes. 422 if the application is already `hired`                           |
+| GET    | /company/applications/{id}        | -                                                          | Candidate detail with `student`, `job`, `assessment_results`, `company_notes`, and `has_other_active_full_time_employment` (active full-time role at another company) |
+| PATCH  | /company/applications/{id}/status | `{ "status": "shortlisted", "company_notes": "optional" }` | `status` required. Hiring returns a note if the candidate has an active full-time role at another company. 422 if already `hired` |
 
 ## 6. Profiles and user management (M1) — Done
 

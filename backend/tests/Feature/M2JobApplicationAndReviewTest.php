@@ -262,6 +262,95 @@ class M2JobApplicationAndReviewTest extends TestCase
         ]);
     }
 
+    public function test_company_is_warned_before_hiring_candidate_with_another_active_full_time_role(): void
+    {
+        $otherCompany = User::create([
+            'name' => 'Other Employer',
+            'email' => 'other-employer@skillforce.test',
+            'password' => 'password',
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+        Worker::create([
+            'company_id' => $otherCompany->id,
+            'student_id' => $this->student->id,
+            'employment_type' => 'full_time',
+            'status' => 'active',
+        ]);
+        $application = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'interviewing',
+        ]);
+
+        Sanctum::actingAs($this->company);
+
+        $this->getJson("/api/company/applications/{$application->id}")
+            ->assertOk()
+            ->assertJsonPath('data.has_other_active_full_time_employment', true);
+
+        $this->patchJson("/api/company/applications/{$application->id}/status", ['status' => 'hired'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Note: Candidate currently holds an active full-time role at another company');
+    }
+
+    public function test_part_time_employment_at_another_company_does_not_trigger_full_time_warning(): void
+    {
+        $otherCompany = User::create([
+            'name' => 'Other Employer',
+            'email' => 'other-employer@skillforce.test',
+            'password' => 'password',
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+        Worker::create([
+            'company_id' => $otherCompany->id,
+            'student_id' => $this->student->id,
+            'employment_type' => 'part_time',
+            'status' => 'active',
+        ]);
+        $application = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'interviewing',
+        ]);
+
+        Sanctum::actingAs($this->company);
+
+        $this->getJson("/api/company/applications/{$application->id}")
+            ->assertOk()
+            ->assertJsonPath('data.has_other_active_full_time_employment', false);
+
+        $this->patchJson("/api/company/applications/{$application->id}/status", ['status' => 'hired'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Application status updated');
+    }
+
+    public function test_full_time_employment_at_the_same_company_does_not_trigger_warning(): void
+    {
+        Worker::create([
+            'company_id' => $this->company->id,
+            'student_id' => $this->student->id,
+            'employment_type' => 'full_time',
+            'status' => 'active',
+        ]);
+        $application = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'interviewing',
+        ]);
+
+        Sanctum::actingAs($this->company);
+
+        $this->getJson("/api/company/applications/{$application->id}")
+            ->assertOk()
+            ->assertJsonPath('data.has_other_active_full_time_employment', false);
+
+        $this->patchJson("/api/company/applications/{$application->id}/status", ['status' => 'hired'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Application status updated');
+    }
+
     public function test_08_company_cannot_access_other_companies_applications(): void
     {
         $otherCompany = User::create([

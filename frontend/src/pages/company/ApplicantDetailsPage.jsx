@@ -153,7 +153,7 @@ export default function ApplicantDetailsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const { data: queriedApplication, isLoading, isError, error: queryError, refetch } = useQuery({
+  const { data: queriedApplication, isLoading, isError, isPlaceholderData, error: queryError, refetch } = useQuery({
     ...companyApplicationQuery(id),
     placeholderData: location.state?.application,
   });
@@ -497,7 +497,7 @@ export default function ApplicantDetailsPage() {
       setData(res.data.data);
       setStatus(res.data.data.status);
       updateApplicantCaches(res.data.data);
-      setNotice(`Application moved to "${res.data.data.status}".`);
+      setNotice(res.data.message || `Application moved to "${res.data.data.status}".`);
       setShowStatusModal(false);
       setTargetStage(null);
       setModalError('');
@@ -1117,7 +1117,7 @@ export default function ApplicantDetailsPage() {
                   <Button
                     variant="primary"
                     onClick={() => requestStatusChange('hired')}
-                    disabled={saving}
+                    disabled={saving || isPlaceholderData}
                     style={{
                       background: 'linear-gradient(135deg, #16a34a, #15803d)',
                       borderColor: '#15803d',
@@ -1236,6 +1236,11 @@ export default function ApplicantDetailsPage() {
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {modalError && <Alert>{modalError}</Alert>}
+            {targetStage === 'hired' && data.has_other_active_full_time_employment && (
+              <Alert type="warning">
+                This candidate currently has an active full-time role at another company. Please confirm their availability before proceeding.
+              </Alert>
+            )}
 
             <div style={{ padding: '12px 16px', background: targetStage === 'rejected' ? '#fef2f2' : '#f0fdf4', borderRadius: 8, border: `1px solid ${targetStage === 'rejected' ? '#fecdd3' : '#bbf7d0'}` }}>
               <div style={{ fontSize: '13.5px', fontWeight: 700, color: targetStage === 'rejected' ? '#991b1b' : '#166534' }}>

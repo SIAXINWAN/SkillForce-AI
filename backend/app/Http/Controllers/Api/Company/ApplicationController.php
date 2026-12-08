@@ -64,7 +64,11 @@ class ApplicationController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        return $this->success($this->transform($this->findOwned($request, $id)));
+        $application = $this->findOwned($request, $id);
+        $data = $this->transform($application);
+        $data['has_other_active_full_time_employment'] = $this->hasOtherActiveFullTimeEmployment($application);
+
+        return $this->success($data);
     }
 
     // GET /company/applications/{id}/resume
@@ -95,6 +99,8 @@ class ApplicationController extends Controller
         $interviewAction = $interviewing && ($timeChanged || $detailsChanged);
 
         $job = $application->jobVacancy;
+        $fullTimeConflict = $newStatus === 'hired'
+            && $this->hasOtherActiveFullTimeEmployment($application);
         if (
             ($newStatus !== $oldStatus || $interviewAction)
             && $application->assessments_submitted_at === null
@@ -175,7 +181,12 @@ class ApplicationController extends Controller
             }
         });
 
-        return $this->success($this->transform($application), 'Application status updated');
+        return $this->success(
+            $this->transform($application),
+            $fullTimeConflict
+                ? 'Note: Candidate currently holds an active full-time role at another company'
+                : 'Application status updated'
+        );
     }
 
     public function reviewAssessment(Request $request, string $id, string $resultId): JsonResponse
@@ -305,6 +316,18 @@ class ApplicationController extends Controller
         return Application::query()
             ->whereHas('jobVacancy', fn ($q) => $q->where('company_id', $request->user()->id))
             ->findOrFail($id);
+    }
+
+    private function hasOtherActiveFullTimeEmployment(Application $application): bool
+    {
+        $application->loadMissing('jobVacancy');
+
+        return Worker::query()
+            ->where('student_id', $application->student_id)
+            ->where('status', 'active')
+            ->where('employment_type', 'full_time')
+            ->where('company_id', '!=', $application->jobVacancy->company_id)
+            ->exists();
     }
 
     private function orderCandidates($query)
