@@ -131,6 +131,7 @@ export default function StudentDashboardView({ data }) {
   // VIEW A: EMPLOYED WORKER DASHBOARD (Assignments, Expenses & Badges First)
   // =========================================================================
   if (isWorker && worker_stats) {
+    const companies = worker_stats.companies || [];
     const recentTasks = worker_stats.recent_tasks || [];
     const recentReceipts = worker_stats.recent_receipts || [];
     const needsCorrectionCount = worker_stats.tasks.needs_correction || 0;
@@ -147,44 +148,101 @@ export default function StudentDashboardView({ data }) {
       return 'badge-blue';
     };
 
+    const formatEmploymentType = (type) => (
+      EMPLOYMENT_TYPES.find((option) => option.value === type)?.label
+        ?? (type ? type.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) : 'Not specified')
+    );
+
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         {/* Compact Employment Status Strip */}
         <Card>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 14,
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '18px' }}>💼</span>
-                <strong style={{ fontSize: '16px', color: '#0f172a' }}>
-                  {worker_stats.company_name}
-                </strong>
-                <span className="badge badge-green" style={{ fontSize: '11px' }}>
-                  Active Specialist
-                </span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '18px' }} aria-hidden="true">&#128188;</span>
+                  <strong style={{ fontSize: '16px', color: '#0f172a' }}>
+                    Hired Workspaces ({companies.length})
+                  </strong>
+                  <span className="badge badge-green" style={{ fontSize: '11px' }}>
+                    Active Worker
+                  </span>
+                </div>
               </div>
-              <p className="text-muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
-                Role: <strong style={{ color: '#334155' }}>{worker_stats.job_title}</strong> · Started {formatDate(worker_stats.start_date)}
-              </p>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <Button size="sm" variant="primary" onClick={() => navigate('/student/tasks')}>
-                My Assignments →
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => navigate('/student/receipts')}>
-                Expense Claims
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => navigate('/student/portfolio')}>
-                Portfolio &amp; Badges
-              </Button>
+            {companies.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+                {companies.map((company) => (
+                  <div
+                    key={company.id}
+                    style={{
+                      background: '#f8fafc',
+                      color: '#334155',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 8,
+                      padding: '10px 12px',
+                    }}
+                  >
+                    <strong style={{ display: 'block', color: '#0f172a', fontSize: 13 }}>{company.name}</strong>
+                    <div style={{ marginTop: 6, color: '#64748b', fontSize: 12 }}>
+                      Position: <span style={{ color: '#334155', fontWeight: 500 }}>{company.role || 'Not specified'}</span>
+                    </div>
+                    <div style={{ marginTop: 3, color: '#64748b', fontSize: 12 }}>
+                      Employment type: <span style={{ color: '#334155', fontWeight: 500 }}>{formatEmploymentType(company.employment_type)}</span>
+                    </div>
+                    {company.start_date && company.start_date !== '-' && (
+                      <div style={{ marginTop: 3, color: '#64748b', fontSize: 12 }}>
+                        Started: <span style={{ color: '#334155', fontWeight: 500 }}>{company.start_date}</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 12,
+                paddingTop: 12,
+                borderTop: '1px solid #f1f5f9',
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 16px', fontSize: '12.5px', color: '#475569' }}>
+                <span>
+                  <strong style={{ color: '#0f172a' }}>{worker_stats.tasks?.in_progress ?? 0}</strong> In Progress Tasks
+                </span>
+                <span style={{ color: '#cbd5e1' }}>&#183;</span>
+                <span>
+                  <strong style={{ color: '#0f172a' }}>
+                    {worker_stats.receipts?.pending_amount !== undefined
+                      ? `RM ${Number(worker_stats.receipts.pending_amount || 0).toFixed(2)}`
+                      : `${worker_stats.receipts?.pending ?? 0} Pending`}
+                  </strong>{' '}
+                  Claims
+                </span>
+                <span style={{ color: '#cbd5e1' }}>&#183;</span>
+                <span>
+                  <strong style={{ color: '#0f172a' }}>{worker_stats.achievements?.total ?? 0}</strong> Verified Badges
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Button size="sm" variant="primary" onClick={() => navigate('/student/tasks')}>
+                  My Assignments &#8594;
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => navigate('/student/receipts')}>
+                  Expense Claims
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => navigate('/student/portfolio')}>
+                  Portfolio &amp; Badges
+                </Button>
+              </div>
             </div>
           </div>
         </Card>

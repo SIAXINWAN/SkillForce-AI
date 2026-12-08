@@ -165,6 +165,24 @@ class MeaningfulDashboardTest extends TestCase
             'start_date' => now(),
         ]);
 
+        $unlinkedCompany = User::create([
+            'name' => 'Other Employer',
+            'email' => 'other@skillforce.test',
+            'password' => Hash::make('password'),
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+        CompanyProfile::create([
+            'user_id' => $unlinkedCompany->id,
+            'company_name' => 'Other Employer Sdn Bhd',
+        ]);
+        Worker::create([
+            'student_id' => $this->student->id,
+            'company_id' => $unlinkedCompany->id,
+            'employment_type' => 'part_time',
+            'status' => 'active',
+        ]);
+
         // Student is now also a Worker!
         $response2 = $this->actingAs($this->student, 'sanctum')->getJson('/api/dashboard');
         $response2->assertStatus(200);
@@ -172,7 +190,10 @@ class MeaningfulDashboardTest extends TestCase
 
         $this->assertTrue($data2['overview']['is_worker']);
         $this->assertNotNull($data2['worker_stats']);
-        $this->assertEquals('Apex Robotics Sdn Bhd', $data2['worker_stats']['company_name']);
+        $this->assertCount(1, $data2['worker_stats']['companies']);
+        $this->assertEquals('Apex Robotics Sdn Bhd', $data2['worker_stats']['companies'][0]['name']);
+        $this->assertEquals('Wiring Specialist', $data2['worker_stats']['companies'][0]['role']);
+        $this->assertEquals('contract', $data2['worker_stats']['companies'][0]['employment_type']);
 
         // Worker duty card added
         $workerCard = collect($data2['cards'])->firstWhere('key', 'worker_tasks');

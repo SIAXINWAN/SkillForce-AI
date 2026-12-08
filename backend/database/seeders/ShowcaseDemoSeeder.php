@@ -223,6 +223,7 @@ class ShowcaseDemoSeeder extends Seeder
             'hired', 'hired', 'shortlisted', 'shortlisted', 'interviewing',
             'interviewing', 'pending', 'pending', 'pending', 'rejected',
         ];
+        $hiredApplicationsByCompany = [];
         foreach ($mainStatuses as $idx => $status) {
             $job = $jobs[$idx % count($jobs)];
             $app = Application::firstOrCreate(
@@ -233,6 +234,13 @@ class ShowcaseDemoSeeder extends Seeder
                     'created_at' => now()->subDays(5 + $idx * 14),
                 ]
             );
+
+            if ($app->status === 'hired') {
+                $hiredApplicationsByCompany[$job->company_id] = [
+                    'application' => $app,
+                    'employment_type' => $job->employment_type,
+                ];
+            }
 
             if (in_array($status, ['shortlisted', 'interviewing', 'hired'], true)) {
                 $this->seedPassingAssessments($app, $job, 78 + (($idx * 3) % 18));
@@ -266,6 +274,14 @@ class ShowcaseDemoSeeder extends Seeder
                     'start_date' => now()->subDays(90 - $idx * 5)->toDateString(),
                 ]
             );
+            $hiredApplication = $hiredApplicationsByCompany[$company->id] ?? null;
+            if ($hiredApplication) {
+                $worker->update([
+                    'application_id' => $hiredApplication['application']->id,
+                    'employment_type' => $hiredApplication['employment_type'],
+                    'status' => 'active',
+                ]);
+            }
 
             $order = ClientOrder::firstOrCreate(
                 ['company_id' => $company->id, 'title' => $orderTitle],

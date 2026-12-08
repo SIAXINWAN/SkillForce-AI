@@ -83,5 +83,11 @@ class ShowcaseDemoSeederTest extends TestCase
 
         Sanctum::actingAs($student);
         $this->get("/api/student/proof-files/{$proof->id}")->assertOk();
+
+        $this->getJson('/api/dashboard')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.worker_stats.companies')
+            ->assertJsonFragment(['employment_type' => 'contract'])
+            ->assertJsonFragment(['employment_type' => 'full_time']);
     }
 }
