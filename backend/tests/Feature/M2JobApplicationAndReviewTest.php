@@ -7,6 +7,7 @@ use App\Models\CompanyProfile;
 use App\Models\JobVacancy;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Models\Worker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -187,6 +188,27 @@ class M2JobApplicationAndReviewTest extends TestCase
             ->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.id', $application->id)
             ->assertJsonPath('data.items.0.student.name', 'Alex Wong');
+    }
+
+    public function test_company_worker_list_includes_the_hired_position(): void
+    {
+        $application = Application::create([
+            'job_vacancy_id' => $this->job->id,
+            'student_id' => $this->student->id,
+            'status' => 'hired',
+        ]);
+        Worker::create([
+            'company_id' => $this->company->id,
+            'student_id' => $this->student->id,
+            'application_id' => $application->id,
+            'employment_type' => 'full_time',
+        ]);
+
+        Sanctum::actingAs($this->company);
+
+        $this->getJson('/api/company/workers')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.position', 'Junior Solar Technician');
     }
 
     public function test_07_company_can_view_applicant_details_and_update_status_with_notes(): void

@@ -21,6 +21,7 @@ export default function AssignmentCreatePage() {
     const [loading, setLoading] = useState(true);
     const [workersLoading, setWorkersLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [positionFilter, setPositionFilter] = useState('');
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
 
@@ -50,20 +51,39 @@ export default function AssignmentCreatePage() {
     }, []);
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         loadOrder();
         loadWorkers();
     }, [loadOrder, loadWorkers]);
 
     useEffect(() => {
-        if (workers.length > 0 && !form.worker_id) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
+        if (workers.length > 0 && !form.worker_id && !positionFilter) {
             setForm((f) => ({...f, worker_id: workers[0].id}));
         }
-    }, [workers, form.worker_id]);
+    }, [workers, form.worker_id, positionFilter]);
+
+    const filteredWorkers = workers.filter((worker) => (
+        !positionFilter.trim()
+        || (worker.position ?? '').toLowerCase().includes(positionFilter.trim().toLowerCase())
+    ));
 
     const onChange = (e) => {
         setForm({...form, [e.target.name]: e.target.value});
+    };
+
+    const onPositionFilterChange = (e) => {
+        const value = e.target.value;
+        const normalizedFilter = value.trim().toLowerCase();
+        const visibleWorkers = workers.filter((worker) => (
+            !normalizedFilter || (worker.position ?? '').toLowerCase().includes(normalizedFilter)
+        ));
+        const selectedWorkerIsVisible = visibleWorkers.some(
+            (worker) => String(worker.id) === String(form.worker_id),
+        );
+
+        setPositionFilter(value);
+        if (!selectedWorkerIsVisible) {
+            setForm((current) => ({...current, worker_id: visibleWorkers[0]?.id ?? ''}));
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -124,6 +144,13 @@ export default function AssignmentCreatePage() {
                         <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>
                             Worker <span style={{color: '#dc2626'}}>*</span>
                         </label>
+                        <Input
+                            label="Filter workers by position"
+                            name="position_filter"
+                            value={positionFilter}
+                            onChange={onPositionFilterChange}
+                            placeholder="e.g. Junior Solar Technician"
+                        />
                         <Select
                             name="worker_id"
                             value={form.worker_id}
@@ -131,12 +158,17 @@ export default function AssignmentCreatePage() {
                             required
                             options={[
                                 { value: '', label: 'Select worker...' },
-                                ...workers.map((w) => ({
+                                ...filteredWorkers.map((w) => ({
                                     value: w.id,
-                                    label: w.student?.name ?? w.student_name ?? '-',
+                                    label: `${w.student?.name ?? w.student_name ?? '-'} — ${w.position || 'Position not specified'}`,
                                 })),
                             ]}
                         />
+                        {form.worker_id && (
+                            <p style={{margin: '6px 0 0', color: '#64748b', fontSize: 13}}>
+                                Position: {workers.find((worker) => String(worker.id) === String(form.worker_id))?.position || 'Not specified'}
+                            </p>
+                        )}
                     </div>
                     <div style={{marginBottom: 12}}>
                         <label style={{display: 'block', marginBottom: 6, fontWeight: 600}}>

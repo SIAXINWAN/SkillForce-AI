@@ -14,6 +14,7 @@ class WorkerResource extends JsonResource
             'status' => $this->status,
             'availability' => $this->availability,
             'employment_type' => $this->employment_type,
+            'position' => $this->application?->jobVacancy?->title,
             'start_date' => $this->start_date?->format('Y-m-d'),
             'student' => $this->whenLoaded('student', fn() => [
                 'id' => $this->student->id,
