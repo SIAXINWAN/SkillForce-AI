@@ -52,7 +52,7 @@ export default function TaskDetailPage() {
         }
     };
 
-    if (loading || queryError || !data) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !data)} error={(queryError ? parseApiError(queryError).message : '') || 'Task not found.'} onRetry={refetch} />;
+    if (loading || queryError || !data) return <DetailPageShell isLoading={loading} isError={Boolean(queryError) || (!loading && !data)} error={(queryError ? parseApiError(queryError).message : '') || 'Task not found.'} onRetry={refetch} loadingMessage="Loading task details..." />;
 
     const isLocked = data?.status === 'submitted' || data?.status === 'approved';
     const isWorkerInactive = data?.worker?.status === 'inactive';

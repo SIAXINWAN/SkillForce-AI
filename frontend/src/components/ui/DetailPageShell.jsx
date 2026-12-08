@@ -1,13 +1,30 @@
 import Button from './Button';
 import Card from './Card';
 
-export default function DetailPageShell({ isLoading = false, isError = false, error, onRetry, children }) {
+export default function DetailPageShell({
+  isLoading = false,
+  isError = false,
+  error,
+  onRetry,
+  loadingMessage = 'Loading details...',
+  children,
+}) {
   if (isLoading) {
     return (
-      <div role="status" aria-label="Loading details" style={{ maxWidth: 900, margin: '24px auto', padding: 16 }}>
-        <div style={{ height: 28, width: '38%', marginBottom: 18, borderRadius: 6, background: '#e8edf2' }} />
-        <div style={{ height: 110, marginBottom: 14, borderRadius: 8, background: '#f1f4f7' }} />
-        <div style={{ height: 180, borderRadius: 8, background: '#f1f4f7' }} />
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          minHeight: 180,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 10,
+          color: '#475569',
+        }}
+      >
+        <span className="inline-loading-spinner" aria-hidden="true" />
+        <span>{loadingMessage}</span>
       </div>
     );
   }

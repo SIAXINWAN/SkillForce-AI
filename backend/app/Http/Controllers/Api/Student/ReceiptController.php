@@ -17,7 +17,7 @@ class ReceiptController extends Controller
     {
         $query = ExpenseReceipt::query()
             ->where('student_id', $request->user()->id)
-            ->with(['assignment.clientOrder', 'payment'])
+            ->with(['assignment.clientOrder', 'assignment.worker.company.companyProfile', 'payment'])
             ->latest('created_at');
 
         if ($id) {
@@ -25,6 +25,12 @@ class ReceiptController extends Controller
                 ->whereHas('worker', fn ($q) => $q->where('student_id', $request->user()->id))
                 ->findOrFail($id);
             $query->where('assignment_id', $id);
+        }
+
+        if (! $id && ($companyId = $request->query('company_id'))) {
+            $query->whereHas('assignment.worker', fn ($q) => $q
+                ->where('student_id', $request->user()->id)
+                ->where('company_id', $companyId));
         }
 
         if ($search = $request->query('search')) {
@@ -63,7 +69,7 @@ class ReceiptController extends Controller
 
         $validated = $request->validated();
 
-        $filePath = $request->file('receipt_file')->store('receipts', 'public');
+        $filePath = $request->file('receipt_file')->store('receipts', 'private');
 
         $receipt = ExpenseReceipt::create([
             'assignment_id' => $assignment->id,
@@ -102,16 +108,15 @@ class ReceiptController extends Controller
             return $this->error('No receipt file found.', 404);
         }
 
-        $path = Storage::disk('public')->path($receipt->receipt_file);
-
-        if (!file_exists($path)) {
+        $disk = Storage::disk(Storage::disk('private')->exists($receipt->receipt_file) ? 'private' : 'public');
+        if (!$disk->exists($receipt->receipt_file)) {
             return $this->error('Receipt file not found on disk.', 404);
         }
 
         $ext = pathinfo($receipt->receipt_file, PATHINFO_EXTENSION);
         $filename = "task_{$receipt->assignment_id}_receipt_{$receipt->id}." . $ext;
 
-        return response()->download($path, $filename, [
+        return $disk->download($receipt->receipt_file, $filename, [
             'Access-Control-Expose-Headers' => 'Content-Disposition',
         ]);
     }
@@ -128,16 +133,15 @@ class ReceiptController extends Controller
             return $this->error('No payment proof file found.', 404);
         }
 
-        $path = Storage::disk('public')->path($receipt->payment->payment_proof_file);
-
-        if (!file_exists($path)) {
+        $disk = Storage::disk(Storage::disk('private')->exists($receipt->payment->payment_proof_file) ? 'private' : 'public');
+        if (!$disk->exists($receipt->payment->payment_proof_file)) {
             return $this->error('Proof file not found on disk.', 404);
         }
 
         $ext = pathinfo($receipt->payment->payment_proof_file, PATHINFO_EXTENSION);
         $filename = "payment_{$receipt->payment_id}_proof." . $ext;
 
-        return response()->download($path, $filename, [
+        return $disk->download($receipt->payment->payment_proof_file, $filename, [
             'Access-Control-Expose-Headers' => 'Content-Disposition',
         ]);
     }
@@ -151,6 +155,7 @@ class ReceiptController extends Controller
             ->firstOrFail();
 
         if ($receipt->receipt_file) {
+            Storage::disk('private')->delete($receipt->receipt_file);
             Storage::disk('public')->delete($receipt->receipt_file);
         }
 

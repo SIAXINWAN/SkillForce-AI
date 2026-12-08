@@ -22,7 +22,9 @@ class ProcessSkillCamInferenceJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 1;
+    public int $tries = 3;
+
+    public array $backoff = [15, 60];
 
     public int $timeout = 600;
 
@@ -151,6 +153,10 @@ class ProcessSkillCamInferenceJob implements ShouldQueue
                 $this->videoPath
             );
         } catch (Throwable $exception) {
+            if ($this->attempts() < $this->tries) {
+                throw $exception;
+            }
+
             Log::warning("Server-side SkillCam inference failed for result {$this->resultId}: {$exception->getMessage()}");
             $rawResult = $result->raw_result ?? [];
             $attemptHistory = $rawResult['attempt_history'] ?? [];
@@ -213,5 +219,26 @@ class ProcessSkillCamInferenceJob implements ShouldQueue
                 ]);
             }
         }
+    }
+
+    public function failed(Throwable $exception): void
+    {
+        $result = ApplicationAssessmentResult::find($this->resultId);
+        if (! $result || ($result->raw_result['video_path'] ?? null) !== $this->videoPath) {
+            return;
+        }
+
+        $rawResult = $result->raw_result ?? [];
+        $rawResult['inference_status'] = 'failed';
+        $rawResult['vlm_status'] = 'pending_review';
+        $rawResult['vlm_error'] = $exception->getMessage();
+        $rawResult['pending_review_reason'] = 'Server-side SkillCam processing could not finish after retrying. A company reviewer must inspect the video.';
+        $rawResult['ai_evaluation'] = [
+            'overall_rating' => 'Pending Review',
+            'summary' => $rawResult['pending_review_reason'],
+            'provider' => 'server_inference_pending',
+            'engine' => 'teachable_machine_server',
+        ];
+        $result->update(['skillcam_score' => null, 'passed' => null, 'raw_result' => $rawResult]);
     }
 }

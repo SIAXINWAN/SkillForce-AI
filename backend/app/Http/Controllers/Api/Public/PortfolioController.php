@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\Public;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\BadgeResource;
+use App\Http\Resources\PublicBadgeResource;
 use App\Models\Achievement;
 use App\Models\Worker;
 use Illuminate\Http\JsonResponse;
@@ -16,8 +16,8 @@ class PortfolioController extends Controller
     {
         $worker = Worker::where('student_id', $studentId)->first();
 
-        if (!$worker) {
-            return $this->paginated(Achievement::whereNull('id')->paginate(15), BadgeResource::class);
+        if (! $worker) {
+            return $this->paginated(Achievement::whereNull('id')->paginate(15), PublicBadgeResource::class);
         }
 
         $query = Achievement::query()
@@ -29,14 +29,14 @@ class PortfolioController extends Controller
             $query->where('type', $type);
         }
 
-        return $this->paginated($query->paginate(15), BadgeResource::class);
+        return $this->paginated($query->paginate(15), PublicBadgeResource::class);
     }
 
     public function show(string $studentId, string $badgeId): JsonResponse
     {
         $worker = Worker::where('student_id', $studentId)->first();
 
-        if (!$worker) {
+        if (! $worker) {
             return $this->error('Student not found.', 404);
         }
 
@@ -46,14 +46,14 @@ class PortfolioController extends Controller
             ->with(['worker.company', 'worker.student', 'assignment'])
             ->firstOrFail();
 
-        return $this->success(new BadgeResource($badge), 'Badge retrieved successfully.');
+        return $this->success(new PublicBadgeResource($badge), 'Badge retrieved successfully.');
     }
 
     public function download(string $studentId, string $badgeId)
     {
         $worker = Worker::where('student_id', $studentId)->first();
 
-        if (!$worker) {
+        if (! $worker) {
             return $this->error('Student not found.', 404);
         }
 
@@ -62,13 +62,13 @@ class PortfolioController extends Controller
             ->where('id', $badgeId)
             ->firstOrFail();
 
-        if (!$badge->file_path) {
+        if (! $badge->file_path) {
             return $this->error('No badge file found.', 404);
         }
 
         $path = Storage::disk('public')->path($badge->file_path);
 
-        if (!file_exists($path)) {
+        if (! file_exists($path)) {
             return $this->error('Badge file not found on disk.', 404);
         }
 

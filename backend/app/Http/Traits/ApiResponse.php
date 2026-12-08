@@ -24,9 +24,14 @@ trait ApiResponse
         ], $code);
     }
 
-    protected function paginated($paginator, string $resourceClass, string $message = 'OK'): JsonResponse
+    protected function paginated(
+        $paginator,
+        string $resourceClass,
+        string $message = 'OK',
+        array $additionalData = []
+    ): JsonResponse
     {
-        return $this->success([
+        return $this->success(array_merge([
             'items' => $resourceClass::collection($paginator->items())->resolve(),
             'pagination' => [
                 'current_page' => $paginator->currentPage(),
@@ -34,6 +39,6 @@ trait ApiResponse
                 'per_page' => $paginator->perPage(),
                 'total' => $paginator->total(),
             ],
-        ], $message);
+        ], $additionalData), $message);
     }
 }

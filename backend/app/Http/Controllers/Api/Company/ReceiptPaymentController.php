@@ -44,7 +44,7 @@ class ReceiptPaymentController extends Controller
             ->firstOrFail();
 
         // Store payment proof file
-        $filePath = $request->file('payment_proof_file')->store('proof_files', 'public');
+        $filePath = $request->file('payment_proof_file')->store('proof_files', 'private');
 
         // Create payment record
         $payment = \App\Models\ExpensePayment::create([
@@ -81,16 +81,15 @@ class ReceiptPaymentController extends Controller
             return $this->error('No proof file found.', 404);
         }
 
-        $path = Storage::disk('public')->path($payment->payment_proof_file);
-
-        if (!file_exists($path)) {
+        $disk = Storage::disk(Storage::disk('private')->exists($payment->payment_proof_file) ? 'private' : 'public');
+        if (!$disk->exists($payment->payment_proof_file)) {
             return $this->error('Proof file not found on disk.', 404);
         }
 
         $ext = pathinfo($payment->payment_proof_file, PATHINFO_EXTENSION);
         $filename = "payment_{$payment->id}_proof." . $ext;
 
-        return response()->download($path, $filename, [
+        return $disk->download($payment->payment_proof_file, $filename, [
             'Access-Control-Expose-Headers' => 'Content-Disposition',
         ]);
     }

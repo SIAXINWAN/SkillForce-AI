@@ -177,6 +177,8 @@ Only the Tech Lead can add or modify migrations. Other members must create an Is
 - `file_type`: `image` | `pdf`
 - `file_path` (path in public storage disk)
 - `verification_hash` (unique, 32 random chars — used for public verification)
+- `status` (`valid` | `revoked`, defaults to `valid`)
+- `revoked_at` (nullable timestamp)
 - `issued_at` (timestamp)
 - `timestamps`
 

@@ -346,6 +346,11 @@ class JobAssessmentPolicyTest extends TestCase
             'status' => 'pending',
         ]);
 
+        $this->actingAs($student, 'sanctum')->postJson(
+            "/api/student/applications/{$application->id}/skillcam-consent",
+            ['policy_version' => 'skillcam-ai-v1.0-2026-12-08']
+        )->assertOk();
+
         // First attempt queues server-side processing without locking the application.
         $first = $this->actingAs($student, 'sanctum')->post("/api/student/applications/{$application->id}/assessment-results", [
             'assessment_module_id' => $module->id,

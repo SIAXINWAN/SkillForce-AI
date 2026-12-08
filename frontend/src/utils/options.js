@@ -20,6 +20,7 @@ export const APPLICATION_STATUSES = [
   { value: 'hold_kiv', label: 'Hold/KIV' },
   { value: 'hired', label: 'Hired' },
   { value: 'rejected', label: 'Rejected' },
+  { value: 'withdrawn', label: 'Withdrawn' },
 ];
 
 export const ACTIVE_STATUSES = [

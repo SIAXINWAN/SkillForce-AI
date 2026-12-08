@@ -80,6 +80,9 @@ class ApplicationController extends Controller
         if ($application->status === 'hired') {
             return $this->error('A hired application can no longer be changed.', 422);
         }
+        if ($application->status === 'withdrawn') {
+            return $this->error('A withdrawn application can no longer be changed.', 422);
+        }
 
         $data = $request->validated();
         $oldStatus = $application->status;
@@ -95,6 +98,8 @@ class ApplicationController extends Controller
         $interviewAction = $interviewing && ($timeChanged || $detailsChanged);
 
         $job = $application->jobVacancy;
+        $fullTimeConflict = $newStatus === 'hired'
+            && $this->hasOtherActiveFullTimeEmployment($application);
         if (
             ($newStatus !== $oldStatus || $interviewAction)
             && $application->assessments_submitted_at === null
@@ -162,7 +167,7 @@ class ApplicationController extends Controller
 
             // Hired students automatically become workers of the company
             if ($newStatus === 'hired') {
-                Worker::firstOrCreate(
+                $worker = Worker::firstOrCreate(
                     ['company_id' => $job->company_id, 'student_id' => $application->student_id],
                     [
                         'application_id' => $application->id,
@@ -172,10 +177,24 @@ class ApplicationController extends Controller
                         'start_date' => today(),
                     ]
                 );
+
+                // A new position or rehire at this company reactivates the single company worker.
+                if (! $worker->wasRecentlyCreated) {
+                    $worker->update([
+                        'status' => 'active',
+                        'employment_type' => $job->employment_type,
+                        'application_id' => $application->id,
+                    ]);
+                }
             }
         });
 
-        return $this->success($this->transform($application), 'Application status updated');
+        return $this->success(
+            $this->transform($application),
+            $fullTimeConflict
+                ? 'Note: Candidate currently holds an active full-time role at another company'
+                : 'Application status updated'
+        );
     }
 
     public function reviewAssessment(Request $request, string $id, string $resultId): JsonResponse
@@ -307,6 +326,29 @@ class ApplicationController extends Controller
             ->findOrFail($id);
     }
 
+    private function hasOtherActiveFullTimeEmployment(Application $application): bool
+    {
+        $application->loadMissing('jobVacancy');
+
+        return Worker::query()
+            ->where('student_id', $application->student_id)
+            ->where('status', 'active')
+            ->where('company_id', '!=', $application->jobVacancy->company_id)
+            ->where(function ($query) {
+                $query->where('employment_type', 'full_time')
+                    ->orWhereExists(function ($subquery) {
+                        $subquery->selectRaw('1')
+                            ->from('applications')
+                            ->join('job_vacancies', 'applications.job_vacancy_id', '=', 'job_vacancies.id')
+                            ->whereColumn('applications.student_id', 'workers.student_id')
+                            ->whereColumn('job_vacancies.company_id', 'workers.company_id')
+                            ->where('applications.status', 'hired')
+                            ->where('job_vacancies.employment_type', 'full_time');
+                    });
+            })
+            ->exists();
+    }
+
     private function orderCandidates($query)
     {
         $failedRequired = 'EXISTS (
@@ -347,27 +389,9 @@ class ApplicationController extends Controller
             'events' => fn ($q) => $q->latest('id'),
         ]);
 
-        // Self-healing check: if any result is stuck in 'processing' for > 10s, execute and finalize
-        foreach ($application->assessmentResults as $r) {
-            if (
-                ($r->raw_result['vlm_status'] ?? null) === 'processing'
-                && ($r->raw_result['inference_status'] ?? null) !== 'queued'
-            ) {
-                $completedAt = $r->completed_at ? \Carbon\Carbon::parse($r->completed_at) : null;
-                if ($completedAt && $completedAt->diffInSeconds(now()) >= 10) {
-                    \App\Jobs\ProcessGeminiVlmEvaluationJob::executeForAssessmentResult(
-                        $r->id,
-                        $r->assessment_module_id,
-                        $r->raw_result['keyframes_payload'] ?? [],
-                        $r->raw_result['metrics'] ?? ['score' => $r->skillcam_score, 'passed' => $r->passed],
-                        $r->raw_result['keyframe_urls'] ?? [],
-                        $r->raw_result['video_path'] ?? null
-                    );
-                }
-            }
-        }
-        $application->refresh();
+        $data = (new ApplicationResource($application))->resolve();
+        $data['has_other_active_full_time_employment'] = $this->hasOtherActiveFullTimeEmployment($application);
 
-        return (new ApplicationResource($application))->resolve();
+        return $data;
     }
 }

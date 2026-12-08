@@ -7,6 +7,8 @@ import { HOME } from '../../utils/roles';
 import { Alert, Button, Input, Modal } from '../../components/ui';
 import PasswordRequirements, { checkPasswordStrength } from '../../components/auth/PasswordRequirements';
 
+const TERMS_VERSION = 'talentry-terms-v1.0-2026-12-08';
+
 export default function RegisterPage() {
   const { verifyRegistrationOtp } = useAuth();
   const navigate = useNavigate();
@@ -25,6 +27,8 @@ export default function RegisterPage() {
   const [error, setError] = useState({ message: '', errors: {} });
   const [sendingOtp, setSendingOtp] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
 
   // OTP Modal State
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -71,6 +75,11 @@ export default function RegisterPage() {
     e.preventDefault();
     setError({ message: '', errors: {} });
 
+    if (!termsAccepted) {
+      setError({ message: 'Please read and accept the Terms of Service and Privacy & AI Assessment Policy to continue.', errors: {} });
+      return;
+    }
+
     const clientErrors = {};
     if (!form.name.trim() || form.name.trim().length < 2) {
       clientErrors.name = ['Please enter your full name (at least 2 characters).'];
@@ -104,6 +113,8 @@ export default function RegisterPage() {
         password: form.password,
         password_confirmation: form.password_confirmation,
         role: form.role,
+        terms_accepted: true,
+        terms_version: TERMS_VERSION,
       };
       if (form.role === 'company') {
         payload.company_name = form.company_name.trim();
@@ -133,6 +144,8 @@ export default function RegisterPage() {
         password: form.password,
         password_confirmation: form.password_confirmation,
         role: form.role,
+        terms_accepted: true,
+        terms_version: TERMS_VERSION,
       };
       if (form.role === 'company') {
         payload.company_name = form.company_name.trim();
@@ -151,6 +164,10 @@ export default function RegisterPage() {
   // Submit OTP to complete registration
   const onVerifyOtpSubmit = async (e) => {
     e.preventDefault();
+    if (!termsAccepted) {
+      setOtpError('Please accept the Terms of Service and Privacy & AI Assessment Policy to complete registration.');
+      return;
+    }
     if (!otp || otp.trim().length !== 6) {
       setOtpError('Please enter the complete 6-digit verification code.');
       return;
@@ -166,6 +183,8 @@ export default function RegisterPage() {
         password: form.password,
         password_confirmation: form.password_confirmation,
         role: form.role,
+        terms_accepted: true,
+        terms_version: TERMS_VERSION,
       };
       if (form.role === 'company') {
         payload.company_name = form.company_name.trim();
@@ -173,6 +192,7 @@ export default function RegisterPage() {
 
       const user = await verifyRegistrationOtp(payload);
       setShowOtpModal(false);
+      sessionStorage.setItem('just_registered', '1');
       navigate(HOME[user.role], { replace: true });
     } catch (err) {
       const parsed = parseApiError(err);
@@ -300,6 +320,19 @@ export default function RegisterPage() {
               </div>
             )}
 
+            <div style={{ marginTop: 14, marginBottom: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9, color: '#334155', fontSize: 13, lineHeight: 1.5 }}>
+                <input id="register-terms-accepted" type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} style={{ marginTop: 3, flexShrink: 0 }} />
+                <span>
+                  <label htmlFor="register-terms-accepted" style={{ cursor: 'pointer' }}>I have read and agree to the </label>
+                  <button type="button" onClick={() => setShowTermsModal(true)} style={{ border: 0, padding: 0, background: 'none', color: '#2563eb', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer' }}>
+                    Terms of Service and Privacy &amp; AI Assessment Policy
+                  </button>
+                  .
+                </span>
+              </div>
+            </div>
+
             <Button
               type="submit"
               variant="primary"
@@ -318,6 +351,32 @@ export default function RegisterPage() {
           </p>
         </div>
       </div>
+
+      {showTermsModal && (
+        <Modal title="Terms of Service and Privacy & AI Assessment Policy" onClose={() => setShowTermsModal(false)} size="lg">
+          <div style={{ color: '#334155', fontSize: 13.5, lineHeight: 1.65 }}>
+            <p><strong>Effective date: 8 December 2026 · Version 1.0</strong></p>
+            <p>These terms govern your access to Talentry, a platform connecting students and trainees with employers. By creating an account, you agree to use accurate information, keep your credentials secure, and use the platform lawfully and respectfully.</p>
+            <h3>Accounts and acceptable use</h3>
+            <p>You are responsible for activity under your account. Do not impersonate another person, submit false applications or assessment evidence, interfere with platform security, or misuse another user&apos;s information. Talentry may restrict access for suspected fraud, security risks, or material violations, subject to applicable law.</p>
+            <h3>Applications and employer decisions</h3>
+            <p>You may apply for available positions. Employers control their vacancies and make their own interview and hiring decisions. Talentry does not guarantee an interview, offer, employment, or any particular outcome. Employers are responsible for their hiring decisions and their handling of candidate information.</p>
+            <h3>SkillCam and AI-assisted assessment</h3>
+            <p>Some positions require practical SkillCam assessments. Before a camera assessment begins, Talentry will show a separate notice and ask whether you agree to processing of your assessment video and selected frames. If you agree, you may start the assessment. If you do not agree, you may withdraw that application while it remains eligible for withdrawal, or apply for another job without a SkillCam requirement. Talentry does not currently promise an alternative assessment method.</p>
+            <p>Assessment video is uploaded to Talentry and may be processed by third-party service providers, including Google Gemini depending on configuration. AI scores, confidence values, and summaries are advisory and may be inaccurate. They are not a final determination of your skills or employability. The hiring company makes the final hiring decision and may review the evidence.</p>
+            <h3>Privacy and personal information</h3>
+            <p>Talentry processes account, profile, application, resume, assessment, task, expense, and credential information to operate the platform, support recruitment and assessment, provide worker services, protect the service, and meet legal obligations. Information relevant to your application may be shared with the employer. Service providers may process information for hosting, communications, AI assessment, and platform operations.</p>
+            <p>Camera access is requested for an assessment you choose to start; Talentry does not intentionally record through SkillCam in the background. You may request access to or correction of your personal information, withdraw consent where processing relies on consent, or request deletion by contacting <strong>talentry.team@gmail.com</strong>. Retention depends on operational, recruitment, security, credential, and legal needs. Deletion may affect assessment review or credential verification.</p>
+            <h3>Your content and platform materials</h3>
+            <p>You retain rights you hold in content you submit. You authorize Talentry to host, process, display, and share that content as needed to provide the features you use and as described in the applicable privacy notice. Talentry and its licensors retain rights in the platform, software, branding, and related materials.</p>
+            <h3>Availability and liability</h3>
+            <p>Talentry aims to provide a reliable service but does not guarantee uninterrupted availability or error-free AI outputs. To the extent permitted by law, Talentry is not responsible for independent employer decisions or third-party services. Nothing in these terms excludes rights or liabilities that cannot lawfully be excluded.</p>
+            <h3>Changes, suspension, and contact</h3>
+            <p>Talentry may update these terms and will publish the current version and effective date. Material changes to SkillCam video processing will be presented for review and, where appropriate, renewed consent before further processing. Questions, privacy requests, and complaints: <strong>Talentry Project Team, talentry.team@gmail.com, FTMK, Universiti Teknikal Malaysia Melaka (UTeM), Melaka, Malaysia</strong>.</p>
+
+          </div>
+        </Modal>
+      )}
 
       {/* OTP Verification Modal */}
       {showOtpModal && (

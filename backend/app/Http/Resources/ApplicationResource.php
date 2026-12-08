@@ -107,6 +107,25 @@ class ApplicationResource extends JsonResource
                             ?? ($r->raw_result['ai_evaluation']['completion_verification'] ?? null),
                         'scoring_rubrics' => $r->raw_result['scoring_rubrics'] ?? ($r->raw_result['ai_evaluation']['rubric_scores'] ?? []),
                         'passed' => $r->passed !== null ? (bool) $r->passed : null,
+                        'processing_diagnostic' => $this->when($isCompany, function () use ($r) {
+                            $raw = $r->raw_result ?? [];
+                            $attempts = $raw['attempt_history'] ?? [];
+                            $lastAttempt = is_array($attempts) && $attempts !== [] ? end($attempts) : [];
+                            $error = $raw['vlm_error'] ?? $raw['pending_review_reason'] ?? $lastAttempt['error'] ?? null;
+                            $status = $raw['vlm_status'] ?? null;
+
+                            if (! $error && $status === 'pending_review') {
+                                $error = 'AI completed the assessment but could not verify it confidently enough to produce a final score.';
+                            }
+
+                            return $status === 'pending_review' || $error ? [
+                                'stage' => ($raw['inference_status'] ?? null) === 'failed'
+                                    ? 'SkillCam video inference'
+                                    : ($error ? 'AI video evaluation' : 'AI verification'),
+                                'message' => $error,
+                                'failed_at' => $lastAttempt['completed_at'] ?? $r->completed_at?->toISOString(),
+                            ] : null;
+                        }),
                         'manual_review' => $this->when($isCompany, $r->raw_result['manual_review'] ?? null),
                         'evidence_url' => AssessmentMediaUrl::for($r, 'evidence'),
                         'video_url' => AssessmentMediaUrl::for($r, 'video'),

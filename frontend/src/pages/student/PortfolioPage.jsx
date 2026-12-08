@@ -58,6 +58,7 @@ export default function PortfolioPage() {
 
     const portfolioLink = user ? `${window.location.origin}/portfolio/${user.id}` : '';
     const hasAchievements = badges.length > 0;
+    const canSharePortfolio = Boolean(portfolioLink) && hasAchievements;
 
     return (
         <>
@@ -81,11 +82,22 @@ export default function PortfolioPage() {
                                 </Button>
                             ))}
                         </div>
-                        {hasAchievements ? (
-                            <Button variant="primary" onClick={() => setShareOpen(true)} disabled={!portfolioLink} style={{ marginLeft: 8 }}>
-                                Share Portfolio
-                            </Button>
-                        ) : null}
+                        <Button
+                            variant="primary"
+                            onClick={() => setShareOpen(true)}
+                            disabled={!canSharePortfolio}
+                            title={!hasAchievements ? 'Add a badge or certificate before sharing your portfolio.' : undefined}
+                            style={{
+                                marginLeft: 8,
+                                ...(!canSharePortfolio ? {
+                                    backgroundColor: '#e5e7eb',
+                                    borderColor: '#d1d5db',
+                                    color: '#6b7280',
+                                } : {}),
+                            }}
+                        >
+                            Share Portfolio
+                        </Button>
                     </div>
                 }
             />

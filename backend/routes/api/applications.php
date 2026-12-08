@@ -10,6 +10,8 @@ Route::prefix('student')->middleware(['auth:sanctum', 'role:student'])->group(fu
     Route::post('jobs/{id}/apply', [StudentApplicationController::class, 'store']);
     Route::get('applications', [StudentApplicationController::class, 'index']);
     Route::get('applications/{id}', [StudentApplicationController::class, 'show']);
+    Route::post('applications/{id}/skillcam-consent', [StudentApplicationController::class, 'recordSkillCamConsent']);
+    Route::patch('applications/{id}/withdraw', [StudentApplicationController::class, 'withdraw']);
     Route::post('applications/{id}/resume', [StudentApplicationController::class, 'uploadResume']);
     Route::get('applications/{id}/resume', [StudentApplicationController::class, 'resume']);
 

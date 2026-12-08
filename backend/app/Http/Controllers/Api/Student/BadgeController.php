@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Student;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BadgeResource;
+use App\Http\Resources\PublicBadgeResource;
 use App\Models\Achievement;
 use App\Models\Worker;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,7 @@ class BadgeController extends Controller
     {
         $worker = Worker::where('student_id', $request->user()->id)->first();
 
-        if (!$worker) {
+        if (! $worker) {
             return $this->paginated(Achievement::whereNull('id')->paginate(15), BadgeResource::class);
         }
 
@@ -36,7 +37,7 @@ class BadgeController extends Controller
     {
         $worker = Worker::where('student_id', $request->user()->id)->first();
 
-        if (!$worker) {
+        if (! $worker) {
             return $this->error('Worker not found.', 404);
         }
 
@@ -53,7 +54,7 @@ class BadgeController extends Controller
     {
         $worker = Worker::where('student_id', $request->user()->id)->first();
 
-        if (!$worker) {
+        if (! $worker) {
             return $this->error('Worker not found.', 404);
         }
 
@@ -62,13 +63,13 @@ class BadgeController extends Controller
             ->where('id', $id)
             ->firstOrFail();
 
-        if (!$badge->file_path) {
+        if (! $badge->file_path) {
             return $this->error('No badge file found.', 404);
         }
 
         $path = Storage::disk('public')->path($badge->file_path);
 
-        if (!file_exists($path)) {
+        if (! file_exists($path)) {
             return $this->error('Badge file not found on disk.', 404);
         }
 
@@ -87,6 +88,6 @@ class BadgeController extends Controller
             ->with(['worker.student', 'worker.company', 'assignment'])
             ->firstOrFail();
 
-        return $this->success(new BadgeResource($badge), 'Badge verified successfully.');
+        return $this->success(new PublicBadgeResource($badge), 'Credential record retrieved successfully.');
     }
 }

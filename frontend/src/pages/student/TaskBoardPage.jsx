@@ -1,8 +1,8 @@
 import {useEffect, useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {preloadStudentRoute} from '../../routes/studentRoutes';
-import {studentTaskDetailQuery, studentTasksQuery} from '../../queries/navigationQueries';
+import {preloadStudentRoute} from '../../utils/preloadStudentRoute';
+import {studentTaskDetailQuery, studentTasksQuery, studentWorkCompaniesQuery} from '../../queries/navigationQueries';
 import {parseApiError} from '../../utils/apiError';
 import {collectSuggestions} from '../../utils/suggestions';
 import {
@@ -25,9 +25,11 @@ export default function TaskBoardPage() {
     const [page, setPage] = useState(1);
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
+    const [companyFilter, setCompanyFilter] = useState('');
     const [knownRows, setKnownRows] = useState([]);
+    const {data: companies = []} = useQuery(studentWorkCompaniesQuery());
     const {data, isLoading: loading, error: queryError} = useQuery(
-        studentTasksQuery(page, searchText, statusFilter)
+        studentTasksQuery(page, searchText, statusFilter, companyFilter)
     );
     const rows = data?.items || [];
     const pagination = data?.pagination || null;
@@ -61,6 +63,7 @@ export default function TaskBoardPage() {
     };
 
     const columns = [
+        {key: 'company', header: 'Company', sortType: 'string', sortValue: (r) => r.company?.name, render: (r) => r.company?.name ?? '-'},
         {key: 'id', header: 'Task ID', sortType: 'number'},
         {key: 'title', header: 'Task', sortType: 'string'},
         {key: 'order', header: 'Client Order', sortType: 'string', sortValue: (r) => r.order?.title, render: (r) => r.order?.title ?? '-'},
@@ -79,7 +82,10 @@ export default function TaskBoardPage() {
                     searchSuggestions={taskSuggestions}
                     onSearchChange={(value) => { setPage(1); setSearchText(value); }}
                     onSelectSuggestion={(value) => { setPage(1); setSearchText(value); }}
-                    filters={[{ name: 'status', value: statusFilter, options: TASK_STATUS_FILTER, placeholder: 'Task status', onChange: (value) => { setPage(1); setStatusFilter(value); } }]}
+                    filters={[
+                        { name: 'status', value: statusFilter, options: TASK_STATUS_FILTER, placeholder: 'Task status', onChange: (value) => { setPage(1); setStatusFilter(value); } },
+                        ...(companies.length > 1 ? [{ name: 'company_id', value: companyFilter, options: [{value: '', label: 'All companies'}, ...companies.map((company) => ({value: String(company.id), label: company.name}))], placeholder: 'Company', title: companies.find((company) => String(company.id) === companyFilter)?.name || 'All companies', className: 'table-filter-select-company', onChange: (value) => { setPage(1); setCompanyFilter(value); } }] : []),
+                    ]}
                 />
                 {loading ? (
                     <div className="empty-state">Loading...</div>

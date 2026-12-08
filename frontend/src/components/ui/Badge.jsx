@@ -3,8 +3,8 @@ const COLORS = {
   shortlisted: 'blue', open: 'blue', in_progress: 'blue',
   interviewing: 'purple', submitted: 'purple',
   hold_kiv: 'orange', needs_correction: 'orange', correction_requested: 'orange',
-  hired: 'green', approved: 'green', completed: 'green', active: 'green',
-  rejected: 'red', cancelled: 'red', suspended: 'red', closed: 'red',
+  hired: 'green', approved: 'green', completed: 'green', active: 'green', valid: 'green',
+  rejected: 'red', withdrawn: 'gray', cancelled: 'red', suspended: 'red', closed: 'red', revoked: 'red',
   passed: 'green', failed: 'red', not_done: 'gray',
   inactive: 'gray', uploaded: 'green', missing: 'red', paid: 'green',
   // Availability colors
@@ -18,7 +18,7 @@ const COLORS = {
   company: 'purple',
 };
 
-const LABELS = { hold_kiv: 'Hold/KIV' };
+const LABELS = { hold_kiv: 'Hold/KIV', withdrawn: 'Withdrawn by Student' };
 
 const SIZES = {
   sm: { padding: '2px 8px', fontSize: '0.75em', minWidth: 'auto' },

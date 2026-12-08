@@ -5,6 +5,7 @@ import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
 import { formatDate } from '../../utils/format';
 import { collectSuggestions } from '../../utils/suggestions';
+import { studentWorkCompaniesQuery } from '../../queries/navigationQueries';
 import {
     Alert, Badge, Button, Card, PageHeader, Pagination, Table, TableFilterBar,
 } from '../../components/ui';
@@ -24,6 +25,7 @@ export default function ReceiptListPage() {
     const [searchText, setSearchText] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
+    const [companyFilter, setCompanyFilter] = useState('');
     const [knownRows, setKnownRows] = useState([]);
     const [mutationError, setMutationError] = useState('');
     const filters = {
@@ -32,7 +34,9 @@ export default function ReceiptListPage() {
         search: searchText,
         start_date: startDate,
         end_date: endDate,
+        company_id: companyFilter,
     };
+    const { data: companies = [] } = useQuery(studentWorkCompaniesQuery());
 
     const {
         data,
@@ -73,6 +77,7 @@ export default function ReceiptListPage() {
 
     const columns = [
         { key: 'id', header: 'Receipt', sortType: 'number' },
+        ...(companies.length > 1 ? [{ key: 'company', header: 'Company', sortType: 'string', sortValue: (r) => r.company?.name, render: (r) => r.company?.name ?? '-' }] : []),
         { key: 'title', header: 'Task', sortType: 'string' },
         { key: 'amount', header: 'Amount', sortType: 'number', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
         { key: 'expense_date', header: 'Expense Date', sortType: 'date', render: (r) => formatDate(r.expense_date) },
@@ -153,9 +158,10 @@ export default function ReceiptListPage() {
                     searchSuggestions={receiptSuggestions}
                     onSearchChange={(value) => { setPage(1); setSearchText(value); }}
                     filters={[
-                        { name: 'start_date', type: 'date', lang: 'en-US', value: startDate, placeholder: 'Expense date from', max: endDate || undefined, onChange: (value) => { setPage(1); setStartDate(value); } },
-                        { name: 'end_date', type: 'date', lang: 'en-US', value: endDate, placeholder: 'Expense date to', min: startDate || undefined, onChange: (value) => { setPage(1); setEndDate(value); } },
+                        { name: 'start_date', type: 'date', lang: 'en-US', value: startDate, label: 'Start date', placeholder: 'Expense date from', max: endDate || undefined, onChange: (value) => { setPage(1); setStartDate(value); } },
+                        { name: 'end_date', type: 'date', lang: 'en-US', value: endDate, label: 'End date', placeholder: 'Expense date to', min: startDate || undefined, onChange: (value) => { setPage(1); setEndDate(value); } },
                         { name: 'status', value: statusFilter, options: STATUS_FILTER, placeholder: 'Receipt status', onChange: (value) => { setPage(1); setStatusFilter(value); } },
+                        ...(companies.length > 1 ? [{ name: 'company_id', value: companyFilter, options: [{ value: '', label: 'All companies' }, ...companies.map((company) => ({ value: String(company.id), label: company.name }))], placeholder: 'Company', title: companies.find((company) => String(company.id) === companyFilter)?.name || 'All companies', className: 'table-filter-select-company', onChange: (value) => { setPage(1); setCompanyFilter(value); } }] : []),
                     ]}
                 />
                 {loading ? (

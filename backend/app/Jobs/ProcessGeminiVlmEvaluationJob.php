@@ -21,9 +21,11 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 2;
+    public int $tries = 3;
 
-    public int $timeout = 90; // Increased for video processing
+    public array $backoff = [15, 60];
+
+    public int $timeout = 240;
 
     /**
      * @param  string|null  $videoPath  Local storage path for video VLM engine
@@ -45,12 +47,13 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             $this->keyframes,
             $this->metrics,
             $this->keyframeUrls,
-            $this->videoPath
+            $this->videoPath,
+            $this->attempts() < $this->tries
         );
     }
 
     /**
-     * Reusable evaluation processor for queue worker, dispatchAfterResponse, and self-healing requests.
+     * Reusable evaluation processor for the persistent queue worker.
      */
     public static function executeForAssessmentResult(
         int $resultId,
@@ -58,7 +61,8 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
         array $keyframes,
         array $metrics,
         array $keyframeUrls = [],
-        ?string $videoPath = null
+        ?string $videoPath = null,
+        bool $retryOnFailure = false
     ): ?ApplicationAssessmentResult {
         $result = ApplicationAssessmentResult::with('application.jobVacancy.assessmentModules')->find($resultId);
         $module = AssessmentModule::find($moduleId);
@@ -71,7 +75,7 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
             return null;
         }
 
-        $lock = Cache::lock("gemini-vlm-evaluation:{$resultId}", 180);
+        $lock = Cache::lock("gemini-vlm-evaluation:{$resultId}", 300);
         if (! $lock->get()) {
             return null;
         }
@@ -285,6 +289,21 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 
             if (! $selectedPreviousBest) {
                 $rawResult['vlm_status'] = $isPendingReview ? 'pending_review' : 'completed';
+                $pendingReasons = [];
+                if (! $hasVlmScore) {
+                    $pendingReasons[] = 'AI did not return a valid video quality score.';
+                }
+                if ($sopNeedsManualReview) {
+                    $pendingReasons[] = 'AI could not verify the required SOP sequence.';
+                }
+                if ($completionNeedsManualReview) {
+                    $pendingReasons[] = 'AI could not confirm all required actions from the video.';
+                }
+                if ($isPendingReview) {
+                    $rawResult['pending_review_reason'] = implode(' ', $pendingReasons);
+                } else {
+                    unset($rawResult['pending_review_reason']);
+                }
                 $rawResult['vlm_quality_score'] = $aiEvaluation['vlm_quality_score'] ?? null;
                 $rawResult['scoring_rubrics'] = $aiEvaluation['rubric_scores'] ?? [];
                 $rawResult['action_timeline'] = $aiEvaluation['action_timeline'] ?? [];
@@ -339,12 +358,17 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
 
             return $result->fresh();
         } catch (\Throwable $e) {
+            if ($retryOnFailure) {
+                throw $e;
+            }
+
             Log::warning("Gemini VLM execution failed for result {$resultId}: ".$e->getMessage());
             $rawResult = $result->raw_result ?? [];
             $rawResult['vlm_error'] = $e->getMessage();
             $isPendingReview = $module->usesVideoVlm() && ! empty($videoPath);
             $rawResult['vlm_status'] = $isPendingReview ? 'pending_review' : 'fallback';
             if ($isPendingReview) {
+                $rawResult['pending_review_reason'] = 'AI video evaluation failed: '.$e->getMessage();
                 $rawResult['ai_evaluation'] = [
                     'overall_rating' => 'Pending Review',
                     'summary' => 'AI video analysis failed. A company reviewer must score this demonstration manually.',
@@ -362,6 +386,38 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
         } finally {
             $lock->release();
         }
+    }
+
+    public function failed(\Throwable $exception): void
+    {
+        $result = ApplicationAssessmentResult::find($this->resultId);
+        if (! $result || ($result->raw_result['video_path'] ?? null) !== $this->videoPath) {
+            return;
+        }
+
+        $rawResult = $result->raw_result ?? [];
+        if (($rawResult['vlm_status'] ?? null) !== 'processing') {
+            return;
+        }
+
+        $isVideoVlm = ($rawResult['engine'] ?? null) === 'video_vlm';
+        $reason = 'AI assessment could not finish after retrying: '.$exception->getMessage();
+        $rawResult['vlm_status'] = $isVideoVlm ? 'pending_review' : 'fallback';
+        $rawResult['vlm_error'] = $exception->getMessage();
+        $rawResult['pending_review_reason'] = $isVideoVlm ? $reason : null;
+        $rawResult['ai_evaluation'] = [
+            'overall_rating' => $isVideoVlm ? 'Pending Review' : 'Manual Review Required',
+            'summary' => $isVideoVlm
+                ? 'AI video analysis could not finish after retrying. A company reviewer must score this demonstration.'
+                : 'AI quality analysis could not finish after retrying. A company reviewer must inspect the evidence.',
+            'provider' => $isVideoVlm ? 'video_pending' : 'manual_review_pending',
+            'engine' => $rawResult['engine'] ?? 'teachable_machine_server',
+        ];
+        $result->update([
+            'skillcam_score' => $isVideoVlm ? null : $result->skillcam_score,
+            'passed' => $isVideoVlm ? null : $result->passed,
+            'raw_result' => $rawResult,
+        ]);
     }
 
     private static function completionVerificationState(

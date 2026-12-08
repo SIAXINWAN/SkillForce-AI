@@ -849,12 +849,14 @@ h2 { font-size: 16px; margin: 0; }
 
 .filter-bar { display: flex; gap: var(--space-2); align-items: flex-start; margin-bottom: var(--space-3); }
 .filter-bar .field { margin-bottom: 0; flex: 1; }
-.table-filter-bar { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: var(--space-3); }
+.table-filter-bar { display: flex; align-items: flex-end; gap: 12px; width: 100%; margin-bottom: var(--space-3); }
 .table-filter-search { flex: 1 1 auto; min-width: 200px; position: relative; }
 .table-filter-search .field { margin: 0; }
 .table-filter-search-icon { position: absolute; z-index: 1; left: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; }
-.table-filter-controls { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.table-filter-controls { display: flex; align-items: flex-end; gap: 10px; flex: 0 0 auto; }
+.table-filter-field { display: flex; flex-direction: column; gap: 3px; color: #64748b; font-size: 11px; font-weight: 600; line-height: 1; }
 .table-filter-select { width: 176px; min-width: 176px; height: 40px; border-radius: 8px; }
+.table-filter-select-company { width: max-content; min-width: 240px; max-width: min(460px, 42vw); }
 .table-filter-reset { border: 0; background: transparent; color: #64748b; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 8px 2px; white-space: nowrap; }
 .table-filter-reset:hover { color: var(--color-primary); }
 .table-filter-search-input { width: 100%; }
@@ -864,6 +866,7 @@ h2 { font-size: 16px; margin: 0; }
   .table-filter-bar { align-items: stretch; flex-direction: column; gap: 8px; }
   .table-filter-controls { flex-wrap: wrap; }
   .table-filter-select { flex: 1 1 155px; min-width: 155px; }
+  .table-filter-select-company { max-width: 100%; }
 }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); }
@@ -1395,7 +1398,7 @@ h2 { font-size: 16px; margin: 0; }
   margin: var(--space-3) 0;
   overflow-y: auto;
 }
-.modal-actions { display: flex; flex: 0 0 auto; justify-content: flex-end; gap: var(--space-2); }
+.modal-actions { display: flex; flex: 0 0 auto; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); }
 
 .module-row {
   display: flex;

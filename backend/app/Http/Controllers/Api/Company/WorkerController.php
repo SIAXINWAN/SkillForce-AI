@@ -50,7 +50,7 @@ class WorkerController extends Controller
     {
         return Worker::query()
             ->where('company_id', $request->user()->id)
-            ->with('student.studentProfile')
+            ->with(['student.studentProfile', 'application.jobVacancy'])
             ->withCount([
                 'assignments as active_assignments_count' => fn($q) => $q->whereIn('status', AssignmentRules::ACTIVE),
             ]);

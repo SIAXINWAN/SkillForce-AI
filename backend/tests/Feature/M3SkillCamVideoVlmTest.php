@@ -48,6 +48,14 @@ class M3SkillCamVideoVlmTest extends TestCase
         ]);
     }
 
+    private function acceptSkillCamConsent(User $student, Application $application): void
+    {
+        $this->actingAs($student, 'sanctum')->postJson(
+            "/api/student/applications/{$application->id}/skillcam-consent",
+            ['policy_version' => 'skillcam-ai-v1.0-2026-12-08']
+        )->assertOk();
+    }
+
     private function fakeGeminiVideoEvaluation(array $evaluation, string $fileName): void
     {
         config(['skillforce.gemini.api_key' => 'test-api-key']);
@@ -325,6 +333,8 @@ class M3SkillCamVideoVlmTest extends TestCase
             'status' => 'pending',
         ]);
 
+        $this->acceptSkillCamConsent($student, $application);
+
         // 1. Verify student gets evaluation_engine: 'video_vlm' without crashing on null aiModel
         $showResponse = $this->actingAs($student, 'sanctum')
             ->getJson("/api/student/applications/{$application->id}/assessment");
@@ -592,6 +602,8 @@ class M3SkillCamVideoVlmTest extends TestCase
             'student_id' => $student->id,
             'status' => 'pending',
         ]);
+
+        $this->acceptSkillCamConsent($student, $application);
 
         $response = $this->actingAs($student, 'sanctum')
             ->post("/api/student/applications/{$application->id}/assessment-results", [
@@ -1061,8 +1073,10 @@ class M3SkillCamVideoVlmTest extends TestCase
             ->once()
             ->andThrow(new \RuntimeException('Inference runtime unavailable.'));
 
-        (new ProcessSkillCamInferenceJob($result->id, $module->id, $videoPath))
-            ->handle(app(SkillCamInferenceService::class));
+        $queueJob = \Mockery::mock(\Illuminate\Contracts\Queue\Job::class);
+        $queueJob->shouldReceive('attempts')->andReturn(3);
+        $inferenceJob = new ProcessSkillCamInferenceJob($result->id, $module->id, $videoPath);
+        $inferenceJob->setJob($queueJob)->handle(app(SkillCamInferenceService::class));
 
         $result->refresh();
         $this->assertSame(90.0, (float) $result->skillcam_score);

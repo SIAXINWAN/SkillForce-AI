@@ -303,9 +303,11 @@ class DashboardController extends Controller
 
     private function getStudentDashboard(User $student): array
     {
-        // Check if student has been hired as a Worker
-        $worker = Worker::where('student_id', $student->id)->first();
-        $isWorker = ($worker !== null && $worker->status === 'active');
+        // A student can work for several companies at the same time.
+        $workers = Worker::where('student_id', $student->id)->with('company.companyProfile')->get();
+        $activeWorkers = $workers->where('status', 'active')->values();
+        $activeWorkersByCompany = $activeWorkers->keyBy('company_id');
+        $isWorker = $activeWorkers->isNotEmpty();
 
         // Student Recruitment stats
         $applicationsQuery = Application::where('student_id', $student->id);
@@ -313,6 +315,15 @@ class DashboardController extends Controller
         $pendingApplications = (clone $applicationsQuery)->where('status', 'pending')->count();
         $interviewApplications = (clone $applicationsQuery)->where('status', 'interviewing')->count();
         $hiredApplications = (clone $applicationsQuery)->where('status', 'hired')->count();
+        $hiredEmployments = (clone $applicationsQuery)
+            ->where('status', 'hired')
+            ->with('jobVacancy.company.companyProfile')
+            ->latest('id')
+            ->get()
+            ->filter(fn ($application) => $application->jobVacancy
+                && $activeWorkersByCompany->has($application->jobVacancy->company_id))
+            ->unique(fn ($application) => $application->jobVacancy->company_id)
+            ->values();
         $openJobsCount = JobVacancy::open()->count();
 
         // SkillCam Completed Assessments
@@ -357,7 +368,8 @@ class DashboardController extends Controller
         // Worker-specific metrics (if hired)
         $workerStats = null;
         if ($isWorker) {
-            $assignments = OrderAssignment::where('worker_id', $worker->id)->get();
+            $workerIds = $workers->pluck('id');
+            $assignments = OrderAssignment::whereIn('worker_id', $workerIds)->get();
             $totalAssignments = $assignments->count();
             $inProgressAssignments = $assignments->whereIn('status', ['assigned', 'in_progress'])->count();
             $needsCorrectionAssignments = $assignments->where('status', 'needs_correction')->count();
@@ -372,16 +384,17 @@ class DashboardController extends Controller
             $totalClaimed = $receipts->whereIn('status', ['approved', 'paid'])->sum('amount');
 
             // Badges / Achievements
-            $achievementsCount = Achievement::where('worker_id', $worker->id)->count();
+            $achievementsCount = Achievement::whereIn('worker_id', $workerIds)->count();
 
-            $recentTasks = OrderAssignment::where('worker_id', $worker->id)
-                ->with('clientOrder:id,title,location')
+            $recentTasks = OrderAssignment::whereIn('worker_id', $workerIds)
+                ->with('clientOrder:id,title,location,company_id', 'clientOrder.company.companyProfile')
                 ->latest('id')
                 ->take(4)
                 ->get()
                 ->map(fn ($t) => [
                     'id' => $t->id,
                     'title' => $t->clientOrder?->title ?? "Assignment #{$t->id}",
+                    'company_name' => $t->clientOrder?->company?->companyProfile?->company_name ?? $t->clientOrder?->company?->name ?? 'Company',
                     'location' => $t->clientOrder?->location ?: 'On-site',
                     'status' => $t->status,
                     'progress_percentage' => (int) ($t->progress_percent ?? 0),
@@ -403,9 +416,18 @@ class DashboardController extends Controller
                 ]);
 
             $workerStats = [
-                'company_name' => $worker->company?->companyProfile?->company_name ?? $worker->company?->name ?? 'Employer',
-                'start_date' => $worker->start_date?->format('d M Y') ?? '-',
-                'job_title' => $worker->application?->jobVacancy?->title ?? 'Employed Specialist',
+                'companies' => $hiredEmployments->map(function ($application) use ($activeWorkersByCompany) {
+                    $job = $application->jobVacancy;
+                    $worker = $activeWorkersByCompany->get($job->company_id);
+
+                    return [
+                        'id' => $job->company_id,
+                        'name' => $job->company?->companyProfile?->company_name ?? $job->company?->name ?? 'Employer',
+                        'role' => $job->title ?? 'Not specified',
+                        'employment_type' => $job->employment_type,
+                        'start_date' => $worker?->start_date?->format('d M Y') ?? '-',
+                    ];
+                })->values(),
                 'tasks' => [
                     'total' => $totalAssignments,
                     'in_progress' => $inProgressAssignments,

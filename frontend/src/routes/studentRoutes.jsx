@@ -1,5 +1,6 @@
 import lazyRoute from '../utils/lazyRoute';
 import { Route } from 'react-router-dom';
+import WorkerOnlyRoute from './WorkerOnlyRoute';
 const AssessmentPage = lazyRoute(() => import('../pages/student/AssessmentPage'));
 const DashboardPage = lazyRoute(() => import('../pages/common/DashboardPage'));
 const JobBoardPage = lazyRoute(() => import('../pages/student/JobBoardPage'));
@@ -19,24 +20,6 @@ const SubmitReceiptPage = lazyRoute(() => import('../pages/student/SubmitReceipt
 const ReceiptListPage = lazyRoute(() => import('../pages/student/ReceiptListPage.jsx'));
 const ReceiptDetailPage = lazyRoute(() => import('../pages/student/ReceiptDetailPage.jsx'));
 
-export function preloadStudentRoute(path) {
-    if (path === '/student/applications/:id') return ApplicationDetailsPage.preload();
-    if (path === '/student/jobs/:id') return JobDetailsPage.preload();
-    if (path === '/student/tasks/:id') return TaskDetailPage.preload();
-    const routes = {
-        '/student': DashboardPage,
-        '/student/jobs': JobBoardPage,
-        '/student/applications': ApplicationListPage,
-        '/student/portfolio': PortfolioPage,
-        '/student/tasks': TaskBoardPage,
-        '/student/receipts': ReceiptListPage,
-        '/student/profile': ProfilePage,
-        '/student/notifications': NotificationsPage,
-    };
-    const route = routes[path];
-    return route ? route.preload() : Promise.resolve();
-}
-
 export default [
     <Route key="dashboard" index element={<DashboardPage/>}/>,
     <Route key="jobs" path="jobs" element={<JobBoardPage/>}/>,
@@ -47,14 +30,14 @@ export default [
     <Route key="app-resume" path="applications/:id/resume" element={<ApplicationResumePage />} />,
     <Route key="profile" path="profile" element={<ProfilePage/>}/>,
     <Route key="notifications" path="notifications" element={<NotificationsPage/>}/>,
-    <Route key="tasks" path="tasks" element={<TaskBoardPage/>}/>,
-    <Route key="task-detail" path="tasks/:id" element={<TaskDetailPage/>}/>,
-    <Route key="task-submit" path="tasks/:id/submit" element={<TaskSubmitPage/>}/>,
+    <Route key="tasks" path="tasks" element={<WorkerOnlyRoute><TaskBoardPage/></WorkerOnlyRoute>}/>,
+    <Route key="task-detail" path="tasks/:id" element={<WorkerOnlyRoute><TaskDetailPage/></WorkerOnlyRoute>}/>,
+    <Route key="task-submit" path="tasks/:id/submit" element={<WorkerOnlyRoute><TaskSubmitPage/></WorkerOnlyRoute>}/>,
     <Route key="portfolio" path="portfolio" element={<PortfolioPage/>}/>,
     <Route key="portfolio-detail" path="portfolio/:id" element={<PortfolioDetailPage />} />,
     <Route key="badges-detail" path="badges/:id" element={<BadgeDetailPage />} />,
-    <Route key="receipts-submit" path="tasks/:id/receipts" element={<SubmitReceiptPage />} />,
-    <Route key="receipts" path="receipts" element={<ReceiptListPage />} />,
-    <Route key="receipts-detail" path="receipts/:id" element={<ReceiptDetailPage />} />,
+    <Route key="receipts-submit" path="tasks/:id/receipts" element={<WorkerOnlyRoute><SubmitReceiptPage /></WorkerOnlyRoute>} />,
+    <Route key="receipts" path="receipts" element={<WorkerOnlyRoute><ReceiptListPage /></WorkerOnlyRoute>} />,
+    <Route key="receipts-detail" path="receipts/:id" element={<WorkerOnlyRoute><ReceiptDetailPage /></WorkerOnlyRoute>} />,
     // Future teammates will add routes here: <Route key="applications" path="applications" element={<ApplicationsPage />} />,
 ];

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
@@ -17,6 +17,37 @@ export default function ReceiptDetailPage() {
     });
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [receiptPreviewUrl, setReceiptPreviewUrl] = useState('');
+    const [paymentProofPreviewUrl, setPaymentProofPreviewUrl] = useState('');
+
+    useEffect(() => {
+        let active = true;
+        const objectUrls = [];
+        const loadPreview = async (endpoint, setter) => {
+            try {
+                const response = await client.get(endpoint, { responseType: 'blob' });
+                const url = URL.createObjectURL(response.data);
+                if (active) {
+                    objectUrls.push(url);
+                    setter(url);
+                } else {
+                    URL.revokeObjectURL(url);
+                }
+            } catch {
+                if (active) setter('');
+            }
+        };
+
+        setReceiptPreviewUrl('');
+        setPaymentProofPreviewUrl('');
+        if (receipt?.receipt_file) loadPreview(`/student/receipts/${id}/download`, setReceiptPreviewUrl);
+        if (receipt?.payment_proof_file) loadPreview(`/student/receipts/${id}/download-proof`, setPaymentProofPreviewUrl);
+
+        return () => {
+            active = false;
+            objectUrls.forEach((url) => URL.revokeObjectURL(url));
+        };
+    }, [receipt?.id, receipt?.receipt_file, receipt?.payment_proof_file, id]);
 
     const downloadReceipt = async () => {
         try {
@@ -126,42 +157,42 @@ export default function ReceiptDetailPage() {
                     )}
                 </div>
 
-                {(receipt.receipt_file_url || receipt.payment_proof_url) && (
+                {(receiptPreviewUrl || paymentProofPreviewUrl) && (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginTop: 18 }}>
-                        {receipt.receipt_file_url && (
+                        {receiptPreviewUrl && (
                             <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 12, background: '#f8fafc' }}>
                                 <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>
                                     📄 Receipt File Preview
                                 </div>
                                 {/\.pdf$/i.test(receipt.receipt_file || '') ? (
                                     <iframe
-                                        src={receipt.receipt_file_url}
+                                        src={receiptPreviewUrl}
                                         title="Receipt PDF Preview"
                                         style={{ width: '100%', height: 320, border: '1px solid #cbd5e1', borderRadius: 6, background: '#fff' }}
                                     />
                                 ) : (
                                     <img
-                                        src={receipt.receipt_file_url}
+                                        src={receiptPreviewUrl}
                                         alt="Receipt preview"
                                         style={{ width: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 6, background: '#fff', border: '1px solid #cbd5e1' }}
                                     />
                                 )}
                             </div>
                         )}
-                        {receipt.payment_proof_url && (
+                        {paymentProofPreviewUrl && (
                             <div style={{ border: '1px solid #bbf7d0', borderRadius: 10, padding: 12, background: '#f0fdf4' }}>
                                 <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#166534', marginBottom: 8 }}>
                                     💳 Payment Proof Preview
                                 </div>
                                 {/\.pdf$/i.test(receipt.payment_proof_file || '') ? (
                                     <iframe
-                                        src={receipt.payment_proof_url}
+                                        src={paymentProofPreviewUrl}
                                         title="Payment Proof PDF Preview"
                                         style={{ width: '100%', height: 320, border: '1px solid #86efac', borderRadius: 6, background: '#fff' }}
                                     />
                                 ) : (
                                     <img
-                                        src={receipt.payment_proof_url}
+                                        src={paymentProofPreviewUrl}
                                         alt="Payment proof preview"
                                         style={{ width: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 6, background: '#fff', border: '1px solid #86efac' }}
                                     />

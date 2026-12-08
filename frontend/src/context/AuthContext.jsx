@@ -1,9 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import client, { clearGetCache } from '../api/client';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(!!localStorage.getItem('token'));
   const restoreRequestRef = useRef(null);
@@ -33,7 +35,35 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    const handleStorageChange = (event) => {
+      if (event.key !== 'token') return;
+
+      queryClient.clear();
+      clearGetCache();
+      if (!event.newValue) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      client.get('/auth/me')
+        .then((res) => setUser(res.data.data))
+        .catch(() => {
+          localStorage.removeItem('token');
+          setUser(null);
+        })
+        .finally(() => setLoading(false));
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, [queryClient]);
+
   const saveSession = async (data) => {
+    queryClient.clear();
+    clearGetCache();
     localStorage.setItem('token', data.token);
 
     setUser(data.user);
@@ -68,14 +98,18 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
+    const token = localStorage.getItem('token');
+    queryClient.clear();
+    clearGetCache();
+    localStorage.removeItem('token');
+    setUser(null);
     try {
-      await client.post('/auth/logout');
+      if (token) {
+        await client.post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } });
+      }
     } catch {
       /* token may inactive，ignore */
     }
-    localStorage.removeItem('token');
-    clearGetCache();
-    setUser(null);
   };
 
   const updateUser = (patch) => {
