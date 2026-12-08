@@ -9,10 +9,20 @@ export default function DelayedRouteFallback({ delay = 150 }) {
 
   if (!visible) return null;
   return (
-    <div role="status" aria-label="Loading page" style={{ padding: 24 }}>
-      <div style={{ height: 28, width: '42%', marginBottom: 20, borderRadius: 6, background: '#f1f5f9' }} />
-      <div style={{ height: 120, marginBottom: 16, borderRadius: 10, background: '#f1f5f9' }} />
-      <div style={{ height: 220, borderRadius: 10, background: '#f1f5f9' }} />
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        minHeight: 220,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+        color: '#475569',
+      }}
+    >
+      <span className="inline-loading-spinner" aria-hidden="true" />
+      <span>Loading page...</span>
     </div>
   );
 }
