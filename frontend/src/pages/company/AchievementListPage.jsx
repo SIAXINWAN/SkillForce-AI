@@ -130,7 +130,7 @@ export default function AchievementListPage() {
                                         color: '#999',
                                         fontSize: 14,
                                     }}>
-                                        {a.file_type === 'pdf' ? '📄 PDF' : 'No image'}
+                                        {a.file_type === 'pdf' ? 'PDF' : 'No image'}
                                     </div>
                                 ) : null}
                                 <div style={{ fontWeight: 600, fontSize: 15, color: '#111' }}>{a.title}</div>

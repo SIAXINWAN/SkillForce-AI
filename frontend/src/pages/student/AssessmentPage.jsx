@@ -151,6 +151,11 @@ export default function AssessmentPage() {
         skillcam_consent_at: response.data.data.skillcam_consent_at,
         skillcam_consent_version: response.data.data.skillcam_consent_version,
       }));
+      queryClient.setQueriesData({ queryKey: ['student-application-assessment'] }, (current) => current ? ({
+        ...current,
+        skillcam_consent_at: response.data.data.skillcam_consent_at,
+        skillcam_consent_version: response.data.data.skillcam_consent_version,
+      }) : current);
       setPolicyModule(null);
       setConfirmModule(m);
     } catch (err) {
@@ -444,7 +449,7 @@ export default function AssessmentPage() {
                     console.warn('SkillCam model preload failed; it will load when the assessment opens.', err);
                   });
               }
-              const hasCurrentConsent = data.skillcam_consent_version === SKILLCAM_POLICY_VERSION && Boolean(data.skillcam_consent_at);
+      const hasCurrentConsent = data.skillcam_consent_version === SKILLCAM_POLICY_VERSION && Boolean(data.skillcam_consent_at);
               setConsentChecked(false);
               setConsentError('');
               if (hasCurrentConsent) setConfirmModule(r);

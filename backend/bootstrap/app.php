@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
         ]);
+        $middleware->append(\App\Http\Middleware\EnsurePlatformAvailable::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Always render JSON for API routes

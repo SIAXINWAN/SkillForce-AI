@@ -1076,7 +1076,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
                 : `/company/assessment-modules/new?model_id=${savedModel?.id || ''}`
             )}
           >
-            👉 Next: Create Assessment Module →
+            Next: Create Assessment Module →
           </Button>
         </div>
       )}
@@ -1124,7 +1124,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
                     zIndex: 20,
                   }}
                 >
-                  <span style={{ color: '#60a5fa', fontWeight: 600 }}>🎯 Live:</span>
+                  <span style={{ color: '#60a5fa', fontWeight: 600 }}>Live:</span>
                   <span style={{ color: '#fff', fontWeight: 700, fontSize: '14px' }}>{liveTest.label}</span>
                   <span
                     style={{
@@ -1227,7 +1227,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingBottom: 8, borderBottom: '1px solid #e2e8f0' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text)' }}>
-                    🎯 Live Model Evaluation
+                    Live Model Evaluation
                   </span>
                   <span style={{ fontSize: '11px', background: '#dbeafe', color: '#1e40af', padding: '2px 8px', borderRadius: 10, fontWeight: 600 }}>
                     {modelType === 'single_action' ? 'Single Action' : 'SOP Process'}
@@ -1324,7 +1324,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
                   title="Stop test and unlock classes to re-train"
                   style={{ fontSize: '12px' }}
                 >
-                  ✏ Edit Classes & Re-train
+                  Edit Classes & Re-train
                 </Button>
               </div>
 
@@ -1431,7 +1431,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
                     }}
                   >
                     <div style={{ fontSize: '11.5px', fontWeight: 700, color: modelType === 'single_action' ? '#1d4ed8' : '#334155' }}>
-                      🎯 Single Action
+                      Single Action
                     </div>
                     <div style={{ fontSize: '10.5px', color: '#64748b' }}>
                       1 target skill pose
@@ -1451,7 +1451,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
                     }}
                   >
                     <div style={{ fontSize: '11.5px', fontWeight: 700, color: modelType === 'sop_sequence' ? '#1d4ed8' : '#334155' }}>
-                      🔄 SOP Process
+                      SOP Process
                     </div>
                     <div style={{ fontSize: '10.5px', color: '#64748b' }}>
                       All classes are steps
@@ -1695,7 +1695,7 @@ export default function TrainerCore({ saveEndpoint, title, trainerTag, successMe
       {showGuideModal && savedModel && (
         <Modal
           title="🎉 AI Model Saved to Library!"
-          confirmText="👉 Next: Create Assessment Module"
+          confirmText="Next: Create Assessment Module"
           confirmVariant="primary"
           onConfirm={() => navigate(
             saveEndpoint.includes('/admin')

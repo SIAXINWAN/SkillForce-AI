@@ -248,7 +248,7 @@ export default function AchievementCreatePage() {
                                 )}
                                 {previewUrl && file.type === 'application/pdf' && (
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85em', color: '#666' }}>
-                                        📄 PDF preview not supported — file will be uploaded as-is.
+                                        PDF preview not supported — file will be uploaded as-is.
                                     </div>
                                 )}
                             </div>

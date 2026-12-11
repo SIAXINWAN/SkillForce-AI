@@ -114,6 +114,7 @@ class ProcessSkillCamInferenceJob implements ShouldQueue
             $rawResult['frame_count'] = $scored['frame_count'];
             $rawResult['frame_threshold'] = $threshold;
             $rawResult['machine_score'] = $scored['skillcam_score'];
+            $rawResult['scoring_diagnostic'] = $scored['scoring_diagnostic'];
             $rawResult['frame_confidences'] = $inference['frame_confidences'];
             $rawResult['timeline'] = $inference['timeline'];
             $rawResult['sop'] = $sopResult;
@@ -122,6 +123,7 @@ class ProcessSkillCamInferenceJob implements ShouldQueue
                 'score' => $scored['skillcam_score'],
                 'passed' => $passed,
                 'sop' => $sopResult,
+                'scoring_diagnostic' => $scored['scoring_diagnostic'],
             ];
             $rawResult['vlm_status'] = 'processing';
 

@@ -95,7 +95,7 @@ export default function PortfolioBadgeDetailPage() {
                             )}
                             {badge.file_url && badge.file_type === 'pdf' && (
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 20, background: '#f5f5f5', borderRadius: 8 }}>
-                                    <span style={{ fontSize: 24 }}>📄</span>
+                                    <span style={{ fontSize: 24 }}></span>
                                     <span style={{ color: '#666' }}>PDF Certificate</span>
                                 </div>
                             )}

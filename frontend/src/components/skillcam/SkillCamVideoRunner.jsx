@@ -402,7 +402,7 @@ export default function SkillCamVideoRunner({
                   color: '#fff',
                 }}
               >
-                <div style={{ fontSize: '32px' }}>🎬</div>
+                <div style={{ fontSize: '32px' }}></div>
                 <div style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc' }}>
                   Uploading Video for Gemini AI Analysis...
                 </div>
@@ -435,7 +435,7 @@ export default function SkillCamVideoRunner({
                   boxShadow: inputMode === 'camera' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
                 }}
               >
-                🎥 Record Live Camera
+                Record Live Camera
               </button>
               <button
                 type="button"
@@ -456,7 +456,7 @@ export default function SkillCamVideoRunner({
                   boxShadow: inputMode === 'upload' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
                 }}
               >
-                📁 Upload Video File
+                Upload Video File
               </button>
             </div>
 
@@ -583,7 +583,7 @@ export default function SkillCamVideoRunner({
           <div className="skillcam-spec-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
               <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#7c3aed', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                🎬 AI Continuous Video Assessment
+                AI Continuous Video Assessment
               </div>
               <span className="badge" style={{ fontSize: '11px', background: '#f5f3ff', color: '#6d28d9', border: '1px solid #ddd6fe' }}>
                 Gemini VLM · Temporal Action Audit
@@ -604,7 +604,7 @@ export default function SkillCamVideoRunner({
 
             {Array.isArray(assessment.scoring_rubrics) && assessment.scoring_rubrics.length > 0 && (
               <div style={{ marginTop: 10, padding: '8px 10px', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0', fontSize: '12px', color: '#334155' }}>
-                <div style={{ fontWeight: 700, marginBottom: 4 }}>✨ AI Grading Criteria:</div>
+                <div style={{ fontWeight: 700, marginBottom: 4 }}>AI Grading Criteria:</div>
                 {assessment.scoring_rubrics.map((r, i) => (
                   <div key={i} style={{ marginTop: 2 }}>
                     • <strong>{r.title} ({r.weight}%)</strong>: {r.criteria}
@@ -617,7 +617,7 @@ export default function SkillCamVideoRunner({
           {sopSteps.length > 0 && (
             <div className="skillcam-sop-card">
               <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>
-                📋 Required SOP Steps (Perform in Order):
+                Required SOP Steps (Perform in Order):
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {sopSteps.map((step, idx) => (
@@ -674,7 +674,7 @@ export default function SkillCamVideoRunner({
               {recordedBlob && (
                 <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <Button size="sm" variant="primary" onClick={() => uploadVideoBlob(recordedBlob)}>
-                    🔄 Retry Video Upload
+                    Retry Video Upload
                   </Button>
                   <Button
                     size="sm"
@@ -716,7 +716,7 @@ export default function SkillCamVideoRunner({
                 disabled={phase !== 'ready' || !isCameraOn || Boolean(recordedBlob)}
                 style={{ flex: 2, justifyContent: 'center' }}
               >
-                🎬 Start Video Assessment
+                Start Video Assessment
               </Button>
             )}
             <Button

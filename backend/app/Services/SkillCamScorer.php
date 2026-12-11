@@ -10,7 +10,7 @@ final class SkillCamScorer
      * @param  array<int, float|int>  $frames  Target-label confidence of every frame (0-100)
      * @param  float  $frameThreshold  Minimum frame confidence to count as pass (e.g. 70)
      * @param  array|null  $sopResult  Result of the SOP state machine evaluation (if multi-step)
-     * @return array{prediction_confidence: float, skillcam_score: float, machine_score: float, frame_count: int}
+     * @return array{prediction_confidence: float, skillcam_score: float, machine_score: float, frame_count: int, scoring_diagnostic: array<string, mixed>}
      */
     public static function score(array $frames, float $frameThreshold, ?array $sopResult = null): array
     {
@@ -21,114 +21,97 @@ final class SkillCamScorer
         }
 
         $avgConfidence = round(array_sum($frames) / $count, 2);
-        $passedFrames = count(array_filter($frames, fn($c) => $c >= $frameThreshold));
-        $rawScore = round(($passedFrames / $count) * 100, 2);
+        $passedFrames = count(array_filter($frames, fn ($confidence) => $confidence >= $frameThreshold));
+        $frameMatchPercent = round(($passedFrames / $count) * 100, 2);
 
-        // Find longest contiguous run of passing frames
         $maxRun = 0;
         $currentRun = 0;
-        foreach ($frames as $f) {
-            if ($f >= $frameThreshold) {
+        $currentRunValues = [];
+        $longestRunValues = [];
+        foreach ($frames as $confidence) {
+            if ($confidence >= $frameThreshold) {
                 $currentRun++;
+                $currentRunValues[] = $confidence;
                 if ($currentRun > $maxRun) {
                     $maxRun = $currentRun;
+                    $longestRunValues = $currentRunValues;
                 }
             } else {
                 $currentRun = 0;
+                $currentRunValues = [];
             }
         }
 
-        // ── 1. Multi-Step SOP Mode ───────────────────────────────────────────
-        if ($sopResult && !empty($sopResult['expected'])) {
+        $longestRunConfidence = $longestRunValues === []
+            ? 0.0
+            : round(array_sum($longestRunValues) / count($longestRunValues), 2);
+
+        // Sequence SOPs are scored on required-step completion/order, with visual confidence as quality.
+        if ($sopResult && ! empty($sopResult['expected'])) {
             $expectedCount = count($sopResult['expected']);
             $completedCount = count($sopResult['completed'] ?? []);
-            $hasViolations = !empty($sopResult['violations']);
+            $isCompliant = (bool) ($sopResult['compliant'] ?? false);
+            $hasViolations = ! empty($sopResult['violations']);
 
-            if (!empty($sopResult['compliant'])) {
-                // Completed all steps in order: 60 base competency + up to 40 posture confidence bonus
-                $sopScore = min(100.0, round(60.0 + ($avgConfidence * 0.40), 1));
+            if ($isCompliant) {
+                $score = min(100.0, round(60.0 + ($avgConfidence * 0.40), 1));
             } else {
-                $completionRatio = $expectedCount > 0 ? ($completedCount / $expectedCount) : 0;
-                $sopScore = round($completionRatio * max($rawScore, 50.0), 1);
+                $completionRatio = $completedCount / max(1, $expectedCount);
+                $score = round($completionRatio * max($frameMatchPercent, 50.0), 1);
                 if ($hasViolations) {
-                    $penalty = count($sopResult['violations']) * 15;
-                    $sopScore = max(10.0, $sopScore - $penalty);
+                    $score = max(10.0, $score - (count($sopResult['violations']) * 15));
                 }
             }
 
             return [
                 'prediction_confidence' => $avgConfidence,
-                'skillcam_score' => $sopScore,
-                'machine_score' => $rawScore,
+                'skillcam_score' => $score,
+                'machine_score' => $score,
                 'frame_count' => $count,
+                'scoring_diagnostic' => [
+                    'assessment_type' => 'sop_sequence',
+                    'completion_detected' => $isCompliant,
+                    'completion_score' => round(($completedCount / max(1, $expectedCount)) * 100, 1),
+                    'stability_score' => $avgConfidence,
+                    'longest_stable_frames' => $maxRun,
+                    'frame_match_percent' => $frameMatchPercent,
+                    'summary' => $isCompliant
+                        ? 'All required steps were detected in the required order. Score also reflects visual confidence.'
+                        : 'One or more required steps were missing or out of order; a high frame-confidence score does not override this sequence gate.',
+                ],
             ];
         }
 
-        // ── 2. Single Target Action Mode ─────────────────────────────────────
-        // For standard small frame arrays (e.g. unit tests with count < 10), rawScore is returned directly
-        if ($count < 10) {
-            return [
-                'prediction_confidence' => $avgConfidence,
-                'skillcam_score' => $rawScore,
-                'machine_score' => $rawScore,
-                'frame_count' => $count,
-            ];
-        }
-
-        // For real-world webcam tests (count >= 10):
-        // Measure posture retention, continuity run, and penalize frequent posture losses/oscillations
-        $retentionRatio = $passedFrames / $count;
-        $maxRunRatio = $maxRun / $count;
-
-        // Count state transitions (target <-> non-target) to detect posture shaking or hesitation
-        $transitions = 0;
-        $inTarget = ($frames[0] >= $frameThreshold);
-        for ($i = 1; $i < $count; $i++) {
-            $isPassing = ($frames[$i] >= $frameThreshold);
-            if ($isPassing !== $inTarget) {
-                $transitions++;
-                $inTarget = $isPassing;
-            }
-        }
-
-        // Stability bonus: rewarded when candidate holds posture continuously for >= 60% of test
-        $stabilityBonus = 0.0;
-        if ($maxRunRatio >= 0.60 && $retentionRatio >= 0.70) {
-            $stabilityBonus = round(min(10.0, ($maxRunRatio - 0.60) * 25.0), 1);
-        }
-
-        // Preparation allowance: If candidate needed up to 25% of initial frames to position themselves,
-        // and then held the pose solidly until the end without breaks, credit their sustained hold.
-        $sustainedBonus = 0.0;
-        if ($transitions <= 1 && $maxRunRatio >= 0.70) {
-            $sustainedBonus = round(min(15.0, ($maxRunRatio - 0.70) * 50.0), 1);
-        }
-
-        // Oscillation penalty: 0-2 transitions are normal (e.g. initial setup -> target hold);
-        // 3+ transitions represent shaking, unstable posture, lost attention, or cheating attempts.
-        $oscillationPenalty = 0.0;
-        if ($transitions > 2) {
-            $excessTransitions = $transitions - 2;
-            $rawPenalty = $excessTransitions * 8.0;
-
-            // Protection umbrella for genuinely high-retention candidates (>= 75% retention):
-            // Cap maximum penalty at 15 points so minor edge twitches don't cause unfair failure
-            if ($retentionRatio >= 0.75) {
-                $oscillationPenalty = round(min(15.0, $rawPenalty), 1);
-            } else {
-                // Candidates with poor retention (< 75%) and erratic oscillations face full penalty (up to 40 pts)
-                $oscillationPenalty = round(min(40.0, $rawPenalty), 1);
-            }
-        }
-
-        // Calculate final compliant machine score without arbitrary artificial floors
-        $effectiveScore = round(max(0.0, min(100.0, $rawScore + $stabilityBonus + $sustainedBonus - $oscillationPenalty)), 1);
+        // Single actions are complete when confidently recognized in two consecutive samples.
+        // Samples are 0.5 seconds apart; ending the pose afterwards is expected, not instability.
+        $minimumCompletionFrames = 2;
+        $completionDetected = $maxRun >= $minimumCompletionFrames;
+        $completionScore = $completionDetected
+            ? 100.0
+            : min(50.0, round(($maxRun / $minimumCompletionFrames) * 50.0, 1));
+        $stabilityWindowFrames = min(6, $count); // Up to three seconds of stable evidence.
+        $stabilityScore = round(min(100.0, ($maxRun / max(1, $stabilityWindowFrames)) * 100.0), 1);
+        $score = round(min(100.0, ($completionScore * 0.55) + ($longestRunConfidence * 0.30) + ($stabilityScore * 0.15)), 1);
+        $stableSeconds = round(max(0, $maxRun - 1) * 0.5, 1);
 
         return [
             'prediction_confidence' => $avgConfidence,
-            'skillcam_score' => $effectiveScore,
-            'machine_score' => $rawScore,
+            'skillcam_score' => $score,
+            'machine_score' => $score,
             'frame_count' => $count,
+            'scoring_diagnostic' => [
+                'assessment_type' => 'single_action',
+                'completion_detected' => $completionDetected,
+                'completion_score' => $completionScore,
+                'stability_score' => $stabilityScore,
+                'longest_stable_frames' => $maxRun,
+                'longest_stable_seconds' => $stableSeconds,
+                'run_confidence' => $longestRunConfidence,
+                'frame_match_percent' => $frameMatchPercent,
+                'summary' => $completionDetected
+                    ? sprintf('Action detected; the longest continuous recognition lasted %.1f seconds. Score combines completion, recognition confidence, and stability.', $stableSeconds)
+                    : 'The target action was not detected across at least two consecutive sampled frames, so completion was not confirmed.',
+            ],
         ];
     }
 }

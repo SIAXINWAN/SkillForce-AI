@@ -366,7 +366,7 @@ export default function LandingPage() {
             </div>
 
             <div className="landing-pill" style={{ display: 'flex', width: 'fit-content' }}>
-              <span className="landing-pulse-spark">✨</span> AI-Powered TVET Skill Verification &amp; Internship Platform
+              <span className="landing-pulse-spark"></span> AI-Powered TVET Skill Verification &amp; Internship Platform
             </div>
 
             <h1 className="landing-hero-title">
@@ -386,7 +386,7 @@ export default function LandingPage() {
                 onMouseMove={handleMagneticMove}
                 onMouseLeave={handleMagneticLeave}
               >
-                🎓 I&apos;m a Student — Find Internships
+                I&apos;m a Student — Find Internships
               </Link>
               <Link
                 to="/register?role=company"
@@ -394,7 +394,7 @@ export default function LandingPage() {
                 onMouseMove={handleMagneticMove}
                 onMouseLeave={handleMagneticLeave}
               >
-                🏢 I&apos;m an Employer — Hire Talent
+                I&apos;m an Employer — Hire Talent
               </Link>
             </div>
 
@@ -419,7 +419,7 @@ export default function LandingPage() {
               onMouseLeave={handleCardLeave}
             >
               <div className="skillcam-demo-header">
-                <span>📷 SKILLCAM AI · LIVE CAMERA AUDIT</span>
+                <span>SKILLCAM AI · LIVE CAMERA AUDIT</span>
                 <span className="skillcam-demo-live">
                   <span className="skillcam-demo-dot" /> REC · GEMINI VLM
                 </span>
@@ -590,7 +590,7 @@ export default function LandingPage() {
           <div className="landing-compare-grid">
             <div className="landing-compare-card legacy" onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
               <h3 style={{ margin: 0, fontSize: '18px', color: '#be123c' }}>
-                ❌ Traditional Hiring
+                Traditional Hiring
               </h3>
               <ul className="landing-compare-list">
                 <li><span>•</span><span><strong>Paper Bias:</strong> Hands-on talent gets filtered out by plain CVs.</span></li>
@@ -601,7 +601,7 @@ export default function LandingPage() {
 
             <div className="landing-compare-card solution" onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
               <h3 style={{ margin: 0, fontSize: '18px', color: '#1d4ed8' }}>
-                ✅ The Talentry Standard
+                The Talentry Standard
               </h3>
               <ul className="landing-compare-list">
                 <li><span>✓</span><span><strong>SkillCam Proof:</strong> 15s video demos prove real practical skill.</span></li>
@@ -758,14 +758,14 @@ export default function LandingPage() {
               className={`landing-tab-btn ${activeRole === 'student' ? 'active' : ''}`}
               onClick={() => setActiveRole('student')}
             >
-              🎓 For Students &amp; Trainees
+              For Students &amp; Trainees
             </button>
             <button
               type="button"
               className={`landing-tab-btn ${activeRole === 'company' ? 'active' : ''}`}
               onClick={() => setActiveRole('company')}
             >
-              🏢 For Companies &amp; Mentors
+              For Companies &amp; Mentors
             </button>
           </div>
 
@@ -856,7 +856,7 @@ export default function LandingPage() {
               onMouseMove={handleMagneticMove}
               onMouseLeave={handleMagneticLeave}
             >
-              🎓 Start as Student
+              Start as Student
             </Link>
             <Link
               to="/register?role=company"
@@ -865,7 +865,7 @@ export default function LandingPage() {
               onMouseMove={handleMagneticMove}
               onMouseLeave={handleMagneticLeave}
             >
-              🏢 Hire Verified Talent
+              Hire Verified Talent
             </Link>
           </div>
         </div>

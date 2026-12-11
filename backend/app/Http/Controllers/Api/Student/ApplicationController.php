@@ -36,8 +36,6 @@ class ApplicationController extends Controller
             $existingApplication->update([
                 'status' => 'pending',
                 'cover_note' => $request->validated('cover_note'),
-                'skillcam_consent_at' => null,
-                'skillcam_consent_version' => null,
             ]);
             $application = $existingApplication->fresh();
         } else {
@@ -129,14 +127,18 @@ class ApplicationController extends Controller
             return $this->error('This job does not require a SkillCam assessment.', 422);
         }
 
-        $application->update([
-            'skillcam_consent_at' => now(),
-            'skillcam_consent_version' => $data['policy_version'],
-        ]);
+        // Consent belongs to the student account, not an individual application.
+        $student = $request->user();
+        if ($student->skillcam_consent_version !== $data['policy_version'] || ! $student->skillcam_consent_at) {
+            $student->forceFill([
+                'skillcam_consent_at' => now(),
+                'skillcam_consent_version' => $data['policy_version'],
+            ])->save();
+        }
 
         return $this->success([
-            'skillcam_consent_at' => $application->skillcam_consent_at->toISOString(),
-            'skillcam_consent_version' => $application->skillcam_consent_version,
+            'skillcam_consent_at' => $student->skillcam_consent_at->toISOString(),
+            'skillcam_consent_version' => $student->skillcam_consent_version,
         ], 'SkillCam assessment consent recorded');
     }
 
@@ -151,8 +153,6 @@ class ApplicationController extends Controller
         DB::transaction(function () use ($application, $previousStatus, $request) {
             $application->update([
                 'status' => 'withdrawn',
-                'skillcam_consent_at' => null,
-                'skillcam_consent_version' => null,
             ]);
             $application->events()->create([
                 'type' => 'application_withdrawn',

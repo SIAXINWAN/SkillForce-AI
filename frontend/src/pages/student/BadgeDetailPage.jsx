@@ -241,7 +241,7 @@ export default function BadgeDetailPage() {
                         </div>
                     ) : badge.file_path && badge.file_type === 'pdf' ? (
                         <div style={{ padding: '32px 16px', textAlign: 'center', color: '#475569' }}>
-                            <div style={{ fontSize: 36, marginBottom: 8 }}>📄</div>
+                            <div style={{ fontSize: 36, marginBottom: 8 }}></div>
                             <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a' }}>Certificate PDF</div>
                             <div style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>Download the file below to view the full document.</div>
                         </div>

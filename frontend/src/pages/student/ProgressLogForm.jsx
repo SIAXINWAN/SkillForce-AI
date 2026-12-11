@@ -246,7 +246,7 @@ export default function ProgressLogForm({assignmentId, currentProgress = 0, task
                                         color: '#666',
                                     }}
                                 >
-                                    📄
+
                                 </div>
                             )}
                             <button

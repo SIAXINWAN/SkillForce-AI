@@ -603,7 +603,7 @@ export default function SkillCamRunner({
           <div className="skillcam-spec-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                {isSopMode ? '🔄 Sequential SOP Workflow' : '🎯 Single Action Holding'}
+                {isSopMode ? 'Sequential SOP Workflow' : 'Single Action Holding'}
               </div>
               <span className="badge" style={{ fontSize: '11px', background: isSopMode ? '#eff6ff' : '#f1f5f9', color: isSopMode ? '#1d4ed8' : '#334155' }}>
                 {isSopMode ? `${sopSteps.length} Steps Sequence` : 'Holding Stability'}
@@ -630,7 +630,7 @@ export default function SkillCamRunner({
 
             {Array.isArray(assessment.scoring_rubrics) && assessment.scoring_rubrics.length > 0 && (
               <div style={{ marginTop: 8, padding: '6px 10px', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0', fontSize: '11.5px', color: '#475569' }}>
-                ✨ <strong>AI Inspection Standards:</strong> {assessment.scoring_rubrics.map((r) => `${r.title} (${r.weight}%)`).join(' • ')}
+                <strong>AI Inspection Standards:</strong> {assessment.scoring_rubrics.map((r) => `${r.title} (${r.weight}%)`).join(' • ')}
               </div>
             )}
           </div>
@@ -756,7 +756,7 @@ export default function SkillCamRunner({
                   disabled={phase === 'submitting'}
                   style={{ background: '#2563eb', fontWeight: 600 }}
                 >
-                  🔄 Retry Submission
+                  Retry Submission
                 </Button>
                 <Button
                   size="sm"
@@ -799,7 +799,7 @@ export default function SkillCamRunner({
                 disabled={phase !== 'ready' || !isCameraOn || Boolean(recordedBlob)}
                 style={{ flex: 2, justifyContent: 'center' }}
               >
-                ▶ Start Assessment
+                Start Assessment
               </Button>
             )}
             <Button

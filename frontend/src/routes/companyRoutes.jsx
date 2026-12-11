@@ -9,6 +9,7 @@ const ApplicantListPage = lazyRoute(() => import('../pages/company/ApplicantList
 const ApplicantDetailsPage = lazyRoute(() => import('../pages/company/ApplicantDetailsPage'));
 const CandidateJobsPage = lazyRoute(() => import('../pages/company/CandidateJobsPage'));
 const ProfilePage = lazyRoute(() => import('../pages/company/ProfilePage'));
+const DataExportPage = lazyRoute(() => import('../pages/common/DataExportPage'));
 const ReviewQueuePage = lazyRoute(() => import('../pages/company/ReviewQueuePage.jsx'));
 const CompanyAiModelListPage = lazyRoute(() => import('../pages/company/AiModelListPage'));
 const CompanyAssessmentModuleListPage = lazyRoute(() => import('../pages/company/AssessmentModuleListPage'));
@@ -38,6 +39,7 @@ export function preloadCompanyRoute(path) {
   }
   const routes = {
     '/company': DashboardPage,
+    '/company/export': DataExportPage,
     '/company/applications': CandidateJobsPage,
     '/company/ai-models/train': TrainerPage,
     '/company/ai-models': CompanyAiModelListPage,
@@ -66,6 +68,7 @@ export default [
   <Route key="company-notifications" path="notifications" element={<CompanyNotificationsPage />} />,
   <Route key="candidates" path="applications" element={<CandidateJobsPage />} />,
   <Route key="profile" path="profile" element={<ProfilePage />} />,
+  <Route key="export" path="export" element={<DataExportPage scope="company" />} />,
   <Route key="reviews" path="reviews" element={<ReviewQueuePage />} />,
   <Route key="workers" path="workers" element={<WorkerListPage />} />,
   <Route key="worker-detail" path="workers/:id" element={<WorkerDetailPage />} />,

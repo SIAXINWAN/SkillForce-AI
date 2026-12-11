@@ -19,6 +19,7 @@ class ApplicationResource extends JsonResource
             'cover_note' => $this->cover_note,
             'job_match_percent' => $this->job_match_percent !== null ? (float) $this->job_match_percent : null,
             'qualification_status' => $this->qualificationStatus(),
+            'required_assessment_failure' => $this->requiredAssessmentFailure(),
             'assessments_submitted_at' => $this->assessments_submitted_at?->toISOString(),
             'assessments_locked' => $this->areAssessmentsLocked(),
             // Internal notes are only visible to the company
@@ -99,6 +100,7 @@ class ApplicationResource extends JsonResource
                         'prediction_confidence' => (float) $r->prediction_confidence,
                         'skillcam_score' => $r->skillcam_score !== null ? (float) $r->skillcam_score : null,
                         'machine_score' => isset($r->raw_result['machine_score']) ? (float) $r->raw_result['machine_score'] : null,
+                        'scoring_diagnostic' => $isCompany ? ($r->raw_result['scoring_diagnostic'] ?? null) : null,
                         'vlm_status' => $r->raw_result['vlm_status'] ?? 'completed',
                         'vlm_quality_score' => isset($r->raw_result['vlm_quality_score']) ? (float) $r->raw_result['vlm_quality_score'] : null,
                         'sop_verification_status' => $r->raw_result['sop_verification_status'] ?? null,
@@ -169,6 +171,25 @@ class ApplicationResource extends JsonResource
         }
 
         return $hasPending ? 'pending' : 'qualified';
+    }
+
+    private function requiredAssessmentFailure(): ?array
+    {
+        $this->loadMissing('jobVacancy.assessmentModules', 'assessmentResults.assessmentModule');
+        $requiredModules = $this->jobVacancy?->assessmentModules
+            ?->filter(fn ($module) => (bool) ($module->pivot->is_required ?? false)) ?? collect();
+
+        foreach ($requiredModules as $module) {
+            $result = $this->assessmentResults->firstWhere('assessment_module_id', $module->id);
+            if ($result && $result->passed === false) {
+                return [
+                    'module_name' => $module->name,
+                    'reason' => 'This required assessment was not passed. A high overall score does not override the required-assessment gate.',
+                ];
+            }
+        }
+
+        return null;
     }
 
     private function timeline(bool $isCompany): array

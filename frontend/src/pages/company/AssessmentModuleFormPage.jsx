@@ -795,7 +795,7 @@ export default function CompanyAssessmentModuleFormPage() {
                           color: '#1d4ed8',
                         }}
                       >
-                        🎯 {selectedModel.target_label} <span style={{ fontSize: '11px', color: '#166534', marginLeft: 6 }}>✓ Pre-set in Trained Model</span>
+                        {selectedModel.target_label} <span style={{ fontSize: '11px', color: '#166534', marginLeft: 6 }}>✓ Pre-set in Trained Model</span>
                       </span>
                     </div>
                     <span style={{ fontSize: '12px', color: '#64748b' }}>
@@ -825,7 +825,7 @@ export default function CompanyAssessmentModuleFormPage() {
                               color: isSelected ? '#1d4ed8' : '#334155',
                             }}
                           >
-                            {isSelected ? '🎯 ' : ''}{lbl}
+                            {isSelected ? ' ' : ''}{lbl}
                           </button>
                         );
                       })}
@@ -1029,7 +1029,7 @@ export default function CompanyAssessmentModuleFormPage() {
                   gap: 8,
                   boxShadow: '0 2px 8px rgba(239, 68, 68, 0.15)',
                 }}>
-                  <span style={{ fontSize: '18px' }}>⛔</span>
+                  <span style={{ fontSize: '18px' }}></span>
                   <span>{rubricCardError}</span>
                 </div>
               )}
@@ -1048,7 +1048,7 @@ export default function CompanyAssessmentModuleFormPage() {
                   fontSize: '12.5px',
                   color: '#1d4ed8',
                 }}>
-                  <span style={{ fontSize: '16px' }}>⏳</span>
+                  <span style={{ fontSize: '16px' }}></span>
                   <span>
                     <strong>AI Visual Audit in Progress:</strong> Please be patient. AI is analyzing your rubric criteria against Gemini Vision measurable standards in the background...
                   </span>
@@ -1277,7 +1277,7 @@ export default function CompanyAssessmentModuleFormPage() {
                                 }}
                               >
                                 <div style={{ fontSize: '12px' }}>
-                                  <strong style={{ color: '#4338ca' }}>💡 Do you mean:</strong>{' '}
+                                  <strong style={{ color: '#4338ca' }}>Do you mean:</strong>{' '}
                                   <span style={{ fontWeight: 600, color: '#0f172a' }}>{item.suggestion.title}</span> —{' '}
                                   <span style={{ color: '#64748b' }}>{item.suggestion.criteria}</span>
                                 </div>
@@ -1415,7 +1415,7 @@ export default function CompanyAssessmentModuleFormPage() {
               Your assessment module <strong>&quot;{createdModule?.name}&quot;</strong> ({createdModule?.assessment_type === 'sop_sequence' ? 'SOP Sequence' : 'Single Action'}) has been successfully configured!
             </p>
             <div style={{ padding: '14px 16px', background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, fontSize: '13.5px', color: '#166534', lineHeight: 1.6 }}>
-              <strong>👉 Recommended Next Step:</strong><br />
+              <strong>Recommended Next Step:</strong><br />
               Attach this module to an active job vacancy so candidate applications can take the practical assessment, or create a brand new job vacancy!
             </div>
           </div>

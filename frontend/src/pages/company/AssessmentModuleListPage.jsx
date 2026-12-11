@@ -56,7 +56,7 @@ export default function CompanyAssessmentModuleListPage() {
       sortType: 'string', sortValue: (r) => r.ai_model?.name ?? (r.evaluation_engine === 'video_vlm' ? 'Zero-Training Video AI' : ''),
       render: (r) => (
         r.evaluation_engine === 'video_vlm' ? (
-          <Badge status="info">🎬 Zero-Training Video AI</Badge>
+          <Badge status="info">Zero-Training Video AI</Badge>
         ) : (
           <div>
             <div>{r.ai_model?.name ?? '-'}</div>

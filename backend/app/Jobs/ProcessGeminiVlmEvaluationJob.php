@@ -241,6 +241,8 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                     $finalScore >= (float) $module->pass_threshold
                     && ! $hasSopViolation
                     && ! $hasCompletionViolation
+                    && (($rawResult['scoring_diagnostic']['assessment_type'] ?? null) !== 'single_action'
+                        || ($rawResult['scoring_diagnostic']['completion_detected'] ?? false) === true)
                     && ($isVideoVlm || ! array_key_exists('passed', $metrics) || $metrics['passed'] === true)
                 )
                 : null;

@@ -204,7 +204,7 @@ export default function CompanyDashboardView({ data, showGuide = false, onCloseG
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>🎯</span> Talent Acquisition
+              <span></span> Talent Acquisition
             </button>
             <button
               type="button"
@@ -225,7 +225,7 @@ export default function CompanyDashboardView({ data, showGuide = false, onCloseG
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>💼</span> Workforce Operations
+              <span></span> Workforce Operations
             </button>
           </div>
         </div>

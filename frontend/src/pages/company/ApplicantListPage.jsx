@@ -4,7 +4,7 @@ import usePagedList from '../../hooks/usePagedList';
 import { APPLICATION_STATUSES } from '../../utils/options';
 import { formatDate } from '../../utils/format';
 import { collectSuggestions } from '../../utils/suggestions';
-import { Alert, Badge, Card, PageHeader, Pagination, Table, TableFilterBar } from '../../components/ui';
+import { Alert, Badge, Card, InfoButton, PageHeader, Pagination, Table, TableFilterBar } from '../../components/ui';
 
 export default function ApplicantListPage() {
   const { id } = useParams(); const navigate = useNavigate();
@@ -54,7 +54,7 @@ export default function ApplicantListPage() {
               not_qualified: 'Not qualified',
             }[row.qualification_status] || 'Pending'),
           },
-          { key: 'job_match_percent', header: 'Visual Match', sortType: 'number', render: (row) => row.job_match_percent ?? '-' },
+          { key: 'job_match_percent', header: 'Visual Match', sortType: 'number', render: (row) => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><strong style={{ color: row.required_assessment_failure ? '#dc2626' : undefined }}>{row.job_match_percent !== null ? `${row.job_match_percent}%` : '-'}</strong>{row.required_assessment_failure && <InfoButton title="Required assessment not passed"><p style={{ margin: '0 0 8px', color: '#334155', fontWeight: 600 }}>{row.required_assessment_failure.module_name} was not passed.</p><p style={{ margin: 0, color: '#64748b' }}>{row.required_assessment_failure.reason}</p></InfoButton>}</span> },
           { key: 'created_at', header: 'Applied Date', sortType: 'date', render: (row) => formatDate(row.created_at) },
           { key: 'status', header: 'Status', render: (row) => <Badge status={row.status} /> },
         ]} rows={rows} emptyText="No applicants found" onRowClick={(row) => navigate(`/company/applications/${row.id}`)} />}

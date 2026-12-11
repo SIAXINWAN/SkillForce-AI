@@ -10,7 +10,7 @@ import {
 import { parseApiError } from '../../utils/apiError';
 import { collectSuggestions } from '../../utils/suggestions';
 import { formatDate } from '../../utils/format';
-import { Alert, Badge, Button, Card, PageHeader, Table, TableFilterBar } from '../../components/ui';
+import { Alert, Badge, Button, Card, InfoButton, PageHeader, Table, TableFilterBar } from '../../components/ui';
 
 const STAGE_SUMMARY_LABELS = {
   hired: 'Hired',
@@ -164,17 +164,24 @@ export default function CandidateJobsPage() {
             return <span style={{ fontSize: '12px', color: '#94a3b8' }}>None</span>;
           }
           const isDraft = !r.assessments_submitted_at && !['interviewing', 'hired', 'rejected'].includes(r.status);
+          const requiredFailure = r.required_assessment_failure;
           return (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <span
                 style={{
                   fontSize: '13px',
                   fontWeight: 700,
-                  color: r.job_match_percent !== null && r.job_match_percent >= 70 ? '#16a34a' : '#d97706',
+                  color: requiredFailure ? '#dc2626' : r.job_match_percent !== null && r.job_match_percent >= 70 ? '#16a34a' : '#d97706',
                 }}
               >
                 {r.job_match_percent !== null ? `${r.job_match_percent}%` : 'Pending'}
               </span>
+              {requiredFailure && (
+                <InfoButton title="Required assessment not passed">
+                  <p style={{ margin: '0 0 8px', color: '#334155', fontWeight: 600 }}>{requiredFailure.module_name} was not passed.</p>
+                  <p style={{ margin: 0, color: '#64748b' }}>{requiredFailure.reason}</p>
+                </InfoButton>
+              )}
               {r.job_match_percent !== null && isDraft && (
                 <span
                   title="Candidate has not finalized assessment submission yet"

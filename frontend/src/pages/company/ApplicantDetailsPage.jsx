@@ -571,7 +571,7 @@ export default function ApplicantDetailsPage() {
             <div style={{ marginTop: 2 }}>
               {data.resume ? (
                 <span style={{ fontSize: '14.5px', fontWeight: 600, color: '#1e293b' }}>
-                  📄 {data.resume.name}
+                  {data.resume.name}
                 </span>
               ) : (
                 <span className="text-muted" style={{ fontSize: '13.5px' }}>
@@ -796,7 +796,7 @@ export default function ApplicantDetailsPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <strong style={{ fontSize: '15px', color: '#0f172a' }}>{row.module_name}</strong>
                       <span className="badge" style={{ fontSize: '11px', background: row.assessment_type === 'sop_sequence' ? '#eff6ff' : '#f1f5f9', color: row.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#334155' }}>
-                        {row.assessment_type === 'sop_sequence' ? '🔄 Sequential SOP' : '🎯 Single Action'}
+                        {row.assessment_type === 'sop_sequence' ? 'Sequential SOP' : 'Single Action'}
                       </span>
                       <span
                         style={{
@@ -905,7 +905,7 @@ export default function ApplicantDetailsPage() {
               { key: 'pending', short: '1. Review' },
               { key: 'shortlisted', short: '2. Shortlisted' },
               { key: 'interviewing', short: '3. Interview' },
-              { key: 'hired', short: '4. Hired 🎉' },
+              { key: 'hired', short: '4. Hired' },
             ];
             const STAGE_INDEX = { pending: 0, shortlisted: 1, interviewing: 2, hired: 3 };
             const currentIdx = STAGE_INDEX[status] ?? (status === 'rejected' ? -1 : status === 'hold_kiv' ? 0.5 : 0);
@@ -1101,7 +1101,7 @@ export default function ApplicantDetailsPage() {
                     disabled={saving}
                     style={{ fontWeight: 700, padding: '8px 16px' }}
                   >
-                    👉 Move to Shortlisted →
+                    Move to Shortlisted →
                   </Button>
                   <Button
                     onClick={() => requestStatusChange('hold_kiv')}
@@ -1214,7 +1214,7 @@ export default function ApplicantDetailsPage() {
                   onClick={() => requestStatusChange('pending')}
                   disabled={saving}
                 >
-                  ↩ Reopen Review (Reconsider)
+                  Reopen Review (Reconsider)
                 </Button>
               )}
                 </>
@@ -1331,7 +1331,7 @@ export default function ApplicantDetailsPage() {
             {/* Notification Preview */}
             <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
               <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
-                📨 Automated Candidate Notification Preview:
+                Automated Candidate Notification Preview:
               </div>
               <div style={{ fontSize: '13px', color: '#0f172a', marginTop: 4, fontStyle: 'italic', lineHeight: 1.5 }}>
                 {targetStage === 'shortlisted' && `"You have been shortlisted for ${data.job?.title || 'the job'} at ${data.job?.company_name || 'the company'}."`}
@@ -1456,9 +1456,39 @@ export default function ApplicantDetailsPage() {
                   </span>
                 )}
               </div>
+              {proofEvidence.scoring_diagnostic && (
+                <div style={{
+                  marginTop: 12,
+                  padding: '10px 12px',
+                  border: '1px solid #dbeafe',
+                  borderRadius: 8,
+                  background: '#f8fafc',
+                  color: '#334155',
+                  fontSize: 13,
+                  lineHeight: 1.5,
+                }}>
+                  <strong>How this score is calculated: </strong>
+                  {proofEvidence.assessment_type === 'sop_sequence' ? (
+                    <>
+                      {proofEvidence.scoring_diagnostic.summary}
+                      {' '}Completion: {proofEvidence.scoring_diagnostic.completion_score}% ·
+                      {' '}Visual confidence: {proofEvidence.scoring_diagnostic.stability_score}%.
+                    </>
+                  ) : (
+                    <>
+                      {proofEvidence.scoring_diagnostic.summary}
+                      {' '}Completion: {proofEvidence.scoring_diagnostic.completion_detected ? 'Detected' : 'Not confirmed'} ·
+                      {' '}Stability: {proofEvidence.scoring_diagnostic.stability_score}%
+                      {proofEvidence.scoring_diagnostic.longest_stable_seconds !== undefined
+                        ? ` (${proofEvidence.scoring_diagnostic.longest_stable_seconds}s continuous)`
+                        : ''} · Recognition confidence: {proofEvidence.scoring_diagnostic.run_confidence}%.
+                    </>
+                  )}
+                </div>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className="badge" style={{ fontSize: '11.5px', background: proofEvidence.assessment_type === 'sop_sequence' ? '#eff6ff' : '#f1f5f9', color: proofEvidence.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#334155' }}>
-                  {proofEvidence.assessment_type === 'sop_sequence' ? '🔄 Sequential SOP' : '🎯 Single Action'}
+                  {proofEvidence.assessment_type === 'sop_sequence' ? 'Sequential SOP' : 'Single Action'}
                 </span>
                 {proofEvidence.sop && (
                   <span
@@ -1634,7 +1664,7 @@ export default function ApplicantDetailsPage() {
               <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                   <strong style={{ fontSize: '13px', color: '#0f172a' }}>
-                    ✨ Company Quality Standards & Rubric Scores (Gemini VLM):
+                    Company Quality Standards & Rubric Scores (Gemini VLM):
                   </strong>
                   {proofEvidence.vlm_quality_score !== null && (
                     <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#2563eb' }}>
@@ -1695,8 +1725,8 @@ export default function ApplicantDetailsPage() {
                 <div>
                   <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>
                     {proofEvidence.vlm_status === 'pending_review'
-                      ? '🎬 Full Video Demonstration (For Manual Review):'
-                      : '🎬 Full Video Demonstration (Gemini VLM Analyzed):'}
+                      ? 'Full Video Demonstration (For Manual Review):'
+                      : 'Full Video Demonstration (Gemini VLM Analyzed):'}
                   </div>
                   <video
                     ref={proofVideoRef}
@@ -1716,7 +1746,7 @@ export default function ApplicantDetailsPage() {
                 {actionTimeline.length > 0 && (
                   <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>
-                      📝 AI Timestamped Action Observations:
+                      AI Timestamped Action Observations:
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {actionTimeline.map((item, idx) => {
@@ -1770,10 +1800,10 @@ export default function ApplicantDetailsPage() {
             <div>
               <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>
                 {proofEvidence.assessment_type === 'sop_sequence' && proofObservations.length > 0
-                  ? `📸 Step-by-step Proof Snapshots (${proofObservations.length} actions):`
+                  ? `Step-by-step Proof Snapshots (${proofObservations.length} actions):`
                   : proofEvidence.ai_evaluation?.best_proof_time_sec !== undefined && proofEvidence.ai_evaluation?.best_proof_time_sec !== null
-                  ? `🎯 AI-Selected Proof Snapshot (Detected at ${Number(proofEvidence.ai_evaluation.best_proof_time_sec).toFixed(1)}s):`
-                  : '📸 Video Demonstration Snapshots:'}
+                  ? `AI-Selected Proof Snapshot (Detected at ${Number(proofEvidence.ai_evaluation.best_proof_time_sec).toFixed(1)}s):`
+                  : 'Video Demonstration Snapshots:'}
               </div>
               {proofEvidence.assessment_type === 'sop_sequence' && proofObservations.length > 0 && loadingTimelineProofFrames && (
                 <div style={{ marginBottom: 10, fontSize: '12px', color: '#64748b' }}>

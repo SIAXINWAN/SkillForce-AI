@@ -7,11 +7,15 @@ const AiModelFormPage = lazyRoute(() => import('../pages/admin/AiModelFormPage')
 const AssessmentModuleListPage = lazyRoute(() => import('../pages/admin/AssessmentModuleListPage'));
 const AssessmentModuleFormPage = lazyRoute(() => import('../pages/admin/AssessmentModuleFormPage'));
 const UserListPage = lazyRoute(() => import('../pages/admin/UserListPage'));
+const MaintenanceModePage = lazyRoute(() => import('../pages/admin/MaintenanceModePage'));
+const DataExportPage = lazyRoute(() => import('../pages/common/DataExportPage'));
 
 export function preloadAdminRoute(path) {
   const routes = {
     '/admin': DashboardPage,
     '/admin/users': UserListPage,
+    '/admin/maintenance-mode': MaintenanceModePage,
+    '/admin/export': DataExportPage,
     '/admin/ai-models/train': TrainerPage,
     '/admin/ai-models': AiModelListPage,
     '/admin/assessment-modules': AssessmentModuleListPage,
@@ -32,6 +36,8 @@ export default [
   <Route key="modules-new" path="assessment-modules/new" element={<AssessmentModuleFormPage />} />,
   <Route key="modules-edit" path="assessment-modules/:id/edit" element={<AssessmentModuleFormPage />} />,
 
-  <Route key="users" path="users" element={<UserListPage />} />
+  <Route key="users" path="users" element={<UserListPage />} />,
+  <Route key="maintenance-mode" path="maintenance-mode" element={<MaintenanceModePage />} />,
+  <Route key="export" path="export" element={<DataExportPage scope="admin" />} />
 ];
 
