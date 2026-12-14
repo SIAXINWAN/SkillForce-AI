@@ -10,9 +10,9 @@ final class SkillCamScorer
      * @param  array<int, float|int>  $frames  Target-label confidence of every frame (0-100)
      * @param  float  $frameThreshold  Minimum frame confidence to count as pass (e.g. 70)
      * @param  array|null  $sopResult  Result of the SOP state machine evaluation (if multi-step)
-     * @return array{prediction_confidence: float, skillcam_score: float, machine_score: float, frame_count: int, scoring_diagnostic: array<string, mixed>}
+     * @return array{prediction_confidence: float, skillcam_score: float, machine_score: float, frame_count: int, scoring_diagnostic?: array<string, mixed>}
      */
-    public static function score(array $frames, float $frameThreshold, ?array $sopResult = null): array
+    public static function score(array $frames, float $frameThreshold, ?array $sopResult = null, bool $singleActionScoring = false): array
     {
         $count = count($frames);
 
@@ -79,6 +79,54 @@ final class SkillCamScorer
                         ? 'All required steps were detected in the required order. Score also reflects visual confidence.'
                         : 'One or more required steps were missing or out of order; a high frame-confidence score does not override this sequence gate.',
                 ],
+            ];
+        }
+
+        // Keep the legacy scorer available for callers that have not opted into
+        // the completion/confidence/stability single-action formula.
+        if (! $singleActionScoring) {
+            if ($count < 10) {
+                return [
+                    'prediction_confidence' => $avgConfidence,
+                    'skillcam_score' => $frameMatchPercent,
+                    'machine_score' => $frameMatchPercent,
+                    'frame_count' => $count,
+                ];
+            }
+
+            $retentionRatio = $passedFrames / $count;
+            $maxRunRatio = $maxRun / $count;
+            $transitions = 0;
+            $inTarget = $frames[0] >= $frameThreshold;
+            for ($i = 1; $i < $count; $i++) {
+                $isPassing = $frames[$i] >= $frameThreshold;
+                if ($isPassing !== $inTarget) {
+                    $transitions++;
+                    $inTarget = $isPassing;
+                }
+            }
+
+            $stabilityBonus = $maxRunRatio >= 0.60 && $retentionRatio >= 0.70
+                ? round(min(10.0, ($maxRunRatio - 0.60) * 25.0), 1)
+                : 0.0;
+            $sustainedBonus = $transitions <= 1 && $maxRunRatio >= 0.70
+                ? round(min(15.0, ($maxRunRatio - 0.70) * 50.0), 1)
+                : 0.0;
+            $oscillationPenalty = 0.0;
+            if ($transitions > 2) {
+                $rawPenalty = ($transitions - 2) * 8.0;
+                $oscillationPenalty = $retentionRatio >= 0.75
+                    ? round(min(15.0, $rawPenalty), 1)
+                    : round(min(40.0, $rawPenalty), 1);
+            }
+
+            $legacyScore = round(max(0.0, min(100.0, $frameMatchPercent + $stabilityBonus + $sustainedBonus - $oscillationPenalty)), 1);
+
+            return [
+                'prediction_confidence' => $avgConfidence,
+                'skillcam_score' => $legacyScore,
+                'machine_score' => $frameMatchPercent,
+                'frame_count' => $count,
             ];
         }
 

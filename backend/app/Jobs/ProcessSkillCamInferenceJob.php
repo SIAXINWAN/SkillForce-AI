@@ -59,7 +59,8 @@ class ProcessSkillCamInferenceJob implements ShouldQueue
             $scored = SkillCamScorer::score(
                 $inference['frame_confidences'],
                 $threshold,
-                $sopResult
+                $sopResult,
+                $sopResult === null
             );
             $passed = $scored['skillcam_score'] >= (float) $module->pass_threshold
                 && ($sopResult === null || $sopResult['compliant']);
