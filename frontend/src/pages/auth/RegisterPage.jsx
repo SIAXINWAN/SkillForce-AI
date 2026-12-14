@@ -227,14 +227,14 @@ export default function RegisterPage() {
               className={`auth-segment-btn ${form.role === 'student' ? 'active' : ''}`}
               onClick={() => setForm((f) => ({ ...f, role: 'student' }))}
             >
-              🎓 Student / Trainee
+              Student / Trainee
             </button>
             <button
               type="button"
               className={`auth-segment-btn ${form.role === 'company' ? 'active' : ''}`}
               onClick={() => setForm((f) => ({ ...f, role: 'company' }))}
             >
-              🏢 Company / Employer
+              Company / Employer
             </button>
           </div>
 

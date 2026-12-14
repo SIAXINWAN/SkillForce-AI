@@ -185,6 +185,12 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                 && is_numeric($aiEvaluation['vlm_quality_score'])
                 && (float) $aiEvaluation['vlm_quality_score'] >= 0
                 && (float) $aiEvaluation['vlm_quality_score'] <= 100;
+            $isSingleActionKeyframeReview = ! $isVideoVlm
+                && ($rawResult['scoring_diagnostic']['assessment_type'] ?? null) === 'single_action';
+            $targetActionVerification = $aiEvaluation['target_action_verification'] ?? null;
+            $actionNeedsManualReview = $isSingleActionKeyframeReview
+                && (($aiEvaluation['provider'] ?? '') !== 'gemini'
+                    || ! in_array($targetActionVerification, ['verified', 'not_verified'], true));
             $isSopAssessment = $module->assessment_type === 'sop_sequence' || ! empty($module->sop_sequence);
             $completionState = $isVideoVlm
                 ? self::completionVerificationState($module, $isSopAssessment, $aiEvaluation['completion_verification'] ?? null)
@@ -218,8 +224,9 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                     ! $completionState['valid']
                     || ($completionState['not_observable'] && ! $hasCompletionViolation)
                 );
-            $isPendingReview = $isVideoVlm
-                && (! $hasVlmScore || $sopNeedsManualReview || $completionNeedsManualReview);
+            $isPendingReview = ($isVideoVlm
+                && (! $hasVlmScore || $sopNeedsManualReview || $completionNeedsManualReview))
+                || $actionNeedsManualReview;
 
             if ($isVideoVlm) {
                 if ($hasVlmScore && ! $isPendingReview) {
@@ -234,6 +241,27 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                     $vlmScore = (float) $aiEvaluation['vlm_quality_score'];
                     $finalScore = round(($machineScore * 0.4) + ($vlmScore * 0.6), 1);
                 }
+                if ($actionNeedsManualReview) {
+                    $finalScore = null;
+                }
+            }
+
+            $diagnostic = $rawResult['scoring_diagnostic'] ?? null;
+            if (is_array($diagnostic) && ($diagnostic['assessment_type'] ?? null) === 'single_action') {
+                $physicalScore = (float) ($rawResult['machine_score'] ?? 0);
+                $geminiScore = isset($aiEvaluation['vlm_quality_score']) && is_numeric($aiEvaluation['vlm_quality_score'])
+                    ? (float) $aiEvaluation['vlm_quality_score']
+                    : null;
+                $diagnostic['physical_score'] = $physicalScore;
+                $diagnostic['final_score'] = $finalScore;
+                $diagnostic['fusion_formula'] = $geminiScore !== null && ($aiEvaluation['provider'] ?? '') === 'gemini'
+                    ? [
+                        'physical' => ['score' => $physicalScore, 'weight' => 0.40, 'contribution' => round($physicalScore * 0.40, 2)],
+                        'gemini_vlm' => ['score' => $geminiScore, 'weight' => 0.60, 'contribution' => round($geminiScore * 0.60, 2)],
+                        'total' => $finalScore,
+                    ]
+                    : null;
+                $rawResult['scoring_diagnostic'] = $diagnostic;
             }
 
             $passed = $finalScore !== null
@@ -241,7 +269,13 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                     $finalScore >= (float) $module->pass_threshold
                     && ! $hasSopViolation
                     && ! $hasCompletionViolation
-                    && ($isVideoVlm || ! array_key_exists('passed', $metrics) || $metrics['passed'] === true)
+                    && (($rawResult['scoring_diagnostic']['assessment_type'] ?? null) !== 'single_action'
+                        || ($rawResult['scoring_diagnostic']['completion_detected'] ?? false) === true)
+                    && (! $isSingleActionKeyframeReview
+                        || (($aiEvaluation['provider'] ?? '') === 'gemini' && $targetActionVerification === 'verified'))
+                    && ($isSingleActionKeyframeReview
+                        ? (($aiEvaluation['provider'] ?? '') === 'gemini' && $targetActionVerification === 'verified')
+                        : ($isVideoVlm || ! array_key_exists('passed', $metrics) || $metrics['passed'] === true))
                 )
                 : null;
 
@@ -299,6 +333,9 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                 if ($completionNeedsManualReview) {
                     $pendingReasons[] = 'AI could not confirm all required actions from the video.';
                 }
+                if ($actionNeedsManualReview) {
+                    $pendingReasons[] = 'Keyframe evidence could not independently verify the requested action; manual review is required.';
+                }
                 if ($isPendingReview) {
                     $rawResult['pending_review_reason'] = implode(' ', $pendingReasons);
                 } else {
@@ -308,6 +345,8 @@ class ProcessGeminiVlmEvaluationJob implements ShouldQueue
                 $rawResult['scoring_rubrics'] = $aiEvaluation['rubric_scores'] ?? [];
                 $rawResult['action_timeline'] = $aiEvaluation['action_timeline'] ?? [];
                 $rawResult['completion_verification'] = $aiEvaluation['completion_verification'] ?? null;
+                $rawResult['target_action_verification'] = $aiEvaluation['target_action_verification'] ?? null;
+                $rawResult['target_action_evidence'] = $aiEvaluation['target_action_evidence'] ?? null;
                 if ($isVideoVlm) {
                     $rawResult['completion_verification_status'] = ! $completionState['valid']
                         || $completionState['not_observable']

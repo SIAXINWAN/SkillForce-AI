@@ -191,7 +191,7 @@ export default function ReceiptDetailPage() {
                         {receiptPreviewUrl && (
                             <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 12, background: '#f8fafc' }}>
                                 <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#334155', marginBottom: 8 }}>
-                                    📄 Receipt File Preview
+                                    Receipt File Preview
                                 </div>
                                 {/\.pdf$/i.test(receipt.receipt_file || '') ? (
                                     <iframe
@@ -211,7 +211,7 @@ export default function ReceiptDetailPage() {
                         {paymentProofPreviewUrl && (
                             <div style={{ border: '1px solid #bbf7d0', borderRadius: 10, padding: 12, background: '#f0fdf4' }}>
                                 <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#166534', marginBottom: 8 }}>
-                                    💳 Payment Proof Preview
+                                    Payment Proof Preview
                                 </div>
                                 {/\.pdf$/i.test(receipt.payment_proof_file || '') ? (
                                     <iframe

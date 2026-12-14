@@ -657,7 +657,7 @@ export default function AssessmentModuleFormPage() {
                           color: '#1d4ed8',
                         }}
                       >
-                        🎯 {selectedModel.target_label} <span style={{ fontSize: '11px', color: '#166534', marginLeft: 6 }}>✓ Pre-set in Trained Model</span>
+                         {selectedModel.target_label} <span style={{ fontSize: '11px', color: '#166534', marginLeft: 6 }}>✓ Pre-set in Trained Model</span>
                       </span>
                     </div>
                     <span style={{ fontSize: '12px', color: '#64748b' }}>
@@ -687,7 +687,7 @@ export default function AssessmentModuleFormPage() {
                               color: isSelected ? '#1d4ed8' : '#334155',
                             }}
                           >
-                            {isSelected ? '🎯 ' : ''}{lbl}
+                            {isSelected ? ' ' : ''}{lbl}
                           </button>
                         );
                       })}
@@ -868,7 +868,7 @@ export default function AssessmentModuleFormPage() {
                   gap: 8,
                   boxShadow: '0 2px 8px rgba(239, 68, 68, 0.15)',
                 }}>
-                  <span style={{ fontSize: '18px' }}>⛔</span>
+                  <span style={{ fontSize: '18px' }}></span>
                   <span>{rubricCardError}</span>
                 </div>
               )}
@@ -887,7 +887,7 @@ export default function AssessmentModuleFormPage() {
                   fontSize: '12.5px',
                   color: '#1d4ed8',
                 }}>
-                  <span style={{ fontSize: '16px' }}>⏳</span>
+                  <span style={{ fontSize: '16px' }}></span>
                   <span>
                     <strong>AI Visual Audit in Progress:</strong> Please be patient. AI is analyzing your rubric criteria against Gemini Vision measurable standards in the background...
                   </span>

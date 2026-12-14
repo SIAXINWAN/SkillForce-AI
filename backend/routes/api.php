@@ -2,6 +2,18 @@
 
 use Illuminate\Support\Facades\Route;
 
+Route::get('/maintenance-status', function () {
+    $value = \Illuminate\Support\Facades\Schema::hasTable('platform_settings')
+        ? \Illuminate\Support\Facades\DB::table('platform_settings')->where('key', 'maintenance_mode')->value('value')
+        : null;
+    $setting = $value ? json_decode($value, true) : null;
+
+    return response()->json([
+        'success' => true,
+        'data' => is_array($setting) ? $setting : ['enabled' => false, 'message' => 'Talentry is temporarily under maintenance. Please try again later.'],
+    ]);
+});
+
 Route::get('/ping', function () {
     return response()->json([
         'success' => true,

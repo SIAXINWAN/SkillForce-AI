@@ -41,13 +41,13 @@ export default function ForgotPasswordPage() {
 
           {submitted ? (
             <div style={{ textAlign: 'center', padding: '10px 0' }}>
-              <div style={{ fontSize: '38px', marginBottom: 12 }}>✉️</div>
+              <div style={{ fontSize: '38px', marginBottom: 12 }}></div>
               <h3 style={{ margin: '0 0 8px', fontSize: '16px', color: '#0f172a' }}>Check your inbox</h3>
               <p style={{ fontSize: '13.5px', color: '#475569', lineHeight: 1.6, margin: '0 0 20px' }}>
                 If an account exists for <strong style={{ color: '#1e293b' }}>{email}</strong>, we have sent a secure password reset link. Please check your email and click the link to choose a new password.
               </p>
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '10px 14px', fontSize: '12px', color: '#64748b', marginBottom: 20 }}>
-                ⏳ The link is valid for <strong>60 minutes</strong>. If you do not see it, check your spam or junk folder.
+                The link is valid for <strong>60 minutes</strong>. If you do not see it, check your spam or junk folder.
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <Button variant="secondary" onClick={() => { setSubmitted(false); setEmail(''); }}>

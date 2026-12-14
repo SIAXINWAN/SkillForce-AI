@@ -65,8 +65,8 @@ class AssessmentController extends Controller
         return $this->success([
             'application_id' => $application->id,
             'application_status' => $application->status,
-            'skillcam_consent_at' => $application->skillcam_consent_at?->toISOString(),
-            'skillcam_consent_version' => $application->skillcam_consent_version,
+            'skillcam_consent_at' => $request->user()->skillcam_consent_at?->toISOString(),
+            'skillcam_consent_version' => $request->user()->skillcam_consent_version,
             'closing_date' => $application->jobVacancy?->closing_date?->format('Y-m-d'),
             'closing_date_passed' => $application->isClosingDatePassed(),
             'assessments_submitted_at' => $application->assessments_submitted_at?->toISOString(),
@@ -91,7 +91,7 @@ class AssessmentController extends Controller
             ->with('jobVacancy.assessmentModules')
             ->findOrFail($id);
 
-        if (! $application->skillcam_consent_at || ! $application->skillcam_consent_version) {
+        if (! $request->user()->skillcam_consent_at || ! $request->user()->skillcam_consent_version) {
             return $this->error('Please review and accept the Privacy & AI Assessment Policy before recording an assessment.', 403);
         }
 

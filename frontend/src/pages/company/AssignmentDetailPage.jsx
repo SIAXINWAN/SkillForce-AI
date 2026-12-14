@@ -365,7 +365,7 @@ export default function AssignmentDetailPage() {
                                                                     }}
                                                                 />
                                                             ) : (
-                                                                <span style={{fontSize: '1.3em'}}>📄</span>
+                                                                <span style={{fontSize: '1.3em'}}></span>
                                                             )}
                                                             <span title={f.name} style={{
                                                                 maxWidth: 100,

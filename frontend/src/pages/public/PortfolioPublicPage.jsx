@@ -86,7 +86,7 @@ export default function PortfolioPublicPage() {
                                         color: '#999',
                                         fontSize: 14,
                                     }}>
-                                        {b.file_type === 'pdf' ? '📄 PDF' : 'No image'}
+                                        {b.file_type === 'pdf' ? 'PDF' : 'No image'}
                                     </div>
                                 ) : null}
                                 <div style={{ fontWeight: 700, fontSize: 16, color: '#111' }}>{b.title}</div>
