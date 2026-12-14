@@ -1,141 +1,131 @@
-# SkillForce AI
+# Talentry (SkillForce AI)
 
-Structure: `backend/` = Laravel 12 API, `frontend/` = React + Vite.
+Talentry is a TVET skills assessment, recruitment, and workforce management platform. The repository keeps the Laravel API and React client in a single project:
 
-## First-Time Setup (Follow in Order)
+- `backend/` — Laravel 12 REST API, database migrations, queued SkillCam video inference.
+- `frontend/` — React 19 + Vite web application for public, student, company, and superadmin experiences.
+- `backend/skillcam-inference/` — Node.js/TensorFlow.js worker runtime for server-side Teachable Machine inference.
+- `docs/` — API, data model, UI guidance, and testing readiness notes.
 
-1. Install all tools listed in `VERSIONS.md` and confirm their versions.
-2. Open Laragon and click **Start All**.
-3. Run `git clone <repository-url>` and place the project in the Laragon `www` folder.
+The system is at the implementation-to-testing transition. A feature being present in the code does not mean it has passed end-to-end or production acceptance; use [testing readiness](docs/testing-readiness.md) as the current checklist.
 
-### Backend
+## Local setup (Windows / Laragon)
 
-```bash
+### Prerequisites
+
+- PHP 8.2+, Composer 2, MySQL 8, Node.js 24 + npm, Git.
+- PHP extensions required by Laravel, including `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, and `zip` (ZIP is needed for Company export).
+- MySQL client `mysqldump` if using the Admin SQL export.
+- Gemini API key only if testing Gemini Video VLM assessments. See environment configuration below.
+
+Exact pinned versions in the former development environment are historical references, not a guarantee that every patch version is required. See [VERSIONS.md](VERSIONS.md).
+
+### Install dependencies and configure
+
+Start MySQL from Laragon, then create a local database named `skillforce` (or set another name in `backend/.env`). From PowerShell:
+
+```powershell
+mysql -u root -e "CREATE DATABASE skillforce CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 cd backend
 composer install
-copy .env.example .env
+Copy-Item .env.example .env
 php artisan key:generate
-mysql -u root -e "CREATE DATABASE skillforce CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+```
+
+Edit `backend/.env` with your local MySQL credentials. Then:
+
+```powershell
 php artisan migrate
 php artisan db:seed
+```
+
+The development seeder includes demo users and sample records. It is intended only for a fresh local database; do not run it against production or a database with data you need to preserve.
+
+Install the frontend and inference runtime dependencies in separate terminals:
+
+```powershell
+cd frontend
+npm ci
+Copy-Item .env.example .env
+```
+
+```powershell
+cd backend/skillcam-inference
+npm ci
+```
+
+`frontend/.env` defaults to `VITE_API_URL=http://127.0.0.1:8000/api`. In `backend/.env`, set `GEMINI_API_KEY` to test Gemini Video VLM, `SKILLCAM_NODE_BINARY` only if `node` is not resolvable from the queue worker's PATH, and `MYSQLDUMP_BINARY` only if Admin export cannot locate `mysqldump` automatically. Never commit real secrets.
+
+### Start the application
+
+Keep three terminals running:
+
+```powershell
+cd backend
 php artisan serve
 ```
 
-### Frontend (Open a Separate Terminal)
+```powershell
+cd backend
+php artisan queue:work database --queue=default --timeout=600 --tries=3
+```
 
-```bash
+```powershell
 cd frontend
-npm install
-copy .env.example .env
 npm run dev
 ```
 
-## Verification
+Open <http://localhost:5173>. The queue worker is required for queued video inference; the API and frontend can run without it, but assessment processing will remain queued. `/api/maintenance-status` can be used to inspect the public maintenance state and `/api/ping` to check API availability.
 
-Open http://localhost:5173 in your browser.
-If the setup is successful, you will see the **SkillForce-AI Login Page**.
+## Local demo accounts
 
-## Daily Startup
+`php artisan db:seed` creates demo accounts with password `password`, including:
 
-1. Click **Start All** in Laragon.
-2. Terminal 1: `cd backend` → `php artisan serve`
-3. Terminal 2: `cd frontend` → `npm run dev`
-4. Terminal 3: `cd backend` → `php artisan queue:work database --queue=default --timeout=600 --tries=3`
+| Role | Email |
+| --- | --- |
+| Superadmin | `admin@skillforce.test` |
+| Company | `company@skillforce.test` |
+| Student | `student@skillforce.test` |
+| Student | `student2@skillforce.test` |
 
-Keep the queue worker running while using SkillCam. Video evaluations are stored in the database queue and continue after the student leaves or closes the assessment page. Reopening the page reloads the saved status and result.
+These are public development credentials only. Do not reuse them in any shared or production environment. The seeder also contains additional named demo/live-testing identities; review `backend/database/seeders/UserSeeder.php` before using it outside a disposable local database.
 
-## Common Issues
+## Product capabilities (implementation overview)
 
-- **Frontend shows Network Error:** The backend `php artisan serve` is not running.
-- **SkillCam stays on Processing:** Make sure Terminal 3's Laravel queue worker is running; the browser does not perform the video evaluation.
-- **Backend errors after pulling updates:** Run `composer install` and `php artisan migrate`.
-- **Frontend errors after pulling updates:** Run `npm install`.
+- **Superadmin:** overview, user status management, global AI model and assessment-module administration, global maintenance mode, and filtered platform SQL export.
+- **Company:** company profile and dashboard, vacancies, candidate/resume/assessment review, company AI models and assessment modules, workers, client orders and assignments, task reviews, expense claims/payments, credentials, and company-scoped CSV ZIP export.
+- **Student:** profile, vacancies and applications, resume, SkillCam consent and practical assessments, assigned work/progress/proof submission, expense claims, reviews, and portfolio/credentials.
+- **Assessment engines:** Teachable Machine frame inference and Gemini Video VLM are configurable capabilities; not every assessment uses both engines. Single-action and sequential SOP scoring rules differ. See [API reference](docs/api.md) and [testing readiness](docs/testing-readiness.md).
 
-## Demo Accounts
+This is an implementation inventory, not a statement that all flows are already acceptance-tested.
 
-For local development and testing, use the following accounts. The password for all demo accounts is `password`.
+## Useful commands
 
-| Role        | Email                      | Password   |
-|-------------|----------------------------|------------|
-| Super Admin | `admin@skillforce.test`    | `password` |
-| Company     | `company@skillforce.test`  | `password` |
-| Student     | `student@skillforce.test`  | `password` |
-| Student     | `student2@skillforce.test` | `password` |
+```powershell
+# Backend test suite (uses backend/phpunit.xml; configure the test database first)
+cd backend
+php artisan test
 
-These credentials are for local development only. Do not use them in production.
+# Frontend static checks / production build
+cd frontend
+npm run lint
+npm run build
 
-## Development Rules
-
-- Except for `User`, all other Models use `$guarded = []`.
-- Controllers must use `$request->validated()` to save data. Never use `$request->all()` for database writes.
-
-## Database Backup (Before Shutting Down)
-
-- To prevent data loss in case of a MySQL crash or database corruption, export a database backup at the end of each development session before shutting down your laptop.
-
-## 🛠️ Git Team Workflow (Strictly Follow)
-
-⚠️ **CRITICAL RULE:** Never write code directly in the `main` or `develop` branches. All work MUST be done in a `feature/*` branch.
-
-### 1. First-Time Clone (Only do this once)
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/SIAXINWAN/SkillForce-AI.git
-
-# 2. Go into the project folder
-cd SkillForce-AI
-
-# 3. Switch to the develop branch (our main working base)
-git checkout develop
+# SkillCam inference runtime tests
+cd backend/skillcam-inference
+npm test
 ```
 
-_(After this, follow the "First-Time Setup" section to install Composer/npm dependencies and configure `.env`.)_
+## Documentation map
 
-### 2. Daily Start (Do this EVERY time before you code)
+- [Documentation index](docs/README.md)
+- [API reference](docs/api.md)
+- [Database schema guide](docs/database.md) — migrations in `backend/database/migrations/` are authoritative.
+- [UI guide](docs/ui-guide.md)
+- [Testing readiness and remaining validation](docs/testing-readiness.md)
+- [Backend setup](backend/README.md)
+- [Frontend setup](frontend/README.md)
 
-Always make sure you have the latest code from the team before starting new work.
+## Development workflow
 
-```bash
-# 1. Switch back to the base branch
-git checkout develop
-
-# 2. Pull the latest updates from GitHub
-git pull origin develop
-```
-
-### 3. Start a New Task (Create a Feature Branch)
-
-Create a new branch for your specific task (e.g., `login-ui`, `user-profile`).
-
-```bash
-# Create and switch to your new feature branch
-git checkout -b feature/your-task-name
-```
-
-Now you can open VS Code and start writing your code safely.
-
-### 4. Finish & Push (Save Your Work)
-
-Once your code is working and tested locally:
-
-```bash
-# 1. Stage all changes
-git add .
-
-# 2. Commit with a clear message
-git commit -m "feat: complete login user interface"
-
-# 3. Push YOUR branch to GitHub
-git push -u origin feature/your-task-name
-```
-
-### 5. Create a Pull Request (PR)
-
-1. Go to our [GitHub Repository](https://github.com/SIAXINWAN/SkillForce-AI).
-2. You should see a **Compare & pull request** button. Click it.
-3. Make sure the base and compare branches are correct:
-   - **Base:** `develop` (NOT `main`)
-   - **Compare:** `feature/your-task-name`
-4. Leave a comment describing what you did.
-5. Click **Create pull request**.
+Use a task-specific branch from the team's current integration branch. Keep secrets and local `.env` files untracked. For a documentation-only change, use a `docs/...` branch; for application changes, use the team's agreed feature branch convention. Review and test changes before opening a PR. Do not push or merge unless explicitly requested by the repository owner.

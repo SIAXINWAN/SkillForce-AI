@@ -1,8 +1,48 @@
 # SkillForce AI — API Reference
 
 Base URL: `http://127.0.0.1:8000/api`
-Status: **Done** = implemented and tested | **Planned** = contract only (may change slightly, Tech Lead will update this
-file before backend is ready)
+
+**Implementation reference:** route files under `backend/routes/api/` and controller validation/authorization are authoritative. This API document includes older module notes; those notes are not proof of current test or acceptance status. Where this current-reference section conflicts with older scoring/status text below, this section takes precedence. See `docs/testing-readiness.md` for validation status.
+
+## Current platform-level endpoints and behaviors
+
+All paths below are relative to `/api`.
+
+| Method | Path | Access | Purpose / important behavior |
+| --- | --- | --- | --- |
+| GET | `/ping` | Public | API liveness response |
+| GET | `/maintenance-status` | Public | Returns current maintenance setting when platform access is open; during active maintenance the global middleware responds with the 503 maintenance payload |
+| POST | `/auth/login` | Public | Remains available during platform maintenance so a superadmin can sign in |
+| GET / PUT | `/admin/maintenance-mode` | Superadmin | Read/update the global setting and notice |
+| GET | `/admin/export/database` | Superadmin | MySQL SQL download via `mysqldump`; schema plus data excluding `users` and `personal_access_tokens` rows; **not a full backup/restore artifact** |
+| GET | `/company/export/data` | Company | Download a company-scoped ZIP of CSV files; company identity comes from the authenticated account |
+| POST | `/student/applications/{id}/skillcam-consent` | Student | Records the current AI-assessment policy acceptance at student-account level |
+
+When maintenance is active, non-admin API operations return HTTP 503 with a maintenance payload; login and admin management access remain available. The client uses the 503 payload to render the full-screen maintenance state for Student/Company users. The status endpoint is unauthenticated, but the global middleware also returns the 503 payload from that endpoint while maintenance is active.
+
+The platform export routes are export-only. There is no restore endpoint. Company ZIP currently contains `job_vacancies.csv`, `applications_and_assessments.csv`, `client_orders.csv`, `work_assignments.csv`, `expense_claims.csv`, and `issued_credentials.csv`. The company archive filename is based on the company profile name when available.
+
+### Current assessment scoring reference
+
+The backend scorer is `App\\Services\\SkillCamScorer`; the browser must display returned backend diagnostics rather than inventing scores. Assessment configuration chooses the engine (`teachable_machine` or `video_vlm`) and assessment style. Teachable Machine and Gemini Video VLM are complementary, not mandatory as a pair for every assessment.
+
+For **Single Action** assessments, a single sampled target-label frame can confirm completion; consecutive detection is not a completion gate. Stability is measured separately. The Physical score is:
+
+```text
+completion score x 55%
++ longest continuous target-run recognition confidence x 30%
++ action stability x 15%
+```
+
+For **Sequential SOP** assessments, required-step completion/order and violations are evaluated as a compliance gate as well as quality. A high quality score does not override missing or out-of-order required steps. These rules are different from Single Action scoring.
+
+Where a configured assessment uses Gemini VLM or a hybrid engine, the exact final-score blend should be read from that result's persisted diagnostics/current backend implementation. Do not assume a universal Physical/Gemini weight for every module. If no valid VLM assessment ran, do not present a Gemini score as if it did.
+
+### Export operational requirements
+
+- Company ZIP download requires PHP `ZipArchive` / ZIP extension.
+- Admin SQL download requires MySQL and a usable `mysqldump` binary. Set `MYSQLDUMP_BINARY` in backend `.env` if auto-discovery cannot find it.
+- The Admin export intentionally omits account and personal-access-token **rows**. It is not suitable as a complete recovery backup. Maintain a separately tested operational backup/restore procedure.
 
 ## 1. Conventions
 
@@ -69,11 +109,11 @@ file before backend is ready)
 `/api/admin/...` superadmin | `/api/company/...` company | `/api/student/...` student | `/api/auth/...` public/any
 logged in
 
-### Test accounts (password: `password`)
+### Local seed accounts only (password: `password`)
 
 admin@skillforce.test, company@skillforce.test, student@skillforce.test, student2@skillforce.test
 
-## 2. Auth (M1) — Done
+## 2. Auth (M1)
 
 | Method | URL            | Auth | Body                                                                                    | Notes                     |
 |--------|----------------|------|-----------------------------------------------------------------------------------------|---------------------------|
@@ -102,13 +142,13 @@ Login response:
 }
 ```
 
-## 3. Dev tools — Done (local environment only)
+## 3. Dev tools (local environment only)
 
 | Method | URL        | Auth       | Body                     | Notes                                                                 |
 |--------|------------|------------|--------------------------|-----------------------------------------------------------------------|
 | POST   | /dev/reset | superadmin | `{ "confirm": "RESET" }` | Resets database to seed data. All tokens become invalid, log in again |
 
-## 4. Job vacancies (M2) — Done
+## 4. Job vacancies (M2)
 
 Job object:
 
@@ -198,7 +238,7 @@ Assessment module (catalogue) object:
 
 Student endpoints also return `has_applied` (boolean) on each job.
 
-## 5. Applications (M2) — Done
+## 5. Applications (M2)
 
 Application object:
 
@@ -267,7 +307,7 @@ Rules:
 | GET    | /company/applications/{id}        | -                                                          | Candidate detail with `student`, `job`, `assessment_results`, `company_notes`, and `has_other_active_full_time_employment` (active full-time role at another company) |
 | PATCH  | /company/applications/{id}/status | `{ "status": "shortlisted", "company_notes": "optional" }` | Response includes the active full-time employment flag above. Hiring returns a note if the candidate has an active full-time role at another company. 422 if already `hired` |
 
-## 6. Profiles and user management (M1) — Done
+## 6. Profiles and user management (M1)
 
 ### Dashboard
 
@@ -282,7 +322,7 @@ The response contains `data.stats`, with each item providing `key`, `label`, and
 | GET / PUT | /student/profile | phone, institution, programme, graduation_year, bio, skills[] | Own profile; `graduation_year` is 1900-2200 |
 | GET / PUT | /company/profile | company_name, industry, address, phone, website, description  | Own profile; website must be a valid URL    |
 
-### Admin: user management — Done
+### Admin: user management
 Only students and companies. Superadmin accounts are not listed and cannot be changed (404).
 
 User (list):
@@ -302,24 +342,13 @@ Companies return jobs_count instead of applications_count. The detail endpoint a
 | GET | /admin/users/{id} | - | Detail with profile |
 | PATCH | /admin/users/{id}/status | { "status": "active" \| "suspended" } | Suspending revokes all the user's login tokens immediately. Jobs of a suspended company are hidden from students and cannot be applied to. Repeating the same status is allowed |
 
-## 7. AI assessment (M3) — Done
+## 7. AI assessment (M3)
 
 ### Scoring rules (calculated by the backend, never by the browser)
 
-The browser samples the webcam every ~200 ms and sends the **target-label confidence (0-100) of every frame**. The
-backend calculates:
+This section was superseded by **Current assessment scoring reference** at the top of this document. In particular, the old frame-match percentage is not the current universal `skillcam_score` rule. Single Action and Sequential SOP use different logic; use the scorer diagnostics and current implementation for exact result fields. Keep `prediction_confidence`, `skillcam_score`, and `job_match_percent` conceptually separate: they are not interchangeable metrics.
 
-| Metric                  | Rule                                                                                                                                                               |
-|-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `prediction_confidence` | Average confidence of all frames                                                                                                                                   |
-| `skillcam_score`        | % of frames with confidence >= `frame_pass_confidence` (80)                                                                                                        |
-| `passed`                | `skillcam_score` >= module `pass_threshold`                                                                                                                        |
-| `job_match_percent`     | Weighted average (by `weight`) of `skillcam_score` over all job modules. `null` until every `is_required` module has a result. Missing optional modules count as 0 |
-
-These three metrics are different measurements and must never be treated as interchangeable. A retake overwrites the
-previous result and recalculates `job_match_percent`.
-
-### Model files — Done
+### Model files
 
 `GET /ai-models/{id}/files/{model.json | metadata.json | weights.bin}` — only active models. Global models remain public for baseline compatibility. Company-private models require a Sanctum bearer token and return 404 unless the caller is the owner company, Superadmin, or a student whose application uses the model. The SkillCam loader must pass the token through `requestInit`; this also covers the relative `weights.bin` request.
 
@@ -456,7 +485,7 @@ POST response:
 
 Company users see the results inside the application endpoints (section 5): `job_match_percent` and`assessment_results`.
 
-## 8. Workforce and client orders (M4) — Done
+## 8. Workforce and client orders (M4)
 
 All endpoints are for role `company`. Business rules: see `docs/workflow-rules.md` (it wins over this file).
 
@@ -583,7 +612,7 @@ Assignment:
 | POST   | /company/assignments/{id}/cancel | -                                                                                        | Only from assigned, in_progress, needs_correction                                                                                                                                |
 | DELETE | /company/assignments/{id}        | -                                                                                        | 422 if it was ever submitted or has reviews (cancel instead)                                                                                                                     |
 
-## 9. Tasks, review and portfolio (M5) — Done
+## 9. Tasks, review and portfolio (M5)
 
 All endpoints require `role:student` unless noted.
 
@@ -665,7 +694,7 @@ POST `/company/assignments/{id}/review`:
 ```
 
 
-## 10. Badges / Achievements (M6) — Done
+## 10. Badges / Achievements (M6)
 
 Badges and certificates are issued by companies to workers (students). They share the same `achievements` table; `type` distinguishes `badge` (image) from `certificate` (image or PDF). Each issued item gets a unique random `verification_hash` used as an online record lookup code; it is not a cryptographic signature of the uploaded file. New credentials have `status: valid`; companies can revoke them, after which public verification reports `status: revoked`.
 
@@ -750,7 +779,7 @@ assignment_id=6
 **Note:** All public endpoints are prefixed with `/api/` in the URL but are served without authentication middleware. The frontend axios client already sets `baseURL` to `/api`, so frontend calls use `/public/portfolio/...` etc.
 Public portfolio and verification responses omit holder/issuer email addresses and internal record relationships. A `valid` response means the code matches a current system record; it does not cryptographically verify downloaded file contents.
 
-## 11. Expense Receipts (M4) — Done
+## 11. Expense Receipts (M4)
 
 Receipts are expense proofs submitted by students and paid/approved by companies.
 
