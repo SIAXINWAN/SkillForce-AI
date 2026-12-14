@@ -1,42 +1,41 @@
-# Development Environment Versions
+# Development Runtime Requirements
 
-## 1. Required Tool Versions
+This project uses dependency ranges declared in `backend/composer.json`, `frontend/package.json`, and `backend/skillcam-inference/package.json`, with lockfiles defining the reproducible installed versions. Do not treat old workstation patch versions as strict requirements unless a CI/deployment configuration explicitly pins them.
 
-| Tool        | Version                                    |
-| ----------- | ------------------------------------------ |
-| Laragon     | Full 6.0 (220916)                          |
-| PHP         | 8.2.35 (Thread Safe, x64, VS16) Changed!!! |
-| MySQL       | 8.0.30                                     |
-| Apache      | 2.4.54                                     |
-| Composer    | 2.8.8                                      |
-| Node.js     | 24.22.0                                    |
-| npm         | 11.3.0                                     |
-| Git         | 2.44.0                                     |
-| Laravel     | 12.40.0                                    |
-| Code Editor | Visual Studio Code                         |
+## Supported project baseline
 
-## 2. Important Environment Configuration Notes
+| Tool | Project requirement / source of truth |
+| --- | --- |
+| PHP | `^8.2` (`backend/composer.json`) |
+| Laravel | `^12.0` (`backend/composer.json`) |
+| Database | MySQL; use MySQL 8 for the documented local setup and test database |
+| Composer | Composer 2 recommended; use `composer.lock` for dependency resolution |
+| Node.js | Node.js 24 recommended for frontend and inference runtime |
+| npm | Use the npm bundled with the selected Node installation; `npm ci` follows each package lockfile |
+| Frontend | React `^19.2.8`, React Router `^7.18.4`, Vite `^8.3.0` (see `frontend/package.json`) |
+| SkillCam runtime | Node ESM + TensorFlow.js `^4.22.0` (see `backend/skillcam-inference/package.json`) |
+| Local stack | Laragon is the team's Windows development option, not an application runtime dependency |
 
-1. **Verify the PHP version:** Run `php -v` in the terminal. It must display PHP 8.2.x.
-2. **Verify the MySQL version:** Run `mysql --version`. It must display MySQL 8.0.30.
-3. **Resolve XAMPP PHP conflicts:** If XAMPP is installed, its PHP directory may appear before Laragon's PHP directory in the system `PATH`. Remove or reorder the conflicting XAMPP PHP path to ensure the correct PHP version is used.
-4. **Use the correct Node.js version:** Laragon includes Node.js 18, which must not be used for this project. Install and use Node.js 24.22.0, and verify it by running `node -v`.
-5. **Verify npm:** Run `npm -v` and confirm that it displays version 11.3.0.
-6. **Restart applications after changing environment variables:** Close all terminal windows and Visual Studio Code, then reopen them so the updated environment variables take effect.
-7. **Verify the active executable paths:** Run `where php`, `where node`, and `where npm` to confirm that the expected installations are being used.
+## Local environment checks (PowerShell)
 
-## 3. Verification Commands
-
-Run the following commands in a new terminal:
-
-```bash
+```powershell
 php -v
-mysql --version
 composer --version
+mysql --version
 node -v
 npm -v
 git --version
-where php
-where node
-where npm
+where.exe php
+where.exe node
+where.exe npm
 ```
+
+If multiple PHP/Node installations are on `PATH`, make sure the intended Laragon/Node binaries are selected. The queue worker must also be able to resolve Node; configure `SKILLCAM_NODE_BINARY` in `backend/.env` if needed.
+
+## Optional integrations and extensions
+
+- PHP `zip` extension: Company ZIP export.
+- MySQL `mysqldump` client: Admin database SQL export; `MYSQLDUMP_BINARY` can point to a non-standard executable path.
+- `GEMINI_API_KEY`: required to exercise Gemini Video VLM assessments; keep it server-side in `backend/.env`.
+
+Use the lockfiles when installing dependencies (`composer install`, `npm ci`). Update version documentation when requirements or CI runtime pins change.
