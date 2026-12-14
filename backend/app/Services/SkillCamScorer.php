@@ -82,17 +82,17 @@ final class SkillCamScorer
             ];
         }
 
-        // Single actions are complete when confidently recognized in two consecutive samples.
-        // Samples are 0.5 seconds apart; ending the pose afterwards is expected, not instability.
-        $minimumCompletionFrames = 2;
-        $completionDetected = $maxRun >= $minimumCompletionFrames;
-        $completionScore = $completionDetected
-            ? 100.0
-            : min(50.0, round(($maxRun / $minimumCompletionFrames) * 50.0, 1));
+        // A single clear target frame can establish a single-action demonstration.
+        // Continuity is measured separately as stability, not used as a completion gate.
+        $completionDetected = $maxRun >= 1;
+        $completionScore = $completionDetected ? 100.0 : 0.0;
         $stabilityWindowFrames = min(6, $count); // Up to three seconds of stable evidence.
         $stabilityScore = round(min(100.0, ($maxRun / max(1, $stabilityWindowFrames)) * 100.0), 1);
         $score = round(min(100.0, ($completionScore * 0.55) + ($longestRunConfidence * 0.30) + ($stabilityScore * 0.15)), 1);
         $stableSeconds = round(max(0, $maxRun - 1) * 0.5, 1);
+        $completionContribution = round($completionScore * 0.55, 2);
+        $confidenceContribution = round($longestRunConfidence * 0.30, 2);
+        $stabilityContribution = round($stabilityScore * 0.15, 2);
 
         return [
             'prediction_confidence' => $avgConfidence,
@@ -108,9 +108,15 @@ final class SkillCamScorer
                 'longest_stable_seconds' => $stableSeconds,
                 'run_confidence' => $longestRunConfidence,
                 'frame_match_percent' => $frameMatchPercent,
+                'formula' => [
+                    'completion' => ['score' => $completionScore, 'weight' => 0.55, 'contribution' => $completionContribution],
+                    'recognition_confidence' => ['score' => $longestRunConfidence, 'weight' => 0.30, 'contribution' => $confidenceContribution],
+                    'stability' => ['score' => $stabilityScore, 'weight' => 0.15, 'contribution' => $stabilityContribution],
+                    'total' => round($completionContribution + $confidenceContribution + $stabilityContribution, 2),
+                ],
                 'summary' => $completionDetected
-                    ? sprintf('Action detected; the longest continuous recognition lasted %.1f seconds. Score combines completion, recognition confidence, and stability.', $stableSeconds)
-                    : 'The target action was not detected across at least two consecutive sampled frames, so completion was not confirmed.',
+                    ? sprintf('Action detected in the sampled frames; the longest continuous recognition lasted %.1f seconds. Continuity affects stability, not completion.', $stableSeconds)
+                    : 'The target action was not detected in any sampled frame, so completion was not confirmed.',
             ],
         ];
     }

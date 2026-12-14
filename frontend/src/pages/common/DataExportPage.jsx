@@ -23,7 +23,10 @@ export default function DataExportPage({ scope = 'company' }) {
       const response = await client.get(isAdmin ? '/admin/export/database' : '/company/export/data', { responseType: 'blob' });
       const blob = new Blob([response.data], { type: response.headers['content-type'] || 'application/octet-stream' });
       const disposition = response.headers['content-disposition'] || '';
-      const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] || (isAdmin ? 'talentry_database.sql' : 'company_records.zip');
+      const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      const filename = (encodedName ? decodeURIComponent(encodedName) : null)
+        || disposition.match(/filename="?([^";]+)"?/i)?.[1]
+        || (isAdmin ? 'talentry_database.sql' : 'company_records.zip');
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;

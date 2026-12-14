@@ -101,6 +101,8 @@ class ApplicationResource extends JsonResource
                         'skillcam_score' => $r->skillcam_score !== null ? (float) $r->skillcam_score : null,
                         'machine_score' => isset($r->raw_result['machine_score']) ? (float) $r->raw_result['machine_score'] : null,
                         'scoring_diagnostic' => $isCompany ? ($r->raw_result['scoring_diagnostic'] ?? null) : null,
+                        'target_action_verification' => $isCompany ? ($r->raw_result['target_action_verification'] ?? null) : null,
+                        'target_action_evidence' => $isCompany ? ($r->raw_result['target_action_evidence'] ?? null) : null,
                         'vlm_status' => $r->raw_result['vlm_status'] ?? 'completed',
                         'vlm_quality_score' => isset($r->raw_result['vlm_quality_score']) ? (float) $r->raw_result['vlm_quality_score'] : null,
                         'sop_verification_status' => $r->raw_result['sop_verification_status'] ?? null,

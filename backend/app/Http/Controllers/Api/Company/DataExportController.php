@@ -76,7 +76,11 @@ class DataExportController extends Controller
         $addCsv('issued_credentials.csv', ['credential_id','type','title','student_name','student_email','issued_at','status','verification_hash','assignment_title'], $credentials->map(fn ($r) => [$r->id,$r->type,$r->title,$r->worker?->student?->name,$r->worker?->student?->email,$r->issued_at,$r->status,$r->verification_hash,$r->assignment?->title]));
 
         $zip->close();
-        return response()->download($path, $filename, ['Content-Type' => 'application/zip','Cache-Control' => 'no-store, private'])->deleteFileAfterSend(true);
+        return response()->download($path, $filename, [
+            'Content-Type' => 'application/zip',
+            'Cache-Control' => 'no-store, private',
+            'Access-Control-Expose-Headers' => 'Content-Disposition',
+        ])->deleteFileAfterSend(true);
     }
 
     private function csvValue(mixed $value): mixed

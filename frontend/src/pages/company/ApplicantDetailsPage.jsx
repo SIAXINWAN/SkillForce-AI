@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import client from '../../api/client';
@@ -209,6 +210,21 @@ export default function ApplicantDetailsPage() {
   const proofCompletionVerification = proofEvidence?.completion_verification
     || proofEvidence?.ai_evaluation?.completion_verification;
   const proofSopStatus = proofEvidence ? getSopStatus(proofEvidence) : null;
+  const scoringDiagnostic = proofEvidence?.scoring_diagnostic;
+  const physicalFormula = scoringDiagnostic ? {
+    completion: scoringDiagnostic.formula?.completion || { score: Number(scoringDiagnostic.completion_score ?? (scoringDiagnostic.completion_detected ? 100 : 0)), weight: 0.55 },
+    recognition: scoringDiagnostic.formula?.recognition_confidence || { score: Number(scoringDiagnostic.run_confidence ?? 0), weight: 0.30 },
+    stability: scoringDiagnostic.formula?.stability || { score: Number(scoringDiagnostic.stability_score ?? 0), weight: 0.15 },
+  } : null;
+  if (physicalFormula) {
+    Object.values(physicalFormula).forEach((metric) => { metric.contribution ??= Number((metric.score * metric.weight).toFixed(2)); });
+    physicalFormula.total = scoringDiagnostic.formula?.total ?? Number(Object.values(physicalFormula).reduce((sum, metric) => sum + metric.contribution, 0).toFixed(2));
+  }
+  const fusionFormula = scoringDiagnostic?.fusion_formula || (scoringDiagnostic && proofEvidence?.vlm_quality_score != null && proofEvidence?.machine_score != null ? {
+    physical: { score: Number(proofEvidence.machine_score), weight: 0.4, contribution: Number((proofEvidence.machine_score * 0.4).toFixed(2)) },
+    gemini: { score: Number(proofEvidence.vlm_quality_score), weight: 0.6, contribution: Number((proofEvidence.vlm_quality_score * 0.6).toFixed(2)) },
+    total: Number(proofEvidence.skillcam_score),
+  } : null);
   const proofSopIssueMessages = [
     ...(Array.isArray(proofSopVerification?.steps_missing)
       ? proofSopVerification.steps_missing.map((step) => `Missing: ${step}`)
@@ -1456,35 +1472,45 @@ export default function ApplicantDetailsPage() {
                   </span>
                 )}
               </div>
-              {proofEvidence.scoring_diagnostic && (
-                <div style={{
-                  marginTop: 12,
-                  padding: '10px 12px',
-                  border: '1px solid #dbeafe',
-                  borderRadius: 8,
-                  background: '#f8fafc',
-                  color: '#334155',
-                  fontSize: 13,
-                  lineHeight: 1.5,
-                }}>
-                  <strong>How this score is calculated: </strong>
-                  {proofEvidence.assessment_type === 'sop_sequence' ? (
-                    <>
-                      {proofEvidence.scoring_diagnostic.summary}
-                      {' '}Completion: {proofEvidence.scoring_diagnostic.completion_score}% ·
-                      {' '}Visual confidence: {proofEvidence.scoring_diagnostic.stability_score}%.
-                    </>
-                  ) : (
-                    <>
-                      {proofEvidence.scoring_diagnostic.summary}
-                      {' '}Completion: {proofEvidence.scoring_diagnostic.completion_detected ? 'Detected' : 'Not confirmed'} ·
-                      {' '}Stability: {proofEvidence.scoring_diagnostic.stability_score}%
-                      {proofEvidence.scoring_diagnostic.longest_stable_seconds !== undefined
-                        ? ` (${proofEvidence.scoring_diagnostic.longest_stable_seconds}s continuous)`
-                        : ''} · Recognition confidence: {proofEvidence.scoring_diagnostic.run_confidence}%.
-                    </>
+              {scoringDiagnostic && (
+                <details style={{ marginTop: 12, padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 9, background: '#f8fafc', color: '#334155', fontSize: 13 }}>
+                  <summary style={{ cursor: 'pointer', fontWeight: 700, color: '#1e3a8a' }}>View score calculation breakdown</summary>
+                  <p style={{ margin: '10px 0' }}>{scoringDiagnostic.summary}</p>
+                  {proofEvidence.assessment_type === 'single_action' && physicalFormula && (
+                    <div style={{ padding: 14, border: '1px solid #cbd5e1', borderRadius: 8, background: '#fff', textAlign: 'center' }}>
+                      <strong style={{ display: 'block', marginBottom: 12, color: '#475569' }}>WEIGHTED PHYSICAL SCORE FORMULA</strong>
+                      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 8, color: '#1d4ed8' }}>
+                        {[[physicalFormula.completion, '55%', 'Completion'], [physicalFormula.recognition, '30%', 'Recognition'], [physicalFormula.stability, '15%', 'Stability']].map(([metric, weight, name], index) => (
+                          <React.Fragment key={name}>
+                            {index > 0 && <b style={{ color: '#64748b' }}>+</b>}
+                            <span style={{ padding: '8px 10px', borderRadius: 7, background: '#eff6ff', fontWeight: 700 }}>
+                              ({Number(metric.score).toFixed(1)}% x {weight})
+                              <small style={{ display: 'block', color: '#64748b', fontWeight: 500 }}>{name}: {Number(metric.contribution).toFixed(2)} pts</small>
+                            </span>
+                          </React.Fragment>
+                        ))}
+                        <b style={{ color: '#64748b' }}>=</b><strong style={{ padding: '8px 12px', color: '#fff', background: '#2563eb', borderRadius: 8 }}>{Number(physicalFormula.total).toFixed(1)}%</strong>
+                      </div>
+                      {fusionFormula && (
+                        <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #e2e8f0' }}>
+                          <strong style={{ display: 'block', marginBottom: 12, color: '#475569' }}>HYBRID AI FINAL SCORE FORMULA</strong>
+                          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 8, color: '#1d4ed8' }}>
+                            {[[fusionFormula.physical, '40%', 'Physical'], [fusionFormula.gemini_vlm || fusionFormula.gemini, '60%', 'Gemini VLM']].map(([engine, weight, name], index) => (
+                              <React.Fragment key={name}>
+                                {index > 0 && <b style={{ color: '#64748b' }}>+</b>}
+                                <span style={{ padding: '8px 10px', borderRadius: 7, background: '#eff6ff', fontWeight: 700 }}>
+                                  ({Number(engine.score).toFixed(1)}% x {weight})
+                                  <small style={{ display: 'block', color: '#64748b', fontWeight: 500 }}>{name}: {Number(engine.contribution).toFixed(2)} pts</small>
+                                </span>
+                              </React.Fragment>
+                            ))}
+                            <b style={{ color: '#64748b' }}>=</b><strong style={{ padding: '8px 12px', color: '#fff', background: '#2563eb', borderRadius: 8 }}>{Number(fusionFormula.total).toFixed(1)}%</strong>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
-                </div>
+                </details>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className="badge" style={{ fontSize: '11.5px', background: proofEvidence.assessment_type === 'sop_sequence' ? '#eff6ff' : '#f1f5f9', color: proofEvidence.assessment_type === 'sop_sequence' ? '#1d4ed8' : '#334155' }}>
@@ -1549,7 +1575,11 @@ export default function ApplicantDetailsPage() {
               }}>
                 <strong style={{ display: 'block', marginBottom: 6 }}>Pending Manual Review</strong>
                 <div style={{ fontSize: '13px', lineHeight: 1.5, marginBottom: 10 }}>
-                  Gemini could not verify all required task actions or provide a complete score. Review the video and enter a score.
+                  {proofEvidence.target_action_verification === 'uncertain'
+                    ? 'The supplied keyframes do not clearly prove the requested action. Gemini will not infer completion from the Teachable Machine score. Review the full video and enter a score.'
+                    : proofEvidence.target_action_verification === 'not_verified'
+                      ? 'Gemini did not visually confirm the requested action in the supplied keyframes. Review the full video before deciding.'
+                      : 'Gemini could not verify all required task actions or provide a complete score. Review the video and enter a score.'}
                   Scores at or above {manualReviewThreshold}% pass.
                 </div>
                 <label htmlFor="manual-review-score" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: 4 }}>

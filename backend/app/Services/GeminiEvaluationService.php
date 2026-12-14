@@ -503,8 +503,8 @@ class GeminiEvaluationService
             $prompt .= "Target Action: {$targetAction}\n";
         }
 
-        $prompt .= "Machine Measured Score: {$metrics['score']}%\n"
-            ."Passing Threshold ({$module->pass_threshold}%): ".($metrics['passed'] ? 'Passed' : 'Failed')."\n";
+        // Do not reveal the machine score or pass result: it can anchor the visual evaluator.
+        $prompt .= "Evaluate only what is visibly supported by the supplied evidence.\n";
 
         if (! empty($module->evaluation_scope)) {
             $prompt .= "Employer Inspection Scope: {$module->evaluation_scope}\n";
@@ -528,7 +528,8 @@ class GeminiEvaluationService
             }
             $prompt .= "\nExamine the keyframe snapshots. Score each company rubric from 0 to 100 based on visible candidate execution quality, providing a concise 1-sentence comment per criterion.\n";
         } else {
-            $prompt .= "\nExamine the keyframe snapshots. Evaluate candidate execution accuracy, posture stability, and procedure compliance.\n";
+            $prompt .= "\nIndependently verify the target action from the supplied keyframe images. Do not assume the action occurred just because the task requests it or because a model detected it.\n"
+                ."For a single action, mark verified only if at least one provided image clearly shows the requested target action. Do not infer motion, completion, or a held pose from timestamps or from an image that does not visibly show it. If the evidence is absent, obscured, contradictory, or the action cannot be judged from still images, mark uncertain.\n";
         }
 
         $prompt .= "Do NOT assume PPE is required unless stated in the Employer Scope.\n"
@@ -538,6 +539,7 @@ class GeminiEvaluationService
             ."  \"overall_rating\": \"Excellent\" | \"Good\" | \"Pass\" | \"Needs Improvement\",\n"
             ."  \"summary\": \"Direct 1-2 sentence executive summary strictly in English.\",\n"
             .($hasRubrics ? "  \"rubric_scores\": [\n    {\n      \"title\": \"Exact Rubric Title\",\n      \"weight\": 40,\n      \"score\": 85,\n      \"comment\": \"Feedback for this standard.\"\n    }\n  ],\n" : '')
+            .(!$isSop ? "  \"target_action_verification\": \"verified\" | \"not_verified\" | \"uncertain\",\n  \"target_action_evidence\": \"What is visibly present in the supplied images\",\n" : '')
             ."  \"vlm_quality_score\": 85.0\n"
             .'}';
 
