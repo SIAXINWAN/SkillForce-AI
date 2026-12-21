@@ -151,6 +151,7 @@ class RegistrationOtpTest extends TestCase
         $otp = '849201';
         Cache::put('registration_otp:' . md5($email), Hash::make($otp), now()->addMinutes(10));
 
+        $this->withHeader('Origin', 'http://localhost:5173');
         $response = $this->postJson('/api/auth/register/verify-otp', [
             'otp' => $otp,
             'name' => 'Verified Student',
@@ -167,7 +168,7 @@ class RegistrationOtpTest extends TestCase
             ->assertJsonPath('data.user.email', $email)
             ->assertJsonPath('data.user.role', 'student');
 
-        $this->assertNotEmpty($response->json('data.token'));
+        $this->assertNull($response->json('data.token'));
 
         $user = User::where('email', $email)->first();
         $this->assertNotNull($user);
@@ -184,6 +185,7 @@ class RegistrationOtpTest extends TestCase
         $otp = '319482';
         Cache::put('registration_otp:' . md5($email), Hash::make($otp), now()->addMinutes(10));
 
+        $this->withHeader('Origin', 'http://localhost:5173');
         $response = $this->postJson('/api/auth/register/verify-otp', [
             'otp' => $otp,
             'name' => 'HR Manager',

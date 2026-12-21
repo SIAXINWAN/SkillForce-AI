@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import client, { clearGetCache } from '../api/client';
 
@@ -7,66 +7,41 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(!!localStorage.getItem('token'));
+  const [loading, setLoading] = useState(false);
+  const [sessionChecked, setSessionChecked] = useState(false);
   const restoreRequestRef = useRef(null);
 
   useEffect(() => {
-    if (!localStorage.getItem('token')) return undefined;
-
-    let active = true;
-    if (!restoreRequestRef.current) {
-      restoreRequestRef.current = client
-        .get('/auth/me')
-        .then((res) => res.data.data)
-        .catch(() => {
-          localStorage.removeItem('token');
-          return null;
-        });
-    }
-
-    restoreRequestRef.current.then((restoredUser) => {
-      if (!active) return;
-      if (restoredUser) setUser(restoredUser);
-      setLoading(false);
-    });
-
-    return () => {
-      active = false;
-    };
+    // Remove bearer tokens persisted by earlier client versions; auth now uses HttpOnly sessions.
+    localStorage.removeItem('token');
   }, []);
 
-  useEffect(() => {
-    const handleStorageChange = (event) => {
-      if (event.key !== 'token') return;
-
-      queryClient.clear();
-      clearGetCache();
-      if (!event.newValue) {
+  const restoreSession = useCallback(async () => {
+    if (sessionChecked) return user;
+    if (restoreRequestRef.current) return restoreRequestRef.current;
+    setLoading(true);
+    restoreRequestRef.current = client.get('/auth/me')
+      .then((res) => {
+        setUser(res.data.data);
+        return res.data.data;
+      })
+      .catch(() => {
         setUser(null);
+        return null;
+      })
+      .finally(() => {
+        setSessionChecked(true);
         setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      client.get('/auth/me')
-        .then((res) => setUser(res.data.data))
-        .catch(() => {
-          localStorage.removeItem('token');
-          setUser(null);
-        })
-        .finally(() => setLoading(false));
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [queryClient]);
+      });
+    return restoreRequestRef.current;
+  }, [sessionChecked, user]);
 
   const saveSession = async (data) => {
     queryClient.clear();
     clearGetCache();
-    localStorage.setItem('token', data.token);
-
     setUser(data.user);
+    setSessionChecked(true);
+    restoreRequestRef.current = Promise.resolve(data.user);
 
     // Prefetch dashboard data immediately upon login so dashboard renders instantly
     try {
@@ -87,28 +62,22 @@ export function AuthProvider({ children }) {
     return saveSession(res.data.data);
   };
 
-  const register = async (payload) => {
-    const res = await client.post('/auth/register', payload);
-    return saveSession(res.data.data);
-  };
-
   const verifyRegistrationOtp = async (payload) => {
     const res = await client.post('/auth/register/verify-otp', payload);
     return saveSession(res.data.data);
   };
 
   const logout = async () => {
-    const token = localStorage.getItem('token');
     queryClient.clear();
     clearGetCache();
-    localStorage.removeItem('token');
-    setUser(null);
     try {
-      if (token) {
-        await client.post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } });
-      }
+      await client.post('/auth/logout');
     } catch {
-      /* token may inactive，ignore */
+      /* The server session may already be expired; clear local UI state regardless. */
+    } finally {
+      setUser(null);
+      setSessionChecked(true);
+      restoreRequestRef.current = Promise.resolve(null);
     }
   };
 
@@ -117,7 +86,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, verifyRegistrationOtp, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, restoreSession, login, verifyRegistrationOtp, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

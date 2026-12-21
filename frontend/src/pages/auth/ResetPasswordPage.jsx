@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
-import { Alert, Button, Card, Input } from '../../components/ui';
+import { Alert, Button, Input } from '../../components/ui';
 import PasswordRequirements, { checkPasswordStrength } from '../../components/auth/PasswordRequirements';
 
 export default function ResetPasswordPage() {
@@ -77,18 +77,16 @@ export default function ResetPasswordPage() {
   const isLinkInvalid = !token || !email;
 
   return (
-    <div className="auth-page">
-      <div className="auth-card" style={{ maxWidth: 440 }}>
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <img
-            src="/talentry-logo-cropped.png"
-            alt="Talentry Logo"
-            className="auth-brand-logo"
-            style={{ maxWidth: 210, height: 'auto', display: 'inline-block', userSelect: 'none', pointerEvents: 'none' }}
-          />
-        </div>
-
-        <Card title="Set new password">
+    <div className="auth-centered-bg">
+      <div className="auth-centered-box">
+        <div className="auth-card-clean auth-reset-card">
+          <div className="auth-brand-header">
+            <Link to="/" aria-label="Talentry home">
+              <img src="/talentry-logo-cropped.png" alt="Talentry" className="auth-brand-logo-img" />
+            </Link>
+            <h1 className="auth-header-title">Set new password</h1>
+            {!isLinkInvalid && <p className="auth-header-subtitle">Choose a strong password for your account</p>}
+          </div>
           {isLinkInvalid ? (
             <div style={{ textAlign: 'center', padding: '8px 0' }}>
               <div style={{ fontSize: '32px', marginBottom: 8 }}>⚠️</div>
@@ -165,7 +163,7 @@ export default function ResetPasswordPage() {
               </p>
             </>
           )}
-        </Card>
+        </div>
       </div>
     </div>
   );

@@ -49,6 +49,9 @@ class UserController extends Controller
             // A suspended user is signed out immediately
             if ($status === 'suspended') {
                 $user->tokens()->delete();
+                if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+                    DB::table('sessions')->where('user_id', $user->id)->delete();
+                }
             }
         });
 

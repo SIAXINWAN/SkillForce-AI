@@ -92,6 +92,9 @@ class PasswordResetController extends Controller
 
         // Invalidate active login tokens for security
         $user->tokens()->delete();
+        if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
 
         // Clear used token
         DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();

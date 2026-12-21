@@ -2,7 +2,7 @@
 
 Base URL: `http://127.0.0.1:8000/api`
 
-**Implementation reference:** route files under `backend/routes/api/` and controller validation/authorization are authoritative. This API document includes older module notes; those notes are not proof of current test or acceptance status. Where this current-reference section conflicts with older scoring/status text below, this section takes precedence. See `docs/testing-readiness.md` for validation status.
+**Implementation reference:** route files under `backend/routes/api/` and controller validation/authorization are authoritative. The first-party browser app authenticates through Laravel Sanctum's stateful HttpOnly session cookie and CSRF protection; it does not receive or store a bearer token. Sanctum bearer-token authentication remains available for separately authorized API clients. This API document includes older module notes; those notes are not proof of current test or acceptance status. See `docs/testing-readiness.md` for validation status.
 
 ## Current platform-level endpoints and behaviors
 
@@ -13,6 +13,12 @@ All paths below are relative to `/api`.
 | GET | `/ping` | Public | API liveness response |
 | GET | `/maintenance-status` | Public | Returns current maintenance setting when platform access is open; during active maintenance the global middleware responds with the 503 maintenance payload |
 | POST | `/auth/login` | Public | Remains available during platform maintenance so a superadmin can sign in |
+| POST | `/auth/register/send-otp` | Public | Rate-limited OTP delivery; no user is created yet |
+| POST | `/auth/register/verify-otp` | Public | Rate-limited; only this route completes public registration and starts an HttpOnly session after OTP validation |
+| POST | `/auth/forgot-password` | Public | Rate-limited password reset email request |
+| POST | `/auth/reset-password` | Public | Rate-limited password reset completion |
+| POST | `/auth/logout` | Authenticated session or Sanctum bearer token | Invalidates the server session or revokes the current bearer token |
+| GET | `/auth/me` | Authenticated session | Returns the current user; session restoration endpoint |
 | GET / PUT | `/admin/maintenance-mode` | Superadmin | Read/update the global setting and notice |
 | GET | `/admin/export/database` | Superadmin | MySQL SQL download via `mysqldump`; schema plus data excluding `users` and `personal_access_tokens` rows; **not a full backup/restore artifact** |
 | GET | `/company/export/data` | Company | Download a company-scoped ZIP of CSV files; company identity comes from the authenticated account |
@@ -44,10 +50,16 @@ Where a configured assessment uses Gemini VLM or a hybrid engine, the exact fina
 - Admin SQL download requires MySQL and a usable `mysqldump` binary. Set `MYSQLDUMP_BINARY` in backend `.env` if auto-discovery cannot find it.
 - The Admin export intentionally omits account and personal-access-token **rows**. It is not suitable as a complete recovery backup. Maintain a separately tested operational backup/restore procedure.
 
+### Authentication security controls
+
+- The legacy direct `POST /auth/register` route is not registered. Public registration must use OTP send followed by OTP verification.
+- Named throttles are applied to login, OTP send/verification, and password reset. Current limits are defined in `AppServiceProvider`; they are defense-in-depth controls, not a replacement for monitoring or abuse handling.
+- The browser uses `HttpOnly`, `SameSite=Lax` session cookies and CSRF tokens. Configure Sanctum stateful domains and credentialed CORS for the exact frontend origin. Do not put the session cookie value in JavaScript storage.
+
 ## 1. Conventions
 
-- Headers: `Accept: application/json`, and `Authorization: Bearer <token>` after login
-- Frontend always uses `src/api/client.js` (adds both headers automatically)
+- Headers: `Accept: application/json`; the first-party browser uses credentialed Sanctum session cookies and CSRF protection
+- The shared frontend client in `src/api/client.js` initializes the CSRF cookie before state-changing requests
 - URLs are lowercase, plural. Methods: GET read, POST create, PUT full update, PATCH partial update, DELETE remove
 - IDs in URLs are numbers. Dates are `YYYY-MM-DD`, datetimes are ISO 8601 strings
 - Decimals (scores, percentages) are returned as numbers, e.g. `85.5`
@@ -99,7 +111,7 @@ Where a configured assessment uses Gemini VLM or a hybrid engine, the exact fina
 | Code      | Meaning                                                                |
 |-----------|------------------------------------------------------------------------|
 | 200 / 201 | OK / Created                                                           |
-| 401       | Not logged in or token invalid (frontend auto redirects to /login)     |
+| 401       | Not logged in or session invalid (frontend redirects to /login on protected pages) |
 | 403       | Logged in but wrong role or suspended account                          |
 | 404       | Not found (also returned when the record belongs to someone else)      |
 | 422       | Validation failed or business rule violated, show `message` / `errors` |
@@ -117,12 +129,13 @@ admin@skillforce.test, company@skillforce.test, student@skillforce.test, student
 
 | Method | URL            | Auth | Body                                                                                    | Notes                     |
 |--------|----------------|------|-----------------------------------------------------------------------------------------|---------------------------|
-| POST   | /auth/register | none | name, email, password(min 8), role(student/company), company_name (required if company) | 201, returns user + token |
-| POST   | /auth/login    | none | email, password                                                                         | 200, returns user + token |
-| POST   | /auth/logout   | any  | -                                                                                       | revokes current token     |
-| GET    | /auth/me       | any  | -                                                                                       | current user with profile |
+| POST   | /auth/register/send-otp | none | registration fields and accepted terms | Sends a short-lived OTP; throttled |
+| POST   | /auth/register/verify-otp | none | registration fields, `otp`, accepted terms | Creates verified user only after OTP validation; establishes session |
+| POST   | /auth/login    | none | email, password                                                                         | Establishes an HttpOnly session; throttled |
+| POST   | /auth/logout   | session / bearer | -                                                                                       | Invalidates the session or revokes the current bearer token |
+| GET    | /auth/me       | session | -                                                                                       | Current user with profile; used to restore session |
 
-Login response:
+Login response (the session is established with secure response cookies; no bearer token is returned):
 
 ```json
 {
@@ -136,8 +149,7 @@ Login response:
       "role": "student",
       "status": "active",
       "student_profile": {}
-    },
-    "token": "1|abcdef..."
+    }
   }
 }
 ```
@@ -350,7 +362,7 @@ This section was superseded by **Current assessment scoring reference** at the t
 
 ### Model files
 
-`GET /ai-models/{id}/files/{model.json | metadata.json | weights.bin}` — only active models. Global models remain public for baseline compatibility. Company-private models require a Sanctum bearer token and return 404 unless the caller is the owner company, Superadmin, or a student whose application uses the model. The SkillCam loader must pass the token through `requestInit`; this also covers the relative `weights.bin` request.
+`GET /ai-models/{id}/files/{model.json | metadata.json | weights.bin}` — only active models. Global models remain public for baseline compatibility. Company-private models require authenticated Sanctum access and return 404 unless the caller is the owner company, Superadmin, or a student whose application uses the model. The first-party SkillCam loader sends session credentials with `requestInit`; separately authorized API clients may use Sanctum bearer tokens.
 
 ### Company-owned Stage C resources
 

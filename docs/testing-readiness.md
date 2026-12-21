@@ -15,7 +15,7 @@
 
 | Area | Minimum scenarios to validate | Result |
 | --- | --- | --- |
-| Auth and role access | Register/login/logout; role-protected screens and endpoints; suspended user; password reset/OTP flows as configured | Not recorded |
+| Auth and role access | Direct registration route is unavailable; OTP is required; login/OTP/reset throttles; HttpOnly session cookie and CSRF; logout/session restore; suspended user cannot continue | Automated suite passed; manual browser/deployment check not recorded |
 | Maintenance mode | Admin can access console and disable maintenance; Student/Company see the custom notice; retry refresh works; login remains available; non-admin APIs follow intended maintenance policy | Not recorded |
 | Account consent | A student accepts the current SkillCam policy once; other assessment modules do not ask again; policy version changes require a fresh decision | Not recorded |
 | Vacancy and hiring | Company creates/publishes vacancy and assessment requirements; student applies/uploads resume; company reviews proof and changes status; hired worker is created | Not recorded |
@@ -44,6 +44,8 @@ npm run build
 # backend/skillcam-inference/
 npm test
 ```
+
+After the authentication hardening update, the full backend suite passed (134 tests, 639 assertions), frontend lint completed with 0 errors (existing warnings remain), and the frontend production build completed. These checks do not replace the manual acceptance items above.
 
 The repository's CI runs backend PHPUnit and frontend lint/build. Review the latest CI run for the target branch; local documentation changes alone do not establish application health.
 
