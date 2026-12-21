@@ -15,7 +15,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Sanctum\TransientToken;
 
 class AuthController extends Controller
 {
@@ -87,67 +89,45 @@ class AuthController extends Controller
             return $user;
         });
 
-        return $this->success([
-            'user' => $this->withProfile($user),
-            'token' => $user->createToken('api')->plainTextToken,
-        ], 'Registered and verified successfully', 201);
-    }
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
 
-    public function register(RegisterRequest $request): JsonResponse
-    {
-        $data = $request->validated();
-
-        $user = DB::transaction(function () use ($data) {
-            $user = User::create([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => $data['password'],
-                'role' => $data['role'],
-                'email_verified_at' => now(),
-                'terms_accepted_at' => now(),
-                'terms_version' => $data['terms_version'],
-            ]);
-
-            if ($data['role'] === 'company') {
-                CompanyProfile::create([
-                    'user_id' => $user->id,
-                    'company_name' => $data['company_name'],
-                ]);
-            } else {
-                StudentProfile::create(['user_id' => $user->id]);
-            }
-
-            return $user;
-        });
-
-        return $this->success([
-            'user' => $this->withProfile($user),
-            'token' => $user->createToken('api')->plainTextToken,
-        ], 'Registered successfully', 201);
+        return $this->success(['user' => $this->withProfile($user)], 'Registered and verified successfully', 201);
     }
 
     public function login(LoginRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $user = User::where('email', $data['email'])->first();
-
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
+        if (! Auth::guard('web')->attempt(['email' => $data['email'], 'password' => $data['password']])) {
             return $this->error('Invalid email or password.', 401);
         }
 
+        $user = Auth::guard('web')->user();
+
         if ($user->status !== 'active') {
+            Auth::guard('web')->logout();
             return $this->error('Account is suspended.', 403);
         }
 
+        $request->session()->regenerate();
+
         return $this->success([
             'user' => $this->withProfile($user),
-            'token' => $user->createToken('api')->plainTextToken,
         ], 'Login successful');
     }
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        $accessToken = $request->user()->currentAccessToken();
+        if ($accessToken && ! ($accessToken instanceof TransientToken)) {
+            $accessToken->delete();
+
+            return $this->success(null, 'Logged out');
+        }
+
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return $this->success(null, 'Logged out');
     }

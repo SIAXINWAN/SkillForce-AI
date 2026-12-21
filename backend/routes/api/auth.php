@@ -9,12 +9,11 @@ use App\Http\Controllers\Api\Student\ProfileController as StudentProfileControll
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
-    Route::post('register', [AuthController::class, 'register']);
-    Route::post('register/send-otp', [AuthController::class, 'sendRegistrationOtp']);
-    Route::post('register/verify-otp', [AuthController::class, 'verifyRegistrationOtp']);
-    Route::post('login', [AuthController::class, 'login']);
-    Route::post('forgot-password', [PasswordResetController::class, 'forgotPassword']);
-    Route::post('reset-password', [PasswordResetController::class, 'resetPassword']);
+    Route::post('register/send-otp', [AuthController::class, 'sendRegistrationOtp'])->middleware('throttle:registration-otp-send');
+    Route::post('register/verify-otp', [AuthController::class, 'verifyRegistrationOtp'])->middleware('throttle:registration-otp-verify');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('forgot-password', [PasswordResetController::class, 'forgotPassword'])->middleware('throttle:password-reset-request');
+    Route::post('reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:password-reset-complete');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);

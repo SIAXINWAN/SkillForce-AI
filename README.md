@@ -54,7 +54,7 @@ cd backend/skillcam-inference
 npm ci
 ```
 
-`frontend/.env` defaults to `VITE_API_URL=http://127.0.0.1:8000/api`. In `backend/.env`, set `GEMINI_API_KEY` to test Gemini Video VLM, `SKILLCAM_NODE_BINARY` only if `node` is not resolvable from the queue worker's PATH, and `MYSQLDUMP_BINARY` only if Admin export cannot locate `mysqldump` automatically. Never commit real secrets.
+`frontend/.env` defaults to `VITE_API_URL=http://localhost:8000/api`; keep the host consistent with the browser URL (`localhost` vs `127.0.0.1`) so session cookies are sent correctly. The browser session is held in an HttpOnly cookie, with CSRF protection. In `backend/.env`, keep `SANCTUM_STATEFUL_DOMAINS` and `CORS_ALLOWED_ORIGINS` aligned with the frontend origin. Set `GEMINI_API_KEY` to test Gemini Video VLM, `SKILLCAM_NODE_BINARY` only if `node` is not resolvable from the queue worker's PATH, and `MYSQLDUMP_BINARY` only if Admin export cannot locate `mysqldump` automatically. Never commit real secrets.
 
 ### Start the application
 

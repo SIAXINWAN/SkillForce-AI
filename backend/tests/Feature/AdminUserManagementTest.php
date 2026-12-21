@@ -192,6 +192,7 @@ class AdminUserManagementTest extends TestCase
         $this->assertSame(0, $this->student2->tokens()->count());
 
         // Login attempt fails with 403
+        $this->withHeader('Origin', 'http://localhost:5173');
         $resLogin = $this->postJson('/api/auth/login', [
             'email' => 'student2@skillforce.test',
             'password' => 'password',
@@ -229,6 +230,7 @@ class AdminUserManagementTest extends TestCase
         $resPatch->assertOk();
         $resPatch->assertJsonPath('data.status', 'active');
 
+        $this->withHeader('Origin', 'http://localhost:5173');
         $resLogin = $this->postJson('/api/auth/login', [
             'email' => 'student2@skillforce.test',
             'password' => 'password',

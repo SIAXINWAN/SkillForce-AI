@@ -5,7 +5,7 @@ async function fetchBlob(url) {
   return res.data;
 }
 
-// Download a file from an authenticated endpoint (a plain link cannot send the login token)
+// Download a file from an authenticated endpoint so the browser sends the session cookie.
 export async function downloadFile(url, fileName = "download") {
   const blob = await fetchBlob(url);
   const link = document.createElement("a");

@@ -95,6 +95,7 @@ class PasswordResetTest extends TestCase
         $this->assertFalse(Hash::check('oldpassword123', $user->password));
 
         // Can log in with new password
+        $this->withHeader('Origin', 'http://localhost:5173');
         $loginRes = $this->postJson('/api/auth/login', [
             'email' => $user->email,
             'password' => 'NewSecretPass123!',

@@ -14,13 +14,10 @@ export async function loadSkillCamModel(modelUrl, metadataUrl) {
   const loadPromise = (async () => {
     try {
       await tf.ready();
-      const token = localStorage.getItem('token');
-      const requestInit = token
-        ? { headers: { Authorization: `Bearer ${token}` } }
-        : undefined;
+      const requestInit = { credentials: 'include' };
 
       const [model, meta] = await Promise.all([
-        tf.loadLayersModel(modelUrl, requestInit ? { requestInit } : undefined),
+        tf.loadLayersModel(modelUrl, { requestInit }),
         fetch(metadataUrl, requestInit).then((r) => {
           if (!r.ok) throw new Error('metadata request failed');
           return r.json();

@@ -29,6 +29,8 @@ php artisan db:seed
 
 The seeder creates demo users and related records. Use it only on a disposable local database. Start the API with `php artisan serve`.
 
+For first-party browser authentication, keep the frontend and API hostnames consistent (for example, use `localhost` for both). Set `SANCTUM_STATEFUL_DOMAINS` and `CORS_ALLOWED_ORIGINS` to the exact frontend origin. Production deployments must serve HTTPS and set `SESSION_SECURE_COOKIE=true`; session cookies are HttpOnly and SameSite=Lax.
+
 ### Queue worker and SkillCam
 
 Install the Node runtime dependencies once:
