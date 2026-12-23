@@ -260,9 +260,6 @@ export default function CandidateJobsPage() {
             >
               {groupByPosition ? 'Grouped by Position' : 'Flat Timeline'}
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => refetch()}>
-              {isFetching ? 'Refreshing...' : 'Refresh List'}
-            </Button>
           </div>
         }
       />
