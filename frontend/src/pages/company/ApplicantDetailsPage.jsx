@@ -1238,8 +1238,8 @@ export default function ApplicantDetailsPage() {
             </div>
           </div>
 
-          {/* Company Private Hiring Notes */}
-          <div style={{ marginTop: 20 }}>
+          {/* Company Private Hiring Notes are only editable during hiring review. */}
+          {!hired && <div style={{ marginTop: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
               <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>
                 Company Private Hiring Notes
@@ -1261,7 +1261,7 @@ export default function ApplicantDetailsPage() {
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Add private evaluation notes about this candidate (visible only to your hiring team)..."
             />
-          </div>
+          </div>}
         </div>
       </Card>
 

@@ -6,7 +6,7 @@ import { parseApiError } from '../../utils/apiError';
 import { formatSalaryRange } from '../../utils/salary';
 import { formatDate } from '../../utils/format';
 import { ResumePicker } from '../../components/resume';
-import { Alert, Button, Card, DetailPageShell, Input, Modal, PageHeader } from '../../components/ui';
+import { Alert, Button, Card, DetailPageShell, Modal, PageHeader, Textarea } from '../../components/ui';
 import { studentJobQuery } from '../../queries/navigationQueries';
 
 const SCORE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#7c3aed', '#dc2626', '#0891b2'];
@@ -91,6 +91,7 @@ export default function JobDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [coverNote, setCoverNote] = useState('');
+  const [showCoverNoteGuide, setShowCoverNoteGuide] = useState(false);
   const [resumeFile, setResumeFile] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -545,7 +546,34 @@ export default function JobDetailsPage() {
               <strong>Note:</strong> This position includes {modules.length} practical assessment(s). You will be guided to complete the camera assessment right after submitting.
             </div>
           )}
-          <Input label="Cover note (optional)" value={coverNote} onChange={(e) => setCoverNote(e.target.value)} />
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <label htmlFor="application-cover-note" style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>
+                Cover note (optional)
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowCoverNoteGuide((openGuide) => !openGuide)}
+                aria-expanded={showCoverNoteGuide}
+                style={{ border: '1px solid #bfdbfe', borderRadius: 999, background: '#eff6ff', color: '#1d4ed8', padding: '4px 9px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+              >
+                {showCoverNoteGuide ? 'Hide guide' : 'ⓘ Guide'}
+              </button>
+            </div>
+            {showCoverNoteGuide && (
+              <div style={{ boxSizing: 'border-box', width: '100%', marginBottom: 8, padding: '9px 11px', border: '1px solid #bfdbfe', borderRadius: 6, background: '#f8fbff', color: '#475569', fontSize: 12.5, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+                This note is sent with your application and can be read by the company reviewing it. Briefly share why you are interested or add relevant context. Your practical assessment and demonstrated skills are assessed separately.
+              </div>
+            )}
+            <Textarea
+              id="application-cover-note"
+              rows={4}
+              value={coverNote}
+              onChange={(e) => setCoverNote(e.target.value)}
+              placeholder="e.g. I’m interested in this role because I’ve practised electrical wiring in my TVET course and enjoy hands-on troubleshooting."
+              maxLength={2000}
+            />
+          </div>
           <div style={{ marginTop: 14 }}>
             <ResumePicker onChange={setResumeFile} />
           </div>

@@ -94,10 +94,10 @@ const ROLE_CONTENT = {
     image: '/images/student-internship.jpg',
     imageAlt: 'TVET intern checking in at workshop',
     bullets: [
-      { bold: '15s Camera Demos:', text: 'Show real tool mastery from your phone or laptop.' },
+      { bold: 'Camera Demos:', text: 'Show real tool mastery from your phone or laptop.' },
       { bold: 'Instant AI Feedback:', text: 'Actionable safety & posture tips on every attempt.' },
-      { bold: 'All-in-One Logbook:', text: 'GPS/QR clock-in, 5-star reviews & tracked claims.' },
-      { bold: 'Digital Skill Passport:', text: 'Share tamper-proof credentials with employers.' },
+      { bold: 'All-in-One Logbook:', text: '5-star reviews, task records & tracked claims.' },
+      { bold: 'Digital Skill Passport:', text: 'Share verified skill credentials with employers.' },
     ],
     ctaLabel: 'Start as Student',
     ctaTo: '/register?role=student',
@@ -123,16 +123,16 @@ const FEATURE_CARDS = [
     id: 'video-vlm',
     icon: '🎬',
     title: 'Zero-Training Video AI',
-    shortDesc: 'Write SOP rules in plain English — Gemini AI watches video and grades automatically.',
+    shortDesc: 'Write SOP rules in plain English — AI reviews video and grades automatically.',
     accent: '#7c3aed',
     gradient: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
     border: '#ddd6fe',
-    badgeText: 'Gemini 3.5 VLM',
+    badgeText: 'Video AI',
     tagline: 'No ML datasets or camera training required',
-    details: 'Employers simply type task instructions, optional sequential SOP steps, and weighted rubrics in plain sentences. Candidates record a continuous video demonstration right in the browser, and Gemini Video AI outputs timestamped action logs, exact proof snapshots, and rubric-by-rubric scores.',
+    details: 'Employers type task instructions, optional sequential SOP steps, and weighted rubrics in plain sentences. Candidates record a continuous video demonstration in the browser, and Video AI produces timestamped action observations, visual evidence, and rubric-by-rubric scores.',
     highlights: [
-      'Chain-of-Observation temporal action captioning',
-      'AI-selected visual proof frame at exact peak action timestamp',
+      'Timestamped AI observations of actions in the video',
+      'Relevant visual evidence linked to assessment results',
       'Automatic weighted rubric grading & improvement feedback',
     ],
     ctaLabel: 'Try Zero-Training AI',
@@ -152,7 +152,7 @@ const FEATURE_CARDS = [
     highlights: [
       'Real-time live confidence meter & target hold timer',
       'Sequential SOP state-machine verification',
-      'Zero external video bandwidth during live frame checks',
+      'Browser-based live frame checks',
     ],
     ctaLabel: 'Explore Vision Models',
     ctaTo: '/register?role=company',
@@ -160,18 +160,18 @@ const FEATURE_CARDS = [
   {
     id: 'attendance',
     icon: '📍',
-    title: 'GPS & QR Attendance',
-    shortDesc: 'Verified workshop clock-ins and streamlined digital leave approvals.',
+    title: 'Workplace Task & Review Tracking',
+    shortDesc: 'Track assigned tasks, supervisor reviews and supporting evidence.',
     accent: '#059669',
     gradient: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
     border: '#a7f3d0',
-    badgeText: 'Geo-Verified',
-    tagline: 'Accurate internship logbooks without WhatsApp chaos',
-    details: 'Once hired, students transition seamlessly into Worker mode. Every shift clock-in, daily task progress log, and supervisor 5-star review is geo-stamped and stored in a clean audit trail.',
+    badgeText: 'Worker Workspace',
+    tagline: 'Keep workplace tasks and reviews organized',
+    details: 'Once hired, students can use the Worker workspace to manage assigned tasks, submit supporting evidence, and receive supervisor reviews.',
     highlights: [
-      'Workshop location verification on every check-in',
-      'Daily progress logs with photo/document proof',
-      '5-star supervisor ratings synced to Digital Portfolio',
+      'Assigned workplace task tracking',
+      'Photo and document evidence for tasks',
+      '5-star supervisor ratings',
     ],
     ctaLabel: 'See Worker Workspace',
     ctaTo: '/register?role=student',
@@ -190,7 +190,7 @@ const FEATURE_CARDS = [
     highlights: [
       'Task-linked receipt uploads with instant status tracking',
       'One-click employer approval & payout batching',
-      'Full financial audit log for institutions & sponsors',
+      'Clear payout status history for employer review',
     ],
     ctaLabel: 'Get Started Free',
     ctaTo: '/register?role=company',
@@ -200,15 +200,15 @@ const FEATURE_CARDS = [
 const FAQ_ITEMS = [
   {
     q: 'Do companies need AI expertise or training images to use SkillCam?',
-    a: 'No. With Zero-Training Video AI (Gemini VLM), employers simply write task instructions and scoring criteria in plain English. Gemini watches the continuous video and grades against your exact SOPs automatically.',
+    a: 'No. SkillCam supports two assessment approaches: employers can use Video AI by writing task instructions and scoring criteria in plain English, or use a Teachable Machine model for browser-based visual checks. Choose the approach that best fits the assessment.',
   },
   {
     q: 'How does the transition from Student to Worker work on Talentry?',
     a: 'Students use one unified account. Before being hired, their dashboard works like a TVET JobStreet board to discover and apply for roles. Once hired by an employer, their workspace automatically unlocks Worker Operations for assigned tasks, logs, and expense claims.',
   },
   {
-    q: 'What makes the Digital Skill Passport tamper-proof?',
-    a: 'Every verified assessment and 5-star completed workplace task is backed by real video snapshots, AI observation timelines, and employer sign-offs, generating a unique verification link.',
+    q: 'What information can employers see in a Digital Skill Passport?',
+    a: 'The passport brings together skill assessment results, workplace task reviews, and earned badges to help employers review a candidate’s experience.',
   },
   {
     q: 'Does SkillCam work on normal laptops and mobile browsers?',
@@ -375,8 +375,7 @@ export default function LandingPage() {
             </h1>
 
             <p className="landing-hero-subtitle">
-              Verify real hands-on skills through <strong>SkillCam AI</strong> continuous camera analysis,
-              match with technical employers, and manage the entire internship lifecycle in one workspace.
+              A resume can describe experience and an interview can make promises—but practical skills are best seen in action. Talentry helps employers assess real hands-on ability, so capable students can stand out and companies can hire with greater confidence.
             </p>
 
             <div className="landing-hero-ctas">
@@ -570,7 +569,7 @@ export default function LandingPage() {
               </svg>
               <div>
                 <strong style={{ display: 'block', fontSize: 14.5 }}>2. Timestamped Sentences</strong>
-                <span style={{ fontSize: 12.5, color: '#475569' }}>Gemini transcribes every action</span>
+                <span style={{ fontSize: 12.5, color: '#475569' }}>AI records timestamped observations</span>
               </div>
             </div>
 
@@ -582,7 +581,7 @@ export default function LandingPage() {
               </svg>
               <div>
                 <strong style={{ display: 'block', fontSize: 14.5 }}>3. Rubric &amp; SOP Score</strong>
-                <span style={{ fontSize: 12.5, color: '#475569' }}>Verified pass/fail &amp; exact proof</span>
+                <span style={{ fontSize: 12.5, color: '#475569' }}>Assessment results &amp; visual evidence</span>
               </div>
             </div>
           </div>
@@ -604,9 +603,9 @@ export default function LandingPage() {
                 The Talentry Standard
               </h3>
               <ul className="landing-compare-list">
-                <li><span>✓</span><span><strong>SkillCam Proof:</strong> 15s video demos prove real practical skill.</span></li>
+                <li><span>✓</span><span><strong>SkillCam Proof:</strong> Video demonstrations show practical skills in action.</span></li>
                 <li><span>✓</span><span><strong>Zero-Training AI:</strong> Plain-text SOPs graded automatically.</span></li>
-                <li><span>✓</span><span><strong>Full Audit Trail:</strong> GPS attendance, 5★ tasks &amp; claims in one hub.</span></li>
+                <li><span>✓</span><span><strong>Organized Records:</strong> Workplace reviews, tasks &amp; claims in one hub.</span></li>
               </ul>
             </div>
           </div>
@@ -658,7 +657,7 @@ export default function LandingPage() {
                   <h3 style={{ margin: 0, fontSize: '17.5px' }}>Demonstrate via SkillCam</h3>
                 </div>
                 <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '13.5px' }}>
-                  Record a short demo in the browser. Gemini AI transcribes actions and scores SOP compliance.
+                  Record a short demo in the browser. Video AI observes actions and scores SOP compliance.
                 </p>
               </div>
             </div>
@@ -676,7 +675,7 @@ export default function LandingPage() {
                   <h3 style={{ margin: 0, fontSize: '17.5px' }}>Onboard &amp; Get Certified</h3>
                 </div>
                 <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55, fontSize: '13.5px' }}>
-                  Complete daily tasks, log attendance, and earn verified employer badges backed by real evidence.
+                  Complete assigned tasks, share supporting evidence, and earn employer badges based on demonstrated work.
                 </p>
               </div>
             </div>
@@ -699,11 +698,11 @@ export default function LandingPage() {
             <img src="/images/tvet-passport.jpg" alt="Verified Digital Skill Passport" className="landing-passport-img" />
             <div className="landing-passport-body">
               <span className="landing-pill" style={{ width: 'fit-content', marginBottom: 10 }}>
-                🛡️ Verified Digital Skill Passport
+                Verified Digital Skill Passport
               </span>
-              <h3 style={{ margin: '0 0 8px', fontSize: '21px' }}>Tamper-Proof Credentials Backed by AI &amp; Mentors</h3>
+              <h3 style={{ margin: '0 0 8px', fontSize: '21px' }}>Skill Credentials Backed by Assessments &amp; Mentors</h3>
               <p style={{ margin: 0, color: '#475569', fontSize: '14.5px', lineHeight: 1.6 }}>
-                Every SkillCam assessment, 5-star mentor task review, and earned badge builds a portable portfolio with a unique verification link for future employers.
+                SkillCam assessment results, 5-star mentor task reviews, and earned badges build a portable portfolio that employers can use to review a candidate’s skills.
               </p>
             </div>
           </div>
