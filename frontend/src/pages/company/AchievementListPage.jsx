@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
@@ -15,8 +15,18 @@ const TABS = [
 
 export default function AchievementListPage() {
     const navigate = useNavigate();
+    const location = useLocation();
     const [page, setPage] = useState(1);
-    const [tab, setTab] = useState('badge');
+    const requestedType = new URLSearchParams(location.search).get('type');
+    const [tab, setTab] = useState(requestedType === 'certificate' || location.state?.achievementType === 'certificate' ? 'certificate' : 'badge');
+
+    useEffect(() => {
+        const typeFromUrl = new URLSearchParams(location.search).get('type');
+        if (typeFromUrl === 'certificate' || typeFromUrl === 'badge') {
+            setTab(typeFromUrl);
+            setPage(1);
+        }
+    }, [location.search]);
 
     const { data, isLoading: loading, error: queryError } = useQuery({
         queryKey: ['company-badges', page, tab],
@@ -102,7 +112,7 @@ export default function AchievementListPage() {
                                     flexDirection: 'column',
                                     gap: 8,
                                 }}
-                                onClick={() => navigate(`/company/badges/${a.id}`)}
+                                onClick={() => navigate(`/company/${a.type === 'certificate' ? 'certificates' : 'badges'}/${a.id}`)}
                             >
                                 {a.file_path && a.file_type === 'image' && (
                                     <img

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import { parseApiError } from '../../utils/apiError';
@@ -10,11 +10,14 @@ import {
 
 export default function AchievementDetailPage() {
     const { id } = useParams();
+    const navigate = useNavigate();
     const { data: achievement, isLoading, isError, error: queryError, refetch } = useQuery({
         queryKey: ['company-achievement', id],
         queryFn: async () => (await client.get(`/company/badges/${id}`)).data.data,
     });
     const [error, setError] = useState('');
+    const achievementLabel = achievement?.type === 'certificate' ? 'Certificate' : 'Badge';
+    const achievementListPath = '/company/badges';
 
     const imageUrl = (filePath) => {
         if (!filePath) return null;
@@ -64,6 +67,16 @@ export default function AchievementDetailPage() {
         }
     };
 
+    const deleteAchievement = async () => {
+        if (!window.confirm('Permanently delete this credential? It will be removed from the student portfolio and public verification.')) return;
+        try {
+            await client.delete(`/company/badges/${id}`);
+            navigate(achievementListPath, { replace: true });
+        } catch (err) {
+            setError(parseApiError(err).message);
+        }
+    };
+
     if (isLoading || isError || !achievement) return <DetailPageShell isLoading={isLoading} isError={isError || (!isLoading && !achievement)} error={isError ? parseApiError(queryError).message : 'Achievement not found.'} onRetry={refetch} />;
 
     return (
@@ -71,7 +84,7 @@ export default function AchievementDetailPage() {
             <PageHeader
                 title="Achievement Detail"
                 breadcrumbs={[
-                    { label: 'Badges', to: '/company/badges' },
+                    { label: achievement?.type === 'certificate' ? 'Certificates' : 'Badges', to: `${achievementListPath}?type=${achievement?.type === 'certificate' ? 'certificate' : 'badge'}` },
                     { label: achievement.title || 'Achievement Detail' },
                 ]}
             />
@@ -99,6 +112,9 @@ export default function AchievementDetailPage() {
                         Revoke Credential
                     </Button>
                 )}
+                <Button variant="danger" onClick={deleteAchievement} style={{ marginLeft: 8 }}>
+                    Delete Credential
+                </Button>
 
                 {achievement.file_path && (
                     <div style={{ marginTop: 16 }}>

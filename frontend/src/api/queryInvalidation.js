@@ -14,14 +14,17 @@ const QUERY_PREFIXES_BY_RESOURCE = {
   ],
   '/student/applications': ['/student/applications', 'student-application', 'student-application-assessment'],
   '/company/workers': ['/company/workers', 'company-workers'],
-  '/company/orders': ['/company/orders', 'company-orders'],
+  // Order mutations can also change the assignments embedded in order details.
+  '/company/orders': ['/company/orders', 'company-orders', 'company-order', '/company/assignments'],
   '/company/assignments': ['/company/assignments'],
   '/company/reviews': ['/company/reviews'],
   '/company/receipts': ['/company/receipts', '/company/receipts/payment-history'],
   '/company/notifications': ['/company/notifications'],
-  '/company/badges': ['/company/badges'],
+  // Issuing/revoking/deleting a credential also changes the student's portfolio.
+  '/company/badges': ['/company/badges', 'company-badges', 'student-badges', 'student-badge', 'student-portfolio-entry'],
   '/company/profile': ['/company/profile'],
-  '/student/tasks': ['/student/tasks', 'student-tasks', 'student-task'],
+  // Progress-log mutations use the nested task route and update task detail, task lists, and log history.
+  '/student/tasks': ['/student/tasks', 'student-tasks', 'student-task', 'student-progress-logs'],
   '/student/notifications': ['/student/notifications'],
   '/student/receipts': ['/student/receipts'],
   '/student/jobs': ['/student/jobs', '/student/applications', 'student-job'],

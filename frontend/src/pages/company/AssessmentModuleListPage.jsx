@@ -12,7 +12,7 @@ export default function CompanyAssessmentModuleListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: items = [], isLoading: loading, error: queryError, refetch: loadModules } = useQuery({
-    queryKey: ['company-owned-assessment-modules'],
+    queryKey: ['/company/owned-assessment-modules'],
     queryFn: async () => (await client.get('/company/owned-assessment-modules')).data.data || [],
     staleTime: 3 * 60 * 1000,
   });
@@ -29,7 +29,7 @@ export default function CompanyAssessmentModuleListPage() {
       await client.delete(`/company/owned-assessment-modules/${toDelete.id}`);
       setNotice('Assessment module deleted.');
       setError('');
-      await queryClient.invalidateQueries({ queryKey: ['company-owned-assessment-modules'] });
+      await queryClient.invalidateQueries({ queryKey: ['/company/owned-assessment-modules'] });
     } catch (err) {
       setNotice('');
       setError(parseApiError(err).message);

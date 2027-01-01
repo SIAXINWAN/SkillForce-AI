@@ -91,4 +91,5 @@ export default [
   <Route key="achievements" path="badges" element={<AchievementListPage />} />,
   <Route key="achievements-new" path="badges/new" element={<AchievementCreatePage />} />,
   <Route key="achievements-detail" path="badges/:id" element={<AchievementDetailPage />} />,
+  <Route key="certificates-detail" path="certificates/:id" element={<AchievementDetailPage />} />,
 ];

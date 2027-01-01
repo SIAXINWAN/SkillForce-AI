@@ -1,5 +1,5 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Suspense, useMemo, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import DelayedRouteFallback from './DelayedRouteFallback';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -195,11 +195,20 @@ function LogoutIcon({ className = 'sidebar-nav-svg' }) {
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const location = useLocation();
   const isStudent = user.role === 'student';
   const drawerKey = `talentry-drawer-collapsed-${user.role}`;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(drawerKey) === 'true');
+  const [isNarrowViewport, setIsNarrowViewport] = useState(() => window.matchMedia('(max-width: 780px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 780px)');
+    const updateViewport = () => setIsNarrowViewport(media.matches);
+    updateViewport();
+    media.addEventListener('change', updateViewport);
+    return () => media.removeEventListener('change', updateViewport);
+  }, []);
   const [collapsedSections, setCollapsedSections] = useState({});
   const toggleSection = (section) => {
     setCollapsedSections((prev) => ({ ...prev, [section]: !prev[section] }));
@@ -234,6 +243,7 @@ export default function AppLayout() {
     setLoggingOut(true);
     try {
       await logout();
+      navigate('/login', { replace: true });
     } finally {
       setLoggingOut(false);
       setShowLogoutModal(false);
@@ -256,7 +266,7 @@ export default function AppLayout() {
       : null;
 
   const layout = (
-    <div className={`app-shell${collapsed ? ' drawer-collapsed' : ''}`}>
+    <div className={`app-shell${collapsed || isNarrowViewport ? ' drawer-collapsed' : ''}`}>
       <header className="topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {/* Brand Logo & Title as the Toggle Button */}
@@ -319,12 +329,12 @@ export default function AppLayout() {
               return entries.map(({ m, idx, currentSection }) => {
               if (m.section) {
                 const isSectionCollapsed = Boolean(collapsedSections[m.section]);
-                return collapsed ? (
+                return collapsed || isNarrowViewport ? (
                   <div key={`sec-${idx}`} className="sidebar-divider" />
                 ) : (
                   <div
                     key={`sec-${idx}`}
-                    className="sidebar-section-title"
+                    className={`sidebar-section-title${isNarrowViewport ? ' sidebar-section-title-hidden' : ''}`}
                     onClick={() => toggleSection(m.section)}
                     role="button"
                     tabIndex={0}
@@ -378,6 +388,10 @@ export default function AppLayout() {
               const isTasksActive = m.label === 'My Tasks' && (
                 location.pathname.startsWith('/student/tasks')
               );
+              const isAchievementActive = m.label === 'Achievement' && (
+                location.pathname.startsWith('/company/badges') ||
+                location.pathname.startsWith('/company/certificates')
+              );
 
               return (
                 <NavLink
@@ -403,6 +417,8 @@ export default function AppLayout() {
                       active = isPortfolioActive;
                     } else if (m.label === 'My Tasks') {
                       active = isTasksActive;
+                    } else if (m.label === 'Achievement') {
+                      active = isAchievementActive;
                     }
                     return 'sidebar-link' + (active ? ' active' : '');
                   }}
