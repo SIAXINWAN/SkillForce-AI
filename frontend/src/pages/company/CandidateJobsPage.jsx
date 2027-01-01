@@ -50,9 +50,7 @@ export default function CandidateJobsPage() {
   const {
     data: candidates = [],
     isLoading: loading,
-    isFetching,
     error: queryError,
-    refetch,
   } = useQuery(companyCandidatesQuery(selectedJob, status, search));
 
   const suggestions = useMemo(

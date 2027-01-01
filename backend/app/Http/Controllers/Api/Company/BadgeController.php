@@ -105,6 +105,23 @@ class BadgeController extends Controller
         );
     }
 
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $badge = Achievement::query()
+            ->whereHas('worker', function ($q) use ($request) {
+                $q->where('company_id', $request->user()->id);
+            })
+            ->findOrFail($id);
+
+        if ($badge->file_path) {
+            Storage::disk('public')->delete($badge->file_path);
+        }
+
+        $badge->delete();
+
+        return $this->success(null, 'Credential deleted successfully.');
+    }
+
     public function download(Request $request, string $id)
     {
         $badge = Achievement::query()

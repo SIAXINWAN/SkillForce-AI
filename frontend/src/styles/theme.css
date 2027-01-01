@@ -864,9 +864,10 @@ h2 { font-size: 16px; margin: 0; }
 .table-helper-note { margin-top: 8px; color: var(--color-text-muted); font-size: 12px; }
 @media (max-width: 760px) {
   .table-filter-bar { align-items: stretch; flex-direction: column; gap: 8px; }
-  .table-filter-controls { flex-wrap: wrap; }
-  .table-filter-select { flex: 1 1 155px; min-width: 155px; }
-  .table-filter-select-company { max-width: 100%; }
+  .table-filter-controls { flex-direction: column; align-items: stretch; width: 100%; }
+  .table-filter-field { width: 100%; }
+  .table-filter-select { flex: none; width: 100%; min-width: 0; height: 40px; }
+  .table-filter-select-company { width: 100%; min-width: 0; max-width: 100%; }
 }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); }
@@ -1674,6 +1675,23 @@ h2 { font-size: 16px; margin: 0; }
 }
 
 @media (max-width: 780px) {
+  .topbar-user-name {
+    display: none;
+  }
+
+  .topbar {
+    padding-inline: 8px;
+    gap: 8px;
+  }
+
+  .topbar-right {
+    gap: 6px;
+  }
+
+  .topbar-user-profile {
+    padding-inline: 4px;
+  }
+
   .student-job-search-form {
     grid-template-columns: 1fr;
   }
@@ -1688,12 +1706,50 @@ h2 { font-size: 16px; margin: 0; }
   }
 
   .app-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: 64px minmax(0, 1fr);
+    overflow-x: clip;
   }
 
   .sidebar {
-    position: static;
-    height: auto;
+    position: sticky;
+    top: 52px;
+    height: calc(100vh - 52px);
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .app-shell .sidebar-section-title,
+  .app-shell .sidebar-link-label,
+  .app-shell .sidebar-footer-brand {
+    display: none;
+  }
+
+  .sidebar-section-title-hidden {
+    display: none !important;
+  }
+
+  .brand-wordmark-img {
+    display: block;
+  }
+
+  .app-shell .sidebar-link {
+    justify-content: center;
+    align-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 4px auto;
+    padding: 0;
+    gap: 0;
+  }
+
+  .app-shell .content {
+    min-width: 0;
+    width: 100%;
+    overflow-x: clip;
+  }
+
+  .app-shell .topbar {
+    grid-column: 1 / -1;
   }
 }
 

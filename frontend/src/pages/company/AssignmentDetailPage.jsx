@@ -35,6 +35,7 @@ export default function AssignmentDetailPage() {
     const [cancelling, setCancelling] = useState(false);
     const [cancellingModal, setCancellingModal] = useState(false);
     const [form, setForm] = useState({decision: '', feedback: '', rating: ''});
+    const [previewFile, setPreviewFile] = useState(null);
 
     const downloadFile = async (fileId, fileName) => {
         try {
@@ -354,14 +355,24 @@ export default function AssignmentDetailPage() {
                                                         }}>
                                                             {f.mime_type.startsWith('image/') ? (
                                                                 <img
-                                                                    src={`/api/company/proof-files/${f.id}`}
+                                                                    src={`${import.meta.env.VITE_API_URL}/company/proof-files/${f.id}`}
                                                                     alt={f.name}
+                                                                    role="button"
+                                                                    tabIndex={0}
+                                                                    onClick={() => setPreviewFile(f)}
+                                                                    onKeyDown={(event) => {
+                                                                        if (event.key === 'Enter' || event.key === ' ') {
+                                                                            event.preventDefault();
+                                                                            setPreviewFile(f);
+                                                                        }
+                                                                    }}
                                                                     style={{
                                                                         width: 28,
                                                                         height: 28,
                                                                         objectFit: 'cover',
                                                                         borderRadius: 3,
-                                                                        border: '1px solid #ddd'
+                                                                        border: '1px solid #ddd',
+                                                                        cursor: 'zoom-in',
                                                                     }}
                                                                 />
                                                             ) : (
@@ -491,6 +502,38 @@ export default function AssignmentDetailPage() {
                         Are you sure you want to cancel this assignment? This cannot be undone.
                     </p>
                 </Modal>
+            )}
+            {previewFile && (
+                <div
+                    role="presentation"
+                    onClick={() => setPreviewFile(null)}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        zIndex: 1100,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 24,
+                        background: 'rgba(15, 23, 42, 0.78)',
+                        cursor: 'zoom-out',
+                    }}
+                >
+                    <img
+                        src={`${import.meta.env.VITE_API_URL}/company/proof-files/${previewFile.id}`}
+                        alt={previewFile.name}
+                        onClick={(event) => event.stopPropagation()}
+                        style={{
+                            maxWidth: '92vw',
+                            maxHeight: '88vh',
+                            objectFit: 'contain',
+                            borderRadius: 10,
+                            boxShadow: '0 20px 40px rgba(0,0,0,0.35)',
+                            background: '#fff',
+                            cursor: 'default',
+                        }}
+                    />
+                </div>
             )}
         </>
     );

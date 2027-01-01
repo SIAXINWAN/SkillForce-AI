@@ -51,6 +51,7 @@ Route::prefix('company')->middleware(['auth:sanctum', 'role:company'])->group(fu
         Route::post('/', [BadgeController::class, 'store']);
         Route::get('/{id}', [BadgeController::class, 'show']);
         Route::patch('/{id}/revoke', [BadgeController::class, 'revoke']);
+        Route::delete('/{id}', [BadgeController::class, 'destroy']);
         Route::get('/{id}/download', [BadgeController::class, 'download']);
     });
 });

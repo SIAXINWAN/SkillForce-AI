@@ -58,7 +58,7 @@ client.interceptors.response.use(
     if (error.response?.status === 503 && error.response?.data?.maintenance) {
       window.dispatchEvent(new CustomEvent('talentry:maintenance', { detail: error.response.data }));
     }
-    const isAuthCheck = url.includes('/auth/login') || url.includes('/auth/me');
+    const isAuthCheck = url.includes('/auth/login');
     const publicPaths = ['/', '/login', '/register', '/forgot-password', '/reset-password', '/verify'];
     const isPublicPage = publicPaths.includes(window.location.pathname) || window.location.pathname.startsWith('/portfolio');
 

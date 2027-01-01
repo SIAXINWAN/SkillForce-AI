@@ -10,6 +10,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [sessionChecked, setSessionChecked] = useState(false);
   const restoreRequestRef = useRef(null);
+  const restoreAttemptRef = useRef(0);
 
   useEffect(() => {
     // Remove bearer tokens persisted by earlier client versions; auth now uses HttpOnly sessions.
@@ -20,21 +21,37 @@ export function AuthProvider({ children }) {
     if (sessionChecked) return user;
     if (restoreRequestRef.current) return restoreRequestRef.current;
     setLoading(true);
-    restoreRequestRef.current = client.get('/auth/me')
+    const attempt = ++restoreAttemptRef.current;
+    restoreRequestRef.current = client.get('/auth/me', { timeout: 10000 })
       .then((res) => {
         setUser(res.data.data);
         return res.data.data;
       })
-      .catch(() => {
+      .catch((error) => {
         setUser(null);
+        // A definitive 401 means the server session expired. Other failures
+        // (offline/server restart) should not be mistaken for a logout.
+        if (error.response?.status !== 401) {
+          throw error;
+        }
         return null;
       })
       .finally(() => {
-        setSessionChecked(true);
-        setLoading(false);
+        if (restoreAttemptRef.current === attempt) {
+          setSessionChecked(true);
+          setLoading(false);
+          restoreRequestRef.current = null;
+        }
       });
     return restoreRequestRef.current;
   }, [sessionChecked, user]);
+
+  const retryRestoreSession = useCallback(() => {
+    setSessionChecked(false);
+    setLoading(false);
+    restoreRequestRef.current = null;
+    return restoreSession();
+  }, [restoreSession]);
 
   const saveSession = async (data) => {
     queryClient.clear();
@@ -43,15 +60,15 @@ export function AuthProvider({ children }) {
     setSessionChecked(true);
     restoreRequestRef.current = Promise.resolve(data.user);
 
-    // Prefetch dashboard data immediately upon login so dashboard renders instantly
+    // Load dashboard data while the login screen is still showing its progress.
+    // DashboardPage reads this cache immediately after navigation.
     try {
-      const res = await client.get('/dashboard');
-      if (res.data && res.data.data) {
-        const cacheKey = `dashboard-data-${data.user.id}`;
-        sessionStorage.setItem(cacheKey, JSON.stringify(res.data.data));
+      const response = await client.get('/dashboard');
+      if (response.data?.data) {
+        sessionStorage.setItem(`dashboard-data-${data.user.id}`, JSON.stringify(response.data.data));
       }
     } catch {
-      // Ignore prefetch errors on login
+      // Login should still succeed if dashboard analytics are temporarily unavailable.
     }
 
     return data.user;
@@ -86,7 +103,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, restoreSession, login, verifyRegistrationOtp, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, sessionChecked, restoreSession, retryRestoreSession, login, verifyRegistrationOtp, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );
