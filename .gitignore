@@ -5,6 +5,31 @@
 **/.env.backup
 **/.env.production
 
+# Private Claude trainer brief
+/docs/module3-trainer-brief.md
+
+# Private workshop attachments
+**/SkillForce_AI_Frontend_Task_Tracker_T1-T9.md
+**/SkillForce_AI_Handover_Instructions.md
+**/workflow-rules.md
+
+
+# Private Claude trainer brief
+/docs/module3-trainer-brief.md
+
+# Private workshop attachments
+**/SkillForce_AI_Frontend_Task_Tracker_T1-T9.md
+**/SkillForce_AI_Handover_Instructions.md
+**/workflow-rules.md
+/docs/FINAL_REPORT_WORKSHOP2.md
+tests/e2e/.env
+tests/e2e/__pycache__
+tests/e2e/.venv
+tests/e2e/.pytest_cache
+tests/e2e/allure-results
+tests/e2e/report
+tests/e2e/screenshots/
+
 
 .DS_Store
 Thumbs.db

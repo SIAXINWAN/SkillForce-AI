@@ -1,0 +1,14 @@
+{
+  "name": "skillforce-skillcam-inference",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@tensorflow/tfjs": "^4.22.0",
+    "ffmpeg-static": "^5.2.0",
+    "ffprobe-static": "^3.1.0",
+    "jpeg-js": "^0.4.4"
+  }
+}

@@ -23,4 +23,22 @@ trait ApiResponse
             'errors' => $errors,
         ], $code);
     }
+
+    protected function paginated(
+        $paginator,
+        string $resourceClass,
+        string $message = 'OK',
+        array $additionalData = []
+    ): JsonResponse
+    {
+        return $this->success(array_merge([
+            'items' => $resourceClass::collection($paginator->items())->resolve(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ], $additionalData), $message);
+    }
 }

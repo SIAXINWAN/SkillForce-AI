@@ -1,66 +1,75 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Backend (Laravel API)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+This directory contains Talentry's Laravel 12 API, migrations, seeders, feature/unit tests, and the Node.js SkillCam inference runtime at `skillcam-inference/`.
 
-## About Laravel
+## Local requirements
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.2 or newer, Composer 2, MySQL 8.
+- PHP extensions required by Laravel; enable `pdo_mysql` and `zip` (the latter is required for Company ZIP export).
+- Node.js 24 + npm for the SkillCam inference worker runtime.
+- `mysqldump` / MySQL client tools for Admin SQL export.
+- Gemini API credentials only when exercising Gemini Video VLM paths.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Setup
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+From this directory in PowerShell:
 
-## Learning Laravel
+```powershell
+composer install
+Copy-Item .env.example .env
+php artisan key:generate
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Configure `DB_*` in `.env` for a local MySQL database, then run:
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+```powershell
+php artisan migrate
+php artisan db:seed
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+The seeder creates demo users and related records. Use it only on a disposable local database. Start the API with `php artisan serve`.
 
-## Laravel Sponsors
+For first-party browser authentication, keep the frontend and API hostnames consistent (for example, use `localhost` for both). Set `SANCTUM_STATEFUL_DOMAINS` and `CORS_ALLOWED_ORIGINS` to the exact frontend origin. Production deployments must serve HTTPS and set `SESSION_SECURE_COOKIE=true`; session cookies are HttpOnly and SameSite=Lax.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### Queue worker and SkillCam
 
-### Premium Partners
+Install the Node runtime dependencies once:
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+```powershell
+cd skillcam-inference
+npm ci
+cd ..
+```
 
-## Contributing
+Run the database queue worker in a separate terminal while testing assessments:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```powershell
+php artisan queue:work database --queue=default --timeout=600 --tries=3
+```
 
-## Code of Conduct
+The worker invokes Node for asynchronous frame extraction/inference. Set `SKILLCAM_NODE_BINARY` in `.env` only when `node` is not available in the worker's PATH. Set `GEMINI_API_KEY` to test the Gemini Video VLM engine. Engine selection is per assessment configuration; Gemini and Teachable Machine are complementary, not universally required together.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Uploaded assessment media and work proofs are stored on Laravel's private disk and served through authorized/signed endpoints. Do not move private media into a public web root. For a deployment migrating legacy media, inspect `php artisan skillcam:migrate-public-media --dry-run` before running the migration command.
 
-## Security Vulnerabilities
+### Export configuration
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+- Company CSV ZIP export requires PHP's ZIP extension (`ZipArchive`).
+- Admin SQL export requires a MySQL connection and `mysqldump`; configure `MYSQLDUMP_BINARY` with the executable path if auto-discovery does not work.
+- Admin export omits rows from `users` and `personal_access_tokens`; it is not a full restorable backup. See the endpoint notes in `../docs/api.md`.
 
-## License
+## Tests
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+The PHPUnit configuration uses MySQL database `skillforce_ai_test`. Create/configure that test database before running:
+
+```powershell
+php artisan test
+```
+
+For the Node inference runtime:
+
+```powershell
+cd skillcam-inference
+npm test
+```
+
+These commands are documented for the testing phase; this README update did not execute them. Keep `.env`, credentials, user uploads, generated exports, and local database contents out of commits.

@@ -17,16 +17,24 @@ class OrderAssignment extends Model
     {
         return $this->belongsTo(ClientOrder::class);
     }
+
     public function worker()
     {
         return $this->belongsTo(Worker::class);
     }
+
     public function reviews()
     {
         return $this->hasMany(TaskReview::class);
     }
+
     public function portfolioEntry()
     {
         return $this->hasOne(PortfolioEntry::class);
+    }
+
+    public function progressLogs()
+    {
+        return $this->hasMany(TaskProgressLog::class);
     }
 }

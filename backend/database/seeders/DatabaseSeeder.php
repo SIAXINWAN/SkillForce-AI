@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             AiModelSeeder::class,
             JobSeeder::class,
+            WorkforceSeeder::class,
         ]);
     }
 }

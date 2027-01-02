@@ -1,0 +1,15 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Lint frontend",
+			"type": "shell",
+			"command": "cd frontend; npm run lint",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$eslint - stylish"
+			]
+		}
+	]
+}

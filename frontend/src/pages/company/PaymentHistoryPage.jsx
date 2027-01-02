@@ -1,0 +1,168 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import client from '../../api/client';
+import { parseApiError } from '../../utils/apiError';
+import {
+    Alert, Badge, Button, Card, PageHeader, Pagination, Table,
+} from '../../components/ui';
+import { formatDate, formatDateTime } from '../../utils/format';
+
+export default function PaymentHistoryPage() {
+    const navigate = useNavigate();
+    const [page, setPage] = useState(1);
+    const [error, setError] = useState('');
+    const [expandedPayment, setExpandedPayment] = useState(null);
+    const {data, isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['/company/receipts/payment-history', page],
+        queryFn: async () => (await client.get('/company/receipts/payment-history', {params: {page}})).data.data,
+        staleTime: 3 * 60 * 1000,
+        placeholderData: (previous) => previous,
+    });
+    const rows = data?.items || [];
+    const pagination = data?.pagination || null;
+    const displayedError = error || (queryError ? parseApiError(queryError).message : '');
+
+    const changePage = (p) => {
+        setPage(p);
+    };
+
+    const togglePayment = (id) => {
+        setExpandedPayment(expandedPayment === id ? null : id);
+    };
+
+    const isExpanded = (id) => expandedPayment === id;
+
+    const downloadProof = async (paymentId, proofFile) => {
+        try {
+            const res = await client.get(`/company/receipts/${paymentId}/download-proof`, {
+                responseType: 'blob',
+            });
+            const url = window.URL.createObjectURL(new Blob([res.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            const disposition = res.headers['content-disposition'] || '';
+            const filenameMatch = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+            const ext = proofFile && proofFile.includes('.')
+                ? '.' + proofFile.split('.').pop()
+                : '';
+            const fallbackName = `payment_${paymentId}_proof${ext}`;
+            link.setAttribute('download', filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : fallbackName);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+        } catch (err) {
+            setError(parseApiError(err).message);
+        }
+    };
+
+    return (
+        <>
+            <PageHeader title="Payment History" />
+            <Alert>{displayedError}</Alert>
+            <Card>
+                {loading ? (
+                    <div className="empty-state">Loading...</div>
+                ) : rows.length === 0 ? (
+                    <div className="empty-state">No payment history yet.</div>
+                ) : (
+                    <>
+                        <Table
+                            columns={[
+                                { key: 'id', header: 'Payment', sortType: 'number' },
+                                { key: 'amount', header: 'Amount', sortType: 'number', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
+                                { key: 'paid_at', header: 'Paid At', sortType: 'date', render: (r) => formatDateTime(r.paid_at) ?? '-' },
+                                { key: 'receipt_count', header: 'Receipt', sortType: 'number', sortValue: (r) => r.receipts?.length ?? 0, render: (r) => r.receipts?.length ?? 0 },
+                                {
+                                    key: 'actions',
+                                    header: 'Actions',
+                                    render: (r) => (
+                                        <div style={{ display: 'flex', gap: 4 }}>
+                                            {r.payment_proof_file && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        downloadProof(r.id, r.payment_proof_file);
+                                                    }}
+                                                >
+                                                    Download Proof
+                                                </Button>
+                                            )}
+                                        </div>
+                                    ),
+                                },
+                            ]}
+                            rows={rows}
+                            emptyText="No payment history yet."
+                            onRowClick={(r) => togglePayment(r.id)}
+                        />
+                        {rows.map((r) => (
+                            isExpanded(r.id) && (
+                                <div
+                                    key={`expanded-${r.id}`}
+                                    style={{
+                                        border: '1px solid #e5e7e5',
+                                        borderRadius: 4,
+                                        background: '#fafafa',
+                                        margin: '8px 0',
+                                        padding: 12,
+                                    }}
+                                >
+                                    <p style={{ margin: 0, fontSize: '0.9em', fontWeight: 600 }}>
+                                        Receipts in this payment ({r.receipts?.length ?? 0}):
+                                    </p>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                                        {r.receipts?.map((receipt) => (
+                                            <div
+                                                key={receipt.id}
+                                                onClick={() => navigate(`/company/receipts/${receipt.id}`)}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'space-between',
+                                                    padding: 6,
+                                                    border: '1px solid #ddd',
+                                                    borderRadius: 4,
+                                                    background: '#fff',
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                <div style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
+                                                    <p style={{ margin: 0, fontSize: '0.9em', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                        #{receipt.id} - {receipt.title ?? 'No title'}
+                                                    </p>
+                                                    <p style={{ margin: 2, fontSize: '0.85em', color: '#6B7280' }}>
+                                                        {receipt.student_name ?? '-'} • RM {Number(receipt.amount || 0).toFixed(2)} • {formatDate(receipt.expense_date)}
+                                                    </p>
+                                                </div>
+                                                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                                                    <Badge status={receipt.status} />
+                                                    {receipt.receipt_file && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                navigate(`/company/receipts/${receipt.id}`);
+                                                            }}
+                                                        >
+                                                            View
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )
+                        ))}
+                    </>
+                )}
+                <Pagination pagination={pagination} onPageChange={changePage} label="payments" />
+            </Card>
+        </>
+    );
+}

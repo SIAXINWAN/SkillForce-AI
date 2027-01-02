@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import client from '../../api/client';
+import { parseApiError } from '../../utils/apiError';
+import { formatDate } from '../../utils/format';
+import { collectSuggestions } from '../../utils/suggestions';
+import {
+    Alert, Badge, Button, Card, PageHeader, Pagination, Table, TableFilterBar,
+} from '../../components/ui';
+
+const STATUS_FILTER = [
+    { value: '', label: 'All' },
+    { value: 'pending', label: 'Pending' },
+    { value: 'approved', label: 'Approved' },
+    { value: 'rejected', label: 'Rejected' },
+    { value: 'paid', label: 'Paid' },
+];
+
+export default function ReceiptListPage() {
+    const navigate = useNavigate();
+    const [page, setPage] = useState(1);
+    const [error, setError] = useState('');
+    const [searchText, setSearchText] = useState('');
+    const [statusFilter, setStatusFilter] = useState('');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
+    const [knownRows, setKnownRows] = useState([]);
+
+    const filters = {page, status: statusFilter, search: searchText, start_date: startDate, end_date: endDate};
+    const {data, isLoading: loading, error: queryError} = useQuery({
+        queryKey: ['/company/receipts', filters],
+        queryFn: async () => (await client.get('/company/receipts', {params: filters})).data.data,
+        staleTime: 3 * 60 * 1000,
+        placeholderData: (previous) => previous,
+    });
+    const rows = data?.items || [];
+    const pagination = data?.pagination || null;
+    const displayedError = error || (queryError ? parseApiError(queryError).message : '');
+
+    useEffect(() => {
+        if (rows.length > 0) {
+            setKnownRows((prev) => {
+                const map = new Map(prev.map((r) => [r.id, r]));
+                rows.forEach((r) => map.set(r.id, r));
+                return Array.from(map.values());
+            });
+        }
+    }, [rows]);
+
+    const receiptSuggestions = useMemo(
+        () => collectSuggestions(knownRows, [(r) => r.title, (r) => r.student_name]),
+        [knownRows]
+    );
+
+    const changePage = (p) => {
+        setPage(p);
+    };
+
+    const downloadProof = async (paymentId, proofFile) => {
+        try {
+            const res = await client.get(`/company/receipts/${paymentId}/download-proof`, {
+                responseType: 'blob',
+            });
+            const url = window.URL.createObjectURL(new Blob([res.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            const disposition = res.headers['content-disposition'] || '';
+            const filenameMatch = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+            const ext = proofFile && proofFile.includes('.')
+                ? '.' + proofFile.split('.').pop()
+                : '';
+            const fallbackName = `payment_${paymentId}_proof${ext}`;
+            link.setAttribute('download', filenameMatch ? filenameMatch[1].replace(/['"]/g, '') : fallbackName);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+        } catch (err) {
+            setError(parseApiError(err).message);
+        }
+    };
+
+    const columns = [
+        { key: 'id', header: 'Receipt #', sortType: 'number' },
+        { key: 'description', header: 'Description' },
+        { key: 'title', header: 'Task', sortType: 'string' },
+        { key: 'student_name', header: 'Worker' },
+        { key: 'amount', header: 'Amount', sortType: 'number', render: (r) => `RM ${Number(r.amount || 0).toFixed(2)}` },
+        { key: 'expense_date', header: 'Expense Date', sortType: 'date', render: (r) => formatDate(r.expense_date) },
+        { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
+        {
+            key: 'actions',
+            header: 'Actions',
+            render: (r) => (
+                <div style={{ display: 'flex', gap: 4 }}>
+                    {r.status === 'paid' && r.payment_proof_file && (
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                downloadProof(r.id, r.payment_proof_file);
+                            }}
+                        >
+                            Download Proof
+                        </Button>
+                    )}
+                </div>
+            ),
+        },
+    ];
+
+    return (
+        <>
+            <PageHeader title="Expense Receipts" action={
+                <Button variant="primary" onClick={() => navigate('/company/receipts/pay')}>
+                    Pay Receipts
+                </Button>
+            } />
+            <Alert>{displayedError}</Alert>
+            <Card>
+                <TableFilterBar
+                    searchValue={searchText}
+                    searchPlaceholder="Search receipts, tasks or workers"
+                    searchSuggestions={receiptSuggestions}
+                    onSearchChange={(value) => { setPage(1); setSearchText(value); }}
+                    onSelectSuggestion={(value) => { setPage(1); setSearchText(value); }}
+                    filters={[
+                        { name: 'start_date', type: 'date', value: startDate, placeholder: 'Expense date from', max: endDate || undefined, onChange: (value) => { setPage(1); setStartDate(value); } },
+                        { name: 'end_date', type: 'date', value: endDate, placeholder: 'Expense date to', min: startDate || undefined, onChange: (value) => { setPage(1); setEndDate(value); } },
+                        { name: 'status', value: statusFilter, options: STATUS_FILTER, placeholder: 'Receipt status', onChange: (value) => { setPage(1); setStatusFilter(value); } },
+                    ]}
+                />
+                {loading ? (
+                    <div className="empty-state">Loading...</div>
+                ) : (
+                    <Table
+                        columns={columns}
+                        rows={rows}
+                        emptyText="No expense receipts yet."
+                        onRowClick={(r) => navigate(`/company/receipts/${r.id}`)}
+                    />
+                )}
+                <Pagination pagination={pagination} onPageChange={changePage} label="receipts" />
+            </Card>
+        </>
+    );
+}

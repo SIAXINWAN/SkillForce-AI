@@ -51,5 +51,40 @@ class UserSeeder extends Seeder
                 'skills' => ['wiring', 'safety'],
             ]);
         }
+
+        // Dedicated live-testing accounts for real email notifications
+        $liveCompany = User::create([
+            'name' => 'Fight Till End Engineering',
+            'email' => 'fightillendx7@gmail.com',
+            'password' => 'password',
+            'role' => 'company',
+            'status' => 'active',
+        ]);
+
+        CompanyProfile::create([
+            'user_id' => $liveCompany->id,
+            'company_name' => 'Fight Till End Engineering Sdn Bhd',
+            'industry' => 'Industrial Automation & Robotics',
+            'address' => '12, Jalan Cyber 5, Cyberjaya, Selangor',
+            'phone' => '0123456788',
+            'description' => 'Specialized engineering firm partnering with TVET graduates.',
+        ]);
+
+        $liveStudent = User::create([
+            'name' => 'Happy Sia',
+            'email' => 'happysia7@gmail.com',
+            'password' => 'password',
+            'role' => 'student',
+            'status' => 'active',
+        ]);
+
+        StudentProfile::create([
+            'user_id' => $liveStudent->id,
+            'phone' => '0128888888',
+            'institution' => 'National TVET Institute',
+            'programme' => 'Electrical Installation & Maintenance',
+            'graduation_year' => 2027,
+            'skills' => ['wiring', 'safety', 'industrial automation'],
+        ]);
     }
 }
